@@ -11,6 +11,12 @@ COUNTDOWN = 6             # seconds after the first player presses "Vào trận"
 RESULTS_TIME = 8          # seconds the results stay before the room resets
 PICK_TIMEOUT = 15         # the match pauses while someone picks a level-up card; auto-pick after this
 BOSS_SPAWN_RATE = 1.35    # while the boss is alive, normal mobs spawn this many times slower
+# Boss down -> a treasure chest drops. Touch it (or wait) to open; results show a few seconds later.
+VICTORY_TIME = 9.0        # max seconds between the boss dying and the results screen
+CHEST_AUTO_OPEN = 4.0     # the chest opens by itself after this long if nobody touches it
+CHEST_AFTER_OPEN = 3.5    # seconds of celebration after the chest opens
+CHEST_BONUS = (1.0, 1.6)  # chest gold = boss reward gold x random in this range (per player)
+CHEST_JACKPOT = 0.15      # chance of +1 extra gacha ticket in the chest
 ARENA_W, ARENA_H = 2400, 1600
 
 RESPAWN_TIME = 5.0
@@ -126,6 +132,10 @@ BOSSES = [
          mob_hp=2.0, mob_dmg=1.6, spawn=1.3, reward=(1000, 5)),
 ]
 
+import os as _os
+if _os.environ.get("CR_FAST"):          # developer test mode: boss appears at once and dies fast
+    for _b in BOSSES:
+        _b["spawn_at"], _b["hp"], _b["dmg"] = 2, 150, 1
 # ---------------- In-match levels & upgrades ----------------
 XP = {"slime": 1, "goblin": 2, "bat": 2, "orc": 6, "boss": 40}
 XP_SHARE = 0.25           # (unused since XP drops as gems) kept for tuning experiments

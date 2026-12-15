@@ -372,7 +372,7 @@ function showResults(m) {
   $('resPlace').textContent = (place === 1 ? '🥇 TOP 1' : place === 2 ? '🥈 TOP 2' : place === 3 ? '🥉 TOP 3' : `Hạng ${place}`) + ` · ⏱ ${mmss(m.time)}`;
   $('resBody').innerHTML = m.results.map((r, i) => `<tr class="${r.id === m.you ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)} <small class="muted">${C.characters[r.char].name}</small></td><td><b>${fmt(r.score)}</b></td><td>${r.kills}</td><td>${fmt(r.dmg)}</td><td>${fmt(r.heal)}</td><td>${r.deaths}</td></tr>`).join('');
   const w = m.reward;
-  $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div>${w.winGold ? `<div>Thưởng hạ boss: +${fmt(w.winGold)}</div>` : ''}${w.placeGold ? `<div>Thưởng hạng: +${fmt(w.placeGold)}</div>` : ''}
+  $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div>${w.winGold ? `<div class="rec">🎁 Rương kho báu: +${fmt(w.winGold)} vàng</div>` : ''}${w.placeGold ? `<div>Thưởng hạng: +${fmt(w.placeGold)}</div>` : ''}
     <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
   $('resultsOverlay').classList.remove('hidden');
 }
@@ -395,7 +395,7 @@ const G = (() => {
   const dashTrail = new Map();
   const nums = [], parts = [], rings = [], trails = [], bolts = [];
   const banners = [];
-  let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0, xpPulse = 0;
+  let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0, xpPulse = 0, chestDrop = 0, chestOpen = 0, goldFlash = 0;
   // input
   const keys = {};
   let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, dashSeq = 0, skSeq = 0, aim = 0, aimPt = { x: 0, y: 0 };
@@ -427,6 +427,7 @@ const G = (() => {
     }
     for (const [k, v] of projTrack) if (t - v.seen > 0.3) projTrack.delete(k);
     for (const f of s.fx) fx(f);
+    window.__ch = s.ch;   // exposed for automated tests
     S = s;
   }
 
@@ -464,6 +465,25 @@ const G = (() => {
       case 'coin': if (f.id === st.id) coinPulse = 0.25; break;
       case 'gem': if (f.id === st.id) xpPulse = 0.2; break;
       case 'magnet': rings.push({ x: f.x, y: f.y - 20, r0: 20, r1: 400, t: 0, T: 0.6, col: '#74c0fc' }); break;
+      case 'chest':
+        chestDrop = performance.now() / 1000; chestOpen = 0;
+        setTimeout(() => { rings.push({ x: f.x, y: f.y, r0: 20, r1: 160, t: 0, T: 0.5, col: '#ffd43b', fill: 1 }); burst(f.x, f.y, '#ffe066', 30, 220, 5); shakeT = Math.max(shakeT, 0.3); }, 600);
+        banners.push({ text: '🎁 Rương kho báu rơi ra! Chạy tới để mở!', t: 0, T: 3, boss: 0 });
+        break;
+      case 'chestopen': {
+        chestOpen = performance.now() / 1000; goldFlash = 0.6; shakeT = Math.max(shakeT, 0.35);
+        rings.push({ x: f.x, y: f.y - 30, r0: 30, r1: 260, t: 0, T: 0.7, col: '#ffd43b', fill: 1 });
+        for (let i = 0; i < 90; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 250 + Math.random() * 380;
+          parts.push({ x: f.x, y: f.y - 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.2 + Math.random() * 0.6, max: 1.8, color: Math.random() < 0.8 ? '#fcc419' : '#ff8fab', size: 4 + Math.random() * 4, g: 700, coin: 1 });
+        }
+        for (const [id, g, tk] of f.loot) {
+          nums.push({ x: 0, y: 0, follow: id, v: `+${g} vàng`, t: -0.3, col: '#ffd43b', label: 1, big: 1 });
+          nums.push({ x: 0, y: 0, follow: id, v: `+${tk} vé gacha`, t: -0.3, col: '#ff8fab', label: 1, dy: 24, big: 1 });
+          if (id === st.id) banners.push({ text: `🎁 RƯƠNG KHO BÁU: +${g} vàng · +${tk} vé gacha!`, t: 0, T: 3.5, boss: 0 });
+        }
+        break;
+      }
       case 'banner': banners.push({ text: f.text, t: 0, T: f.small ? 2 : 3, boss: f.boss, small: f.small }); break;
       case 'zap': bolts.push({ x: f.x, y: f.y, t: 0, seed: Math.random() * 1000 }); rings.push({ x: f.x, y: f.y, r0: 10, r1: 50, t: 0, T: 0.25, col: '#74c0fc', fill: 1 }); break;
       case 'nova': rings.push({ x: f.x, y: f.y - 10, r0: 30, r1: f.r, t: 0, T: 0.45, col: '#a5d8ff', fill: 1 }); burst(f.x, f.y - 10, '#d0ebff', 18, 260, 4); break;
@@ -753,6 +773,26 @@ const G = (() => {
     ctx.fillStyle = p.hp / p.mhp > 0.35 ? '#51cf66' : '#ff6b6b'; ctx.fillRect(d.x - bw / 2, ny + 4, bw * p.hp / p.mhp, 5);
   }
 
+  function drawChestEnt(ch) {
+    const [x, y, open, tc] = ch;
+    const k = Math.min(1, (now - chestDrop) / 0.6);
+    const yoff = chestDrop ? -360 * (1 - k) * (1 - k) - Math.abs(Math.sin(Math.min(1, (now - chestDrop - 0.6) / 0.5) * Math.PI)) * 18 * (now - chestDrop > 0.6 ? 1 : 0) : 0;
+    ART.drawChest(ctx, x, y + yoff, open, now, open ? 0 : Math.min(1, tc / 4));
+    if (!open && k >= 1) {
+      text2('Chạm để mở!', x, y - 92 + Math.sin(now * 5) * 3, 16, '#ffe066');
+    }
+    if (open && now - chestOpen < 1.8) {
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4, v = 200 + Math.random() * 260;
+        parts.push({ x: x + (Math.random() - 0.5) * 30, y: y - 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.1, max: 1.1, color: '#fcc419', size: 4 + Math.random() * 3, g: 700, coin: 1 });
+      }
+    }
+  }
+  function text2(s, x, y, size, col) {
+    ctx.font = `900 ${size}px Nunito, sans-serif`; ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,20,60,.85)'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
+  }
+
   // ---------------------------------------------------------------- frame
   let lastT = performance.now() / 1000;
   function frame() {
@@ -769,6 +809,7 @@ const G = (() => {
     hurtFlash = Math.max(0, hurtFlash - dt);
     coinPulse = Math.max(0, coinPulse - dt);
     xpPulse = Math.max(0, xpPulse - dt);
+    goldFlash = Math.max(0, goldFlash - dt);
     const sh = Math.max(S.sh || 0, shakeT) * 14;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#2d6a4f'; ctx.fillRect(0, 0, W, H);
@@ -824,8 +865,10 @@ const G = (() => {
     const ents = [];
     for (const m of S.m) { const d = smooth('m' + m[0], m[2], m[3], 16, dt); ents.push([d.y, 0, m, d]); }
     for (const p of S.p) { const d = p.i === st.id ? pd : smooth('p' + p.i, p.x, p.y, 16, dt); ents.push([d.y, 1, p, d]); }
+    if (S.ch) ents.push([S.ch[1], 2, S.ch, null]);
     ents.sort((a, b) => a[0] - b[0]);
     for (const [, type, e, d] of ents) {
+      if (type === 2) { drawChestEnt(e); continue; }
       if (type === 0) {
         if (e[1] === 9) ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st, st.cfg.bosses[S.lv].key);
         else ART.drawMob(ctx, e[1], d.x, d.y, e[0], now, e[5], e[4]);
@@ -874,6 +917,7 @@ const G = (() => {
       ctx.globalAlpha = Math.min(1, q.life / q.max * 1.5);
       ctx.fillStyle = q.color;
       if (q.plus) { ctx.fillRect(q.x - 1, q.y - 4, 2.5, 8); ctx.fillRect(q.x - 4, q.y - 1, 8, 2.5); }
+      else if (q.coin) { ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * Math.abs(Math.cos(now * 9 + q.size)) + 1, q.size, 0, 0, 7); ctx.fill(); }
       else { ctx.beginPath(); ctx.arc(q.x, q.y, q.size, 0, 7); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
@@ -881,13 +925,14 @@ const G = (() => {
     ctx.textAlign = 'center';
     for (let i = nums.length - 1; i >= 0; i--) {
       const n = nums[i]; n.t += dt;
-      if (n.t > (n.label ? 1.3 : 0.8)) { nums.splice(i, 1); continue; }
+      if (n.t > (n.label ? (n.big ? 2.4 : 1.3) : 0.8)) { nums.splice(i, 1); continue; }
+      if (n.t < 0) continue;
       let x = n.x, y = n.y;
-      if (n.follow != null) { const d = disp.get('p' + n.follow); if (!d) { nums.splice(i, 1); continue; } x = d.x + (n.label ? 0 : 18); y = d.y - (n.label ? 100 : 60); }
+      if (n.follow != null) { const d = disp.get('p' + n.follow); if (!d) { nums.splice(i, 1); continue; } x = d.x + (n.label ? 0 : 18); y = d.y - (n.label ? 100 : 60) - (n.dy || 0); }
       y -= n.t * (n.label ? 30 : 50);
-      const sc = n.c ? 1 + Math.max(0, 0.25 - n.t) * 3 : 1;
-      ctx.globalAlpha = Math.min(1, ((n.label ? 1.3 : 0.8) - n.t) * 4);
-      ctx.font = `900 ${Math.round((n.label ? 16 : n.c ? 20 : n.small ? 13 : 15) * sc)}px Nunito, sans-serif`;
+      const sc = n.c ? 1 + Math.max(0, 0.25 - n.t) * 3 : n.big ? 1 + Math.max(0, 0.3 - n.t) * 2 : 1;
+      ctx.globalAlpha = Math.max(0, Math.min(1, ((n.label ? (n.big ? 2.4 : 1.3) : 0.8) - n.t) * 4));
+      ctx.font = `900 ${Math.round((n.big ? 20 : n.label ? 16 : n.c ? 20 : n.small ? 13 : 15) * sc)}px Nunito, sans-serif`;
       ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(40,20,60,.8)'; ctx.fillStyle = n.col;
       const txt = n.c ? n.v + '!' : n.small ? '-' + n.v : String(n.v);
       ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y);
@@ -922,6 +967,7 @@ const G = (() => {
       g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,60,${hurtFlash * 1.4})`);
       ctx.fillStyle = g; ctx.fillRect(0, 0, RW, RH);
     }
+    if (goldFlash > 0) { ctx.fillStyle = `rgba(255,224,102,${goldFlash * 0.6})`; ctx.fillRect(0, 0, RW, RH); }
     if (p && p.d) { ctx.fillStyle = 'rgba(30,20,50,.45)'; ctx.fillRect(0, 0, RW, RH); }
     if (S.ph === 'countdown') { ctx.fillStyle = 'rgba(30,20,50,.35)'; ctx.fillRect(0, 0, RW, RH); }
     // everything below is drawn in a scaled "virtual" screen VW x VH

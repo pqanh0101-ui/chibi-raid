@@ -170,7 +170,7 @@ class Store:
                 pg, pt = C.SOLO_REWARD
             else:
                 pg, pt = 0, 0
-            wg, wt = boss["reward"] if win else (0, 0)
+            wg, wt = (r.get("chestGold", 0), r.get("chestTickets", 0)) if win else (0, 0)
             unlocked = None
             if win:
                 acc.setdefault("unlock", 1)

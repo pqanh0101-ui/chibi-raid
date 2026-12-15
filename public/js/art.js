@@ -614,4 +614,62 @@ function bush(ctx, x, y, rnd) {
   if (rnd() < 0.4) { ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(x + 4, y - 4, 3, 0, 7); ctx.fill(); }
 }
 
+// ---------------------------------------------------------------- treasure chest (boss loot)
+ART.drawChest = function (ctx, x, y, open, t, wobble) {
+  ctx.save(); ctx.translate(x, y);
+  // light rays / beam
+  if (open) {
+    ctx.save(); ctx.translate(0, -30); ctx.rotate(t * 0.6);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 6);
+      ctx.fillStyle = i % 2 ? 'rgba(255,224,102,.28)' : 'rgba(255,255,255,.22)';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-22, -190); ctx.lineTo(22, -190); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    const g = ctx.createLinearGradient(0, -260, 0, 0);
+    g.addColorStop(0, 'rgba(255,236,153,0)'); g.addColorStop(1, `rgba(255,224,102,${0.35 + Math.sin(t * 5) * 0.12})`);
+    ctx.fillStyle = g; ctx.fillRect(-34, -260, 68, 260);
+  }
+  ellipse(ctx, 0, 4, 44, 12, 'rgba(0,0,0,.28)');
+  const wob = open ? 0 : Math.sin(t * 30) * wobble * 0.08;
+  ctx.rotate(wob);
+  // body
+  const body = ctx.createLinearGradient(0, -40, 0, 0); body.addColorStop(0, '#b5651d'); body.addColorStop(1, '#7a3e12');
+  ctx.fillStyle = body; rr(ctx, -40, -40, 80, 42, 8); ctx.fill();
+  ctx.fillStyle = '#ffd43b'; ctx.fillRect(-40, -24, 80, 6); ctx.fillRect(-30, -40, 8, 42); ctx.fillRect(22, -40, 8, 42);
+  ctx.strokeStyle = '#e8a400'; ctx.lineWidth = 2; rr(ctx, -40, -40, 80, 42, 8); ctx.stroke();
+  if (open) {
+    // inside glow + gold pile
+    const ig = ctx.createRadialGradient(0, -40, 4, 0, -40, 50); ig.addColorStop(0, '#fff9db'); ig.addColorStop(1, 'rgba(255,212,59,0)');
+    ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(0, -42, 50, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fcc419';
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(i * 10, -40 - (3 - Math.abs(i)) * 3, 7, 0, 7); ctx.fill(); }
+    // lid flipped back
+    ctx.save(); ctx.translate(0, -40); ctx.rotate(-0.25);
+    ctx.fillStyle = '#8d4a16'; rr(ctx, -42, -42, 84, 30, 10); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(-32, -42, 8, 30); ctx.fillRect(24, -42, 8, 30);
+    ctx.restore();
+  } else {
+    // lid
+    ctx.fillStyle = '#9c5418'; ctx.beginPath(); ctx.moveTo(-42, -38); ctx.quadraticCurveTo(0, -78, 42, -38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.moveTo(-30, -40); ctx.quadraticCurveTo(-26, -62, -22, -66); ctx.lineTo(-22, -40); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(22, -40); ctx.lineTo(22, -66); ctx.quadraticCurveTo(26, -62, 30, -40); ctx.fill();
+    ctx.strokeStyle = '#e8a400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-42, -38); ctx.quadraticCurveTo(0, -78, 42, -38); ctx.stroke();
+    // lock
+    ctx.fillStyle = '#ffd43b'; rr(ctx, -9, -46, 18, 18, 4); ctx.fill();
+    ctx.fillStyle = '#7a3e12'; ctx.beginPath(); ctx.arc(0, -39, 3, 0, 7); ctx.fill(); ctx.fillRect(-1.5, -39, 3, 7);
+    // sparkles
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      const a = t * 2 + i * 1.57, r = 52;
+      const s = 2 + Math.abs(Math.sin(t * 6 + i)) * 3;
+      ctx.save(); ctx.translate(Math.cos(a) * r, -30 + Math.sin(a) * r * 0.5);
+      ctx.beginPath(); ctx.moveTo(0, -s * 2); ctx.lineTo(s * 0.5, 0); ctx.lineTo(0, s * 2); ctx.lineTo(-s * 0.5, 0); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+};
+
 window.ART = ART;

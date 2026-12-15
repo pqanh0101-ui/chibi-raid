@@ -68,6 +68,7 @@ class Player:
         self.score = self.kills = self.deaths = 0
         self.gold = 0.0
         self.dmg = self.heal = self.boss_dmg = 0
+        self.chest = (0, 0)
 
     def reset_level(self):
         self.lvl, self.xp, self.xp_next = 1, 0.0, C.XP_FIRST
@@ -157,6 +158,8 @@ class Game:
         self.won = False
         self.paused = False
         self.magnet_pull = None   # player who grabbed a magnet core, gems & coins fly to them
+        self.victory_t = None     # counts down after the boss dies
+        self.chest = None
         self.gem_count = 0
         self.shake = 0.0
 
@@ -234,7 +237,12 @@ class Game:
             self.elapsed += dt
             self.timer = self.elapsed
             self.step(dt)
-            lost = all(p.dead for p in self.players.values())
+            if self.victory_t is not None:
+                self.update_chest(dt)
+                self.victory_t -= dt
+                if self.victory_t <= 0:
+                    self.won = True
+            lost = self.victory_t is None and all(p.dead for p in self.players.values())
             if self.won or lost:
                 self.phase, self.timer = "results", float(C.RESULTS_TIME)
                 self.fx.append(dict(k="banner", text="CHIẾN THẮNG!" if self.won else "Cả đội đã gục..."))
@@ -252,7 +260,7 @@ class Game:
         for p in sorted(self.players.values(), key=lambda q: -q.score):
             res.append(dict(id=p.id, key=p.key, name=p.name, char=p.char, score=int(p.score), kills=p.kills,
                             deaths=p.deaths, gold=int(p.gold), dmg=int(p.dmg), heal=int(p.heal),
-                            bossDmg=int(p.boss_dmg), lvl=p.lvl))
+                            bossDmg=int(p.boss_dmg), lvl=p.lvl, chestGold=p.chest[0], chestTickets=p.chest[1]))
         return dict(players=res, win=self.won, level=self.level, time=int(self.elapsed))
 
     # ------------------------------------------------------------ main step
@@ -260,7 +268,8 @@ class Game:
         self.shake = max(0.0, self.shake - dt)
         if not self.boss_spawned and self.elapsed >= self.bdef["spawn_at"]:
             self.spawn_boss()
-        self.spawn_mobs(dt)
+        if self.victory_t is None:
+            self.spawn_mobs(dt)
         for p in self.players.values():
             self.update_player(p, dt)
         self.update_proj(dt)
@@ -672,8 +681,44 @@ class Game:
             self.fx.append(dict(k="banner", text=f"{p.name} đã hạ {self.bdef['name']}! +{C.BOSS['kill_bonus']}", boss=1))
             self.fx.append(dict(k="boom", x=int(m.x), y=int(m.y), r=200))
             self.shake = 0.8
-            self.won = True
             self.boss_alive = False
+            self.start_victory(m)
+
+    # ------------------------------------------------------------ victory chest
+    def start_victory(self, boss):
+        self.victory_t = C.VICTORY_TIME
+        self.chest = dict(x=clamp(boss.x, 60, C.ARENA_W - 60), y=clamp(boss.y + 20, 60, C.ARENA_H - 60), open=False, t=0.0)
+        for o in self.mobs:                      # the boss's minions flee in a puff of smoke
+            if not o.dead and o is not boss:
+                o.dead = True
+                self.fx.append(dict(k="die", x=int(o.x), y=int(o.y), m=o.ki))
+        self.tele = []
+        self.proj = [pr for pr in self.proj if pr["owner"] is not None]
+        self.fx.append(dict(k="chest", x=int(self.chest["x"]), y=int(self.chest["y"])))
+
+    def update_chest(self, dt):
+        ch = self.chest
+        if not ch or ch["open"]:
+            return
+        ch["t"] += dt
+        toucher = next((p for p in self.players.values() if not p.dead and ch["t"] > 0.8
+                        and math.hypot(p.x - ch["x"], p.y - ch["y"]) < 60), None)
+        if toucher or ch["t"] >= C.CHEST_AUTO_OPEN:
+            self.open_chest(toucher)
+
+    def open_chest(self, opener):
+        ch, bd = self.chest, self.bdef
+        ch["open"] = True
+        loot = []
+        for p in self.players.values():
+            gold = int(bd["reward"][0] * random.uniform(*C.CHEST_BONUS))
+            tickets = bd["reward"][1] + (1 if random.random() < C.CHEST_JACKPOT else 0)
+            p.chest = (gold, tickets)
+            loot.append([p.id, gold, tickets])
+        self.fx.append(dict(k="chestopen", x=int(ch["x"]), y=int(ch["y"]), loot=loot,
+                            by=opener.name if opener else ""))
+        self.victory_t = min(self.victory_t, C.CHEST_AFTER_OPEN)
+        self.shake = max(self.shake, 0.4)
 
     # ------------------------------------------------------------ projectiles & zones
     def update_proj(self, dt):
@@ -1014,7 +1059,8 @@ class Game:
                             rage=1 if m.hp < m.mhp * C.BOSS["rage_at"] else 0, st=b.state)
         snap = dict(
             t="s", ph=self.phase, tm=round(self.timer, 1), el=round(self.elapsed, 1), sh=round(self.shake, 2),
-            p=players, m=mobs, b=boss, lv=self.level, won=1 if self.won else 0,
+            p=players, m=mobs, b=boss, lv=self.level, won=1 if (self.won or self.victory_t is not None) else 0,
+            ch=[int(self.chest["x"]), int(self.chest["y"]), 1 if self.chest["open"] else 0, round(self.chest["t"], 2)] if self.chest else None,
             bs=None if self.boss_spawned else round(self.bdef["spawn_at"] - self.elapsed, 1),
             pz=[[p.name, round(C.PICK_TIMEOUT - p.pick_t)] for p in self.players.values() if p.pending] if self.paused else [],
             pr=[[pr["id"], PROJ_KINDS.index(pr["k"]), int(pr["x"]), int(pr["y"]), round(pr["a"], 2)] for pr in self.proj],
