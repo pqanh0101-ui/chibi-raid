@@ -370,29 +370,33 @@ async def game_loop():
         now = time.perf_counter()
         elapsed = min(0.1, now - last)
         last = now
-        in_match = list(game.players)
-        results = game.update(elapsed)
-        if results is not None:
-            rewards = store.settle_match(results)
-            for r in results["players"]:
-                c = clients.get(r["id"])
-                if c:
-                    c.send(dict(t="results", results=results["players"], win=results["win"], level=results["level"],
-                                time=results["time"], reward=rewards.get(r["key"]), you=r["id"]))
-                    send_profile(c)
-            store.flush()
-        if game.players or game.phase != "idle":
-            snap = json.dumps(game.snapshot(), ensure_ascii=False, separators=(",", ":")).encode()
-            for pid in game.players:
-                c = clients.get(pid)
-                if c:
-                    c.send_raw(snap, droppable=True)
-        if game.phase == "idle" and prev_phase == "results":
-            for pid in in_match:
-                c = clients.get(pid)
-                if c:
-                    c.send(dict(t="back"))
-                    send_profile(c)
+        try:
+            in_match = list(game.players)
+            results = game.update(elapsed)
+            if results is not None:
+                rewards = store.settle_match(results)
+                for r in results["players"]:
+                    c = clients.get(r["id"])
+                    if c:
+                        c.send(dict(t="results", results=results["players"], win=results["win"], level=results["level"],
+                                    time=results["time"], reward=rewards.get(r["key"]), you=r["id"]))
+                        send_profile(c)
+                store.flush()
+            if game.players or game.phase != "idle":
+                snap = json.dumps(game.snapshot(), ensure_ascii=False, separators=(",", ":")).encode()
+                for pid in game.players:
+                    c = clients.get(pid)
+                    if c:
+                        c.send_raw(snap, droppable=True)
+            if game.phase == "idle" and prev_phase == "results":
+                for pid in in_match:
+                    c = clients.get(pid)
+                    if c:
+                        c.send(dict(t="back"))
+                        send_profile(c)
+        except Exception:
+            import traceback
+            traceback.print_exc()
         # ---- Battle Royale loop ----
         br_humans = list(br_game.humans)
         br_settled = br_game.update(elapsed)

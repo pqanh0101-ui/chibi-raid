@@ -702,16 +702,18 @@ class Game:
             return
         k = p.pending.pop(0)[idx]
         p.pick_t = 0.0
-        if k == "gold":
+        if k == "gold" or p.ups.get(k, 0) >= C.UPGRADES[k]["max"]:
             p.gold += 25
         else:
-            p.ups[k] = p.ups.get(k, 0) + 1
+            p.ups[k] = min(C.UPGRADES[k]["max"], p.ups.get(k, 0) + 1)
             p.recompute(self.bdef.get("special"))
             if k == "hp" and not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * 0.20)
             if k == "shield":
                 p.shield_up = True
                 p.shield_t = 0.0
+        if p.pending:
+            p.pending[0] = self.roll_upgrades(p)
         self.fx.append(dict(k="pick", id=p.id, u=k))
 
     def update_specials(self, p, dt):
