@@ -41,7 +41,7 @@ class Player:
         else:
             d = base
         self.d = d
-        self.whirl_sk = self.gat_sk = None
+        self.whirl_sk = self.gat_sk = self.spiral_sk = None
         self.fort_reduce = 0.7
         self.mhp = 1.0
         self.base_mhp = d["hp"] * hero_mult * (1 + gear["hp"] / 100)
@@ -67,6 +67,7 @@ class Player:
         self.dash_dir = (1.0, 0.0)
         self.invuln = 0.0
         self.whirl_t = self.whirl_acc = 0.0
+        self.spiral_t = self.spiral_acc = self.spiral_a = 0.0
         self.fort_t = self.gat_t = self.gat_acc = self.rage_t = self.haste_t = self.slow_t = 0.0
         self.dead = False
         self.dead_t = 0.0
@@ -111,7 +112,7 @@ class Player:
         self.dead = False
         self.atk_cd = self.dash_cd = self.sk_cd = self.sk2_cd = 0.0
         self.dash_t = self.hurt_t = 0.0
-        self.whirl_t = self.fort_t = self.gat_t = self.rage_t = self.haste_t = self.slow_t = 0.0
+        self.whirl_t = self.fort_t = self.gat_t = self.spiral_t = self.rage_t = self.haste_t = self.slow_t = 0.0
         self.x = C.ARENA_W / 2 + random.uniform(-150, 150)
         self.y = C.ARENA_H / 2 + random.uniform(-100, 100)
         self.invuln = 1.5
@@ -417,6 +418,22 @@ class Game:
                 self.proj.append(dict(id=self.new_id(), k=sk.get("proj", "bullet"), x=p.x + ca * 20, y=p.y + sa * 20,
                                       vx=ca * sk["speed"], vy=sa * sk["speed"], life=0.8, r=7,
                                       dmg=p.atk * sk["mult"], owner=p, pierce=1, hit=set(), splash=0, a=a))
+        # spiral bullet-hell skill ticks
+        if p.spiral_t > 0 and p.spiral_sk:
+            sk = p.spiral_sk
+            p.spiral_t -= dt
+            p.spiral_acc += dt
+            while p.spiral_acc >= sk["tick"]:
+                p.spiral_acc -= sk["tick"]
+                p.spiral_a += 0.36
+                arms = sk.get("arms", 4)
+                for i in range(arms):
+                    a = p.spiral_a + i * TAU / arms
+                    ca, sa = math.cos(a), math.sin(a)
+                    self.proj.append(dict(id=self.new_id(), k=sk.get("proj", "orb"), x=p.x + ca * 18, y=p.y + sa * 18,
+                                          vx=ca * sk["speed"], vy=sa * sk["speed"], life=0.95, r=8,
+                                          dmg=p.atk * sk["mult"], owner=p, pierce=sk.get("pierce", 1),
+                                          hit=set(), splash=sk.get("splash", 0), slow=sk.get("slow", 0), a=a))
         if p.firing and p.atk_cd <= 0:
             self.attack(p)
 
@@ -508,7 +525,7 @@ class Game:
             p.deaths += 1
             lost = p.gold * C.DEATH_GOLD_LOSS
             p.gold -= lost
-            p.whirl_t = p.fort_t = p.gat_t = p.rage_t = 0
+            p.whirl_t = p.fort_t = p.gat_t = p.spiral_t = p.rage_t = 0
             self.fx.append(dict(k="pdie", id=p.id, x=int(p.x), y=int(p.y), lost=int(lost)))
         return True
 
@@ -870,6 +887,97 @@ class Game:
                                        y=clamp(p.y + math.sin(a) * d, 40, C.ARENA_H - 40),
                                        r=sk["radius"], t=sk["dur"], T=sk["dur"], acc=0.0, tick=0.4,
                                        dmg=p.atk * sk["mult"], owner=p))
+        elif t == "vortex":
+            x, y = self.aim_point(p, sk.get("reach", 460))
+            self.zones.append(dict(k=5, x=x, y=y, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=sk["tick"], pull=sk.get("pull", 250),
+                                   dmg=p.atk * sk["mult"], owner=p))
+            ev.update(x=int(x), y=int(y))
+        elif t == "nova_slash":
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r]
+            near.sort(key=lambda m: math.hypot(m.x - p.x, m.y - p.y))
+            px, py = p.x, p.y
+            pts = [[int(px), int(py)]]
+            hits = sk.get("hits", 6)
+            if near:
+                p.invuln = max(p.invuln, 0.55)
+                for i in range(hits):
+                    alive_near = [m for m in near if not m.dead]
+                    if not alive_near:
+                        break
+                    m = alive_near[i % len(alive_near)]
+                    self.hurt_mob(m, p.atk * sk["mult"], p, crit=(i == hits - 1))
+                    pts.append([int(m.x), int(m.y)])
+                    px, py = m.x, m.y
+                p.x = clamp(px, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+                p.y = clamp(py, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            else:
+                # Aesthetic forward slash burst even if no mobs in range
+                x2 = clamp(p.x + math.cos(p.a) * 180, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+                y2 = clamp(p.y + math.sin(p.a) * 180, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+                pts.append([int(x2), int(y2)])
+                p.x, p.y = x2, y2
+            self.fx.append(dict(k="slash_chain", pts=pts))
+            self.shake = max(self.shake, 0.22)
+        elif t == "turret":
+            tx = clamp(p.x + math.cos(p.a) * 44, 40, C.ARENA_W - 40)
+            ty = clamp(p.y + math.sin(p.a) * 44, 40, C.ARENA_H - 40)
+            self.zones.append(dict(k=6, x=tx, y=ty, r=28, t=sk["dur"], T=sk["dur"],
+                                   acc=sk["fire_cd"], tick=sk["fire_cd"], range=sk.get("range", 420),
+                                   proj=sk.get("proj", "bullet"), dmg=p.atk * sk["mult"], owner=p))
+            ev.update(x=int(tx), y=int(ty))
+        elif t == "drain":
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r]
+            near.sort(key=lambda m: math.hypot(m.x - p.x, m.y - p.y))
+            picked = near[:sk.get("targets", 5)]
+            total_dmg = 0.0
+            pts = []
+            for m in picked:
+                dmg = p.atk * sk["mult"]
+                self.hurt_mob(m, dmg, p)
+                total_dmg += dmg
+                pts.append([int(m.x), int(m.y)])
+            if total_dmg > 0:
+                amt = min(p.mhp - p.hp, max(p.mhp * 0.08, total_dmg * sk.get("heal_ratio", 0.3)))
+                p.hp += amt
+                if amt > 0:
+                    self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+            self.fx.append(dict(k="drain_fx", x=int(p.x), y=int(p.y), pts=pts, r=sk["radius"]))
+        elif t == "spiral":
+            p.spiral_sk = sk
+            p.spiral_t, p.spiral_acc, p.spiral_a = sk["dur"], sk["tick"], p.a
+        elif t == "spear_rain":
+            cx, cy = self.aim_point(p, sk.get("reach", 480))
+            cnt = sk.get("count", 6)
+            for i in range(cnt):
+                ang = random.uniform(0, TAU)
+                rad = 0 if i == 0 else random.uniform(25, sk["radius"])
+                sx = clamp(cx + math.cos(ang) * rad, 40, C.ARENA_W - 40)
+                sy = clamp(cy + math.sin(ang) * rad, 40, C.ARENA_H - 40)
+                delay = 0.28 + i * 0.11
+                self.zones.append(dict(k=8, x=sx, y=sy, r=72, t=delay, T=delay,
+                                       dmg=p.atk * sk["mult"], stun=sk.get("stun", 0.7), owner=p))
+            ev.update(x=int(cx), y=int(cy))
+        elif t == "blink_nova":
+            x1, y1 = p.x, p.y
+            x2, y2 = self.aim_point(p, sk.get("reach", 340))
+            r = sk["radius"]
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - x1, m.y - y1) < r + m.r:
+                    self.hurt_mob(m, p.atk * sk["mult"] * 0.85, p, crit=True)
+            p.x = clamp(x2, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+            p.y = clamp(y2, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            p.invuln = max(p.invuln, 0.45)
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < r + m.r:
+                    dx, dy = norm(m.x - p.x, m.y - p.y)
+                    self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * 150, dy * 150), crit=True)
+            self.fx.append(dict(k="blink_fx", x1=int(x1), y1=int(y1), x2=int(p.x), y2=int(p.y), r=r))
+            self.shake = max(self.shake, 0.22)
+        elif t == "chrono":
+            self.zones.append(dict(k=7, x=p.x, y=p.y, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=0.25, dmg=p.atk * sk["mult"], owner=p))
+            self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=sk["radius"]))
         self.fx.append(ev)
 
     # ------------------------------------------------------------ damage & loot
@@ -1036,7 +1144,66 @@ class Game:
                         if not p.dead and math.hypot(p.x - z["x"], p.y - z["y"]) < z["r"]:
                             p.slow_t = max(p.slow_t, 1.0)
                             self.hurt_player(p, z["dmg"])
-            elif z["t"] <= 0:              # k=1 meteor / star / mine
+            elif z["k"] == 5:              # vortex black hole (pulls mobs in & shreds)
+                pull = z.get("pull", 250)
+                for m in self.mobs:
+                    if m.dead:
+                        continue
+                    dx, dy = z["x"] - m.x, z["y"] - m.y
+                    d = math.hypot(dx, dy)
+                    if 8 < d < z["r"] + m.r:
+                        pf = pull * (0.35 if m.boss else 1.0) * dt
+                        m.x = clamp(m.x + dx / d * pf, 20, C.ARENA_W - 20)
+                        m.y = clamp(m.y + dy / d * pf, 20, C.ARENA_H - 20)
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                            m.slow = max(m.slow, 0.8)
+                            self.hurt_mob(m, z["dmg"], owner)
+            elif z["k"] == 6:              # autonomous turret
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    best, bd = None, z.get("range", 420)
+                    for m in self.mobs:
+                        if not m.dead:
+                            d = math.hypot(m.x - z["x"], m.y - z["y"])
+                            if d < bd:
+                                best, bd = m, d
+                    if best and owner:
+                        a = math.atan2(best.y - z["y"], best.x - z["x"])
+                        ca, sa = math.cos(a), math.sin(a)
+                        self.proj.append(dict(id=self.new_id(), k=z.get("proj", "bullet"),
+                                              x=z["x"] + ca * 16, y=z["y"] + sa * 16,
+                                              vx=ca * 820, vy=sa * 820, life=0.75, r=7,
+                                              dmg=z["dmg"], owner=owner, pierce=1, hit=set(), splash=0, a=a))
+            elif z["k"] == 7:              # chrono time-stop dome
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                            m.slow = max(m.slow, 1.5)
+                            if not m.boss:
+                                m.stun = max(m.stun, 0.35)
+                    for q in self.players.values():
+                        if not q.dead and math.hypot(q.x - z["x"], q.y - z["y"]) < z["r"]:
+                            q.haste_t = max(q.haste_t, 0.6)
+                if z["t"] <= 0:
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                            self.hurt_mob(m, z["dmg"], owner, crit=True)
+                    self.fx.append(dict(k="nova", x=int(z["x"]), y=int(z["y"]), r=z["r"]))
+                    self.shake = max(self.shake, 0.22)
+            elif z["k"] == 8 and z["t"] <= 0:  # spear_rain spectral sky spear
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                        m.stun = max(m.stun, z.get("stun", 0.7) * (0.25 if m.boss else 1))
+                        self.hurt_mob(m, z["dmg"], owner)
+                self.fx.append(dict(k="spear_hit", x=int(z["x"]), y=int(z["y"]), r=z["r"]))
+            elif z["k"] == 1 and z["t"] <= 0:  # k=1 meteor / star / mine
                 for m in self.mobs:
                     if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
                         dx, dy = norm(m.x - z["x"], m.y - z["y"])

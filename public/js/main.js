@@ -630,7 +630,37 @@ const G = (() => {
       case 'nova': rings.push({ x: f.x, y: f.y - 10, r0: 30, r1: f.r, t: 0, T: 0.45, col: '#a5d8ff', fill: 1 }); burst(f.x, f.y - 10, '#d0ebff', 18, 260, 4); break;
       case 'thorn': rings.push({ x: f.x, y: f.y - 10, r0: 20, r1: 105, t: 0, T: 0.25, col: '#94d82d' }); break;
       case 'shieldbreak': rings.push({ x: f.x, y: f.y - 20, r0: 20, r1: 75, t: 0, T: 0.35, col: '#ffd43b' }); burst(f.x, f.y - 20, '#ffe066', 14, 150, 4); break;
-      case 'laser': lasers.push({ x1: f.x1, y1: f.y1, x2: f.x2, y2: f.y2, w: f.w, t: 0, T: 0.45 }); break;
+      case 'laser': lasers.push({ x1: f.x1, y1: f.y1, x2: f.x2, y2: f.y2, w: f.w, t: 0, T: 0.45, col: f.col || '#be4bdb' }); break;
+      case 'slash_chain': {
+        const pts = f.pts || [];
+        for (let i = 1; i < pts.length; i++) {
+          const [x1, y1] = pts[i - 1], [x2, y2] = pts[i];
+          lasers.push({ x1, y1: y1 - 18, x2, y2: y2 - 18, w: 18, t: -i * 0.04, T: 0.36, col: '#ffd43b' });
+          rings.push({ x: x2, y: y2 - 14, r0: 8, r1: 58, t: 0, T: 0.28, col: '#ff6b6b' });
+          burst(x2, y2 - 14, '#ffe066', 10, 220, 4);
+        }
+        break;
+      }
+      case 'drain_fx': {
+        rings.push({ x: f.x, y: f.y - 12, r0: 20, r1: f.r, t: 0, T: 0.4, col: '#e64980' });
+        for (const [mx, my] of (f.pts || [])) {
+          lasers.push({ x1: f.x, y1: f.y - 18, x2: mx, y2: my - 18, w: 14, t: 0, T: 0.45, col: '#e64980' });
+          burst(mx, my - 16, '#ff6b6b', 8, 160, 3.5);
+        }
+        break;
+      }
+      case 'blink_fx':
+        rings.push({ x: f.x1, y: f.y1 - 12, r0: 15, r1: f.r, t: 0, T: 0.4, col: '#cc5de8', fill: 1 });
+        rings.push({ x: f.x2, y: f.y2 - 12, r0: 15, r1: f.r, t: 0, T: 0.45, col: '#ff4f8b', fill: 1 });
+        lasers.push({ x1: f.x1, y1: f.y1 - 18, x2: f.x2, y2: f.y2 - 18, w: 22, t: 0, T: 0.35, col: '#da77f2' });
+        burst(f.x1, f.y1 - 14, '#cc5de8', 18, 240, 4);
+        burst(f.x2, f.y2 - 14, '#ff8fab', 22, 260, 4.5);
+        break;
+      case 'spear_hit':
+        lasers.push({ x1: f.x, y1: f.y - 420, x2: f.x, y2: f.y, w: 24, t: 0, T: 0.38, col: '#ffd43b' });
+        rings.push({ x: f.x, y: f.y, r0: 12, r1: f.r, t: 0, T: 0.35, col: '#ffe066', fill: 1 });
+        burst(f.x, f.y - 10, '#fff3bf', 14, 220, 4);
+        break;
       case 'revive': rings.push({ x: f.x, y: f.y - 20, r0: 10, r1: 160, t: 0, T: 0.7, col: '#ffa94d', fill: 1 }); burst(f.x, f.y - 20, '#ffa94d', 40, 260, 5); break;
       case 'lvl': {
         const d = disp.get('p' + f.id);
@@ -1044,6 +1074,60 @@ const G = (() => {
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff';
         for (let i = 0; i < 10; i++) { const a = now * 4 + i * 0.63, d = (i % 3 + 1) * r * 0.28; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 3.5, 0, 7); ctx.fill(); }
+      } else if (k === 5) { // vortex black hole
+        const g = ctx.createRadialGradient(x, y, 6, x, y, r);
+        g.addColorStop(0, 'rgba(15,5,35,.92)'); g.addColorStop(0.35, 'rgba(112,72,232,.48)'); g.addColorStop(0.75, 'rgba(204,93,232,.22)'); g.addColorStop(1, 'rgba(112,72,232,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(229,153,247,.75)'; ctx.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          const base = now * 4.5 + i * Math.PI / 2;
+          ctx.beginPath();
+          for (let s = 0; s <= 12; s++) {
+            const frac = s / 12, rr = r * (0.14 + 0.82 * frac), ang = base + frac * 2.2;
+            const px = x + Math.cos(ang) * rr, py = y + Math.sin(ang) * rr;
+            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#120826'; ctx.beginPath(); ctx.arc(x, y, 18 + Math.sin(now * 12) * 3, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (k === 6) { // autonomous turret
+        const prog = tl / T;
+        ctx.fillStyle = 'rgba(59,201,219,.2)'; ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill(); ctx.stroke();
+        // lifetime arc
+        ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog); ctx.stroke();
+        // floating turret body
+        const bob = Math.sin(now * 6) * 3;
+        ctx.fillStyle = '#2b2340'; ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y - 10 + bob, 14, 0, 7); ctx.fill(); ctx.stroke();
+        // glowing core + rotating ring
+        ctx.fillStyle = '#3bc9db'; ctx.beginPath(); ctx.arc(x, y - 10 + bob, 6, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 2, y - 12 + bob, 2.5, 0, 7); ctx.fill();
+      } else if (k === 7) { // chrono time-stop dome
+        ctx.fillStyle = 'rgba(77,171,247,.16)'; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,224,102,.55)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (r - 12), y + Math.sin(a) * (r - 12));
+          ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+        }
+        // clock hands
+        ctx.strokeStyle = '#fff3bf'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(now * 2.5) * r * 0.55, y + Math.sin(now * 2.5) * r * 0.55); ctx.stroke();
+        ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(now * 9) * r * 0.78, y + Math.sin(now * 9) * r * 0.78); ctx.stroke();
+      } else if (k === 8) { // spear_rain telegraph + descending spear
+        const prog = 1 - tl / T;
+        ctx.fillStyle = 'rgba(255,212,59,.14)'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, r * (0.4 + 0.6 * prog), 0, 7); ctx.fill(); ctx.stroke();
+        const sy = y - 340 * (1 - prog);
+        ctx.strokeStyle = '#fff3bf'; ctx.lineWidth = 6; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.moveTo(x, sy - 46); ctx.lineTo(x, sy + 10); ctx.stroke();
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath(); ctx.moveTo(x, sy + 18); ctx.lineTo(x - 8, sy + 2); ctx.lineTo(x + 8, sy + 2); ctx.closePath(); ctx.fill();
       } else {
         const prog = 1 - tl / T;
         ctx.fillStyle = 'rgba(255,146,43,.15)'; ctx.strokeStyle = 'rgba(255,146,43,.9)'; ctx.lineWidth = 3;
@@ -1105,13 +1189,14 @@ const G = (() => {
       ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1 - 18); ctx.lineTo(tr.x2, tr.y2 - 18); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
     }
-    // Demon Lord laser beams
+    // Laser beams, slash chains, drain tethers, blink warps
     for (let i = lasers.length - 1; i >= 0; i--) {
       const l = lasers[i]; l.t += dt;
+      if (l.t < 0) continue;
       if (l.t > l.T) { lasers.splice(i, 1); continue; }
       const f = 1 - l.t / l.T;
       ctx.save(); ctx.globalAlpha = f; ctx.lineCap = 'round';
-      ctx.strokeStyle = '#be4bdb'; ctx.lineWidth = l.w * f; ctx.shadowColor = '#e599f7'; ctx.shadowBlur = 24;
+      ctx.strokeStyle = l.col || '#be4bdb'; ctx.lineWidth = l.w * f; ctx.shadowColor = l.col || '#e599f7'; ctx.shadowBlur = 22;
       ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = l.w * 0.35 * f;
       ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); ctx.restore();

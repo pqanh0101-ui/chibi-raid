@@ -3,13 +3,13 @@
 # 8 ranks: E -> D -> C -> B -> A -> S -> SS -> SSS
 HERO_RANKS = [
     dict(rank="E",   color="#adb5bd", weight=32.0, mult=1.00, dup_gold=40),
-    dict(rank="D",   color="#69db7c", weight=24.0, mult=1.15, dup_gold=70),
-    dict(rank="C",   color="#4dabf7", weight=18.0, mult=1.32, dup_gold=120),
-    dict(rank="B",   color="#9775fa", weight=12.0, mult=1.55, dup_gold=200),
-    dict(rank="A",   color="#cc5de8", weight=7.5,  mult=1.85, dup_gold=350),
-    dict(rank="S",   color="#ffd43b", weight=4.2,  mult=2.25, dup_gold=600),
-    dict(rank="SS",  color="#ff6b6b", weight=1.7,  mult=2.80, dup_gold=1000),
-    dict(rank="SSS", color="#ff4f8b", weight=0.6,  mult=3.50, dup_gold=2000),
+    dict(rank="D",   color="#69db7c", weight=24.0, mult=1.12, dup_gold=70),
+    dict(rank="C",   color="#4dabf7", weight=18.0, mult=1.26, dup_gold=120),
+    dict(rank="B",   color="#9775fa", weight=12.0, mult=1.42, dup_gold=200),
+    dict(rank="A",   color="#cc5de8", weight=7.5,  mult=1.62, dup_gold=350),
+    dict(rank="S",   color="#ffd43b", weight=4.2,  mult=1.88, dup_gold=600),
+    dict(rank="SS",  color="#ff6b6b", weight=1.7,  mult=2.20, dup_gold=1000),
+    dict(rank="SSS", color="#ff4f8b", weight=0.6,  mult=2.60, dup_gold=2000),
 ]
 
 HERO_GACHA_COST_1 = 150
@@ -90,6 +90,31 @@ def _poison_ring(name, cd, count, r, dur, mult):
 def _boomerang(name, cd, count, mult):
     return dict(type="boomerang", name=name, cd=cd, count=count, speed=540, mult=mult, life=1.4,
                 desc=f"Ném {count} phi tiêu xoay bay ra rồi quay về, chém cả hai chiều.")
+def _vortex(name, cd, dur, r, pull, mult):
+    return dict(type="vortex", name=name, cd=cd, dur=dur, tick=0.22, radius=r, pull=pull, mult=mult, reach=460,
+                desc=f"Tạo hố đen bán kính {r} hút quái vào tâm và nghiền nát trong {dur}s.")
+def _nova_slash(name, cd, hits, r, mult):
+    return dict(type="nova_slash", name=name, cd=cd, hits=hits, radius=r, mult=mult,
+                desc=f"Chớp nhoáng loạn trảm {hits} nhát liên hoàn xuyên qua các mục tiêu gần.")
+def _turret(name, cd, dur, fire_cd, mult, proj="bullet", rng=430):
+    return dict(type="turret", name=name, cd=cd, dur=dur, fire_cd=fire_cd, range=rng, mult=mult, proj=proj,
+                desc=f"Triệu hồi tháp pháo tự động bắn quái liên tục trong {dur}s.")
+def _drain(name, cd, r, targets, mult, heal_ratio=0.32):
+    return dict(type="drain", name=name, cd=cd, radius=r, targets=targets, mult=mult, heal_ratio=heal_ratio,
+                desc=f"Bắn xiềng hút hồn tối đa {targets} quái trong bán kính {r}, hồi máu theo sát thương.")
+def _spiral(name, cd, dur, arms, mult, proj="orb", speed=540, pierce=1):
+    return dict(type="spiral", name=name, cd=cd, dur=dur, tick=0.14, arms=arms, speed=speed, mult=mult,
+                proj=proj, pierce=pierce,
+                desc=f"Tạo vũ điệu xoắn ốc {arms} luồng đạn xoay liên tục trong {dur}s.")
+def _spear_rain(name, cd, count, r, mult, stun=0.75):
+    return dict(type="spear_rain", name=name, cd=cd, count=count, radius=r, reach=480, mult=mult, stun=stun,
+                desc=f"Gọi {count} mũi thần thương khổng lồ giáng liên tiếp xuống vùng chỉ định.")
+def _blink_nova(name, cd, reach, r, mult):
+    return dict(type="blink_nova", name=name, cd=cd, reach=reach, radius=r, mult=mult,
+                desc=f"Thuấn bộ tới mục tiêu, kích nổ mạnh tại cả điểm xuất phát lẫn điểm đến.")
+def _chrono(name, cd, dur, r, mult):
+    return dict(type="chrono", name=name, cd=cd, dur=dur, radius=r, mult=mult,
+                desc=f"Ngưng đọng thời gian {dur}s bán kính {r}, đóng băng quái rồi phát nổ.")
 
 
 # 50 completely unique heroes (h01..h50): each tuple has
@@ -204,154 +229,154 @@ _RAW = [
      _shadow("Thế Thân Ảnh", 6.5, 280, 46, 3.1)),
 
     ("h22", "Nữ Tu Ánh Trăng", 2, "priest", ("#d0bfff", "#9775fa", "#fff3bf", "#e5dbff", "#7048e8"),
-     _atk_proj("Nguyệt Quang", "orb", 0.34, 1.05, 640, 0.95, 9, pierce=1),
+     _atk_proj("Nguyệt Quang", "orb", 0.34, 1.0, 640, 0.95, 9, pierce=1),
      _holy("Trăng Rằm", 10, 240, 0.35, 1.6, 2.2),
-     _firering("Sao Đêm", 8.5, 8, 1.5, proj="orb", pierce=2)),
+     _spiral("Vũ Điệu Ánh Trăng", 9, 1.8, 4, 1.05, proj="orb", speed=520, pierce=1)),
 
     ("h23", "Xạ Thủ Hải Tặc", 2, "gunner", ("#e03131", "#9b1d1d", "#ffd43b", "#212529", "#f08c00"),
-     _atk_proj("Súng Hoa Cải", "bullet", 0.42, 0.72, 760, 0.65, 6, count=3, spread=0.28),
-     _mine("Thùng Thuốc Súng", 8.5, 1.0, 165, 5.2, count=2),
-     _gatling("Xả Đại Bác", 8.5, 1.3, 0.10, 1.25)),
+     _atk_proj("Súng Hoa Cải", "bullet", 0.44, 0.50, 760, 0.65, 6, count=3, spread=0.28),
+     _turret("Pháo Hạm Mini", 11, 8.0, 0.40, 0.95, proj="bullet"),
+     _mine("Thùng Thuốc Súng", 8.5, 1.0, 165, 4.6, count=2)),
 
     ("h24", "Chiến Binh Sói", 2, "berserker", ("#5c6bc0", "#3949ab", "#e9ecef", "#adb5bd", "#3bc9db"),
      _atk_melee("Rìu Sói", 90, 145, 0.46, 1.15, 110),
-     _whirl("Cuồng Sói", 8, 2.0, 130, 0.95),
+     _drain("Nanh Sói Hút Huyết", 9.5, 240, 4, 2.3, heal_ratio=0.35),
      _rage("Hú Sói", 11, 4.0, 0.25)),
 
     # ========================================================================= B (7)
     ("h25", "Kiếm Khách Gió", 3, "sword", ("#20c997", "#0ca678", "#fff3bf", "#96f2d7", "#087f5b"),
-     _atk_melee("Phong Kiếm", 88, 130, 0.27, 1.1, 75),
-     _wave("Bão Kiếm Khí", 6, 4, 0.55, 2.2),
-     _shuriken("Lưỡi Gió Xoay", 7, 8, 1.9, dur=3.0)),
+     _atk_melee("Phong Kiếm", 88, 130, 0.30, 1.05, 75),
+     _nova_slash("Phong Vũ Loạn Trảm", 7.5, 6, 320, 1.45),
+     _shuriken("Lưỡi Gió Xoay", 7, 8, 1.7, dur=3.0)),
 
     ("h26", "Thánh Kỵ Sĩ", 3, "knight", ("#fcc419", "#e67700", "#fff", "#fff3bf", "#d9480f"),
-     _atk_melee("Kiếm Thánh", 78, 120, 0.42, 1.2, 150),
-     _fortress("Thánh Giáp", 11, 3.8, 0.75, 125, 2.4),
-     _holy("Ánh Sáng Kỵ Sĩ", 10, 230, 0.32, 1.5, 2.4)),
+     _atk_melee("Kiếm Thánh", 78, 120, 0.41, 1.15, 150),
+     _fortress("Thánh Giáp", 11, 3.8, 0.75, 125, 2.3),
+     _spear_rain("Thánh Thương Giáng", 9, 6, 155, 1.65, stun=0.9)),
 
     ("h27", "Cung Thủ Tinh Linh", 3, "archer", ("#63e6be", "#12b886", "#ffd43b", "#c3fae8", "#099268"),
-     _atk_proj("Tên Tinh Linh", "arrow", 0.26, 0.82, 820, 0.9, 8, pierce=2, count=2, spread=0.14),
-     _rain("Mưa Tinh Linh", 8.5, 2.0, 155, 0.7),
+     _atk_proj("Tên Tinh Linh", "arrow", 0.34, 0.65, 820, 0.9, 8, pierce=2, count=2, spread=0.14),
+     _turret("Trụ Tinh Linh", 11, 8.5, 0.36, 1.0, proj="arrow"),
      _aegis("Gió Rừng", 11, 220, 2.0)),
 
     ("h28", "Lôi Pháp Sư", 3, "mage", ("#339af0", "#1864ab", "#ffe066", "#ffd43b", "#1c7ed6"),
-     _atk_proj("Cầu Sét", "orb", 0.36, 1.1, 700, 0.9, 9, pierce=2),
-     _chain("Thiên Lôi Giáng", 7, 5, 480, 2.8),
-     _beam("Tia Lôi Xuyên", 8.5, 2, 3.4, w=44)),
+     _atk_proj("Cầu Sét", "orb", 0.42, 1.0, 700, 0.9, 9, pierce=2),
+     _chain("Thiên Lôi Giáng", 7, 5, 480, 2.6),
+     _vortex("Lốc Xoáy Lôi Điện", 9, 2.5, 175, 240, 0.75)),
 
     ("h29", "Sát Thủ Huyết", 3, "assassin", ("#c92a2a", "#7a1212", "#ff8787", "#212529", "#ff2d55"),
-     _atk_melee("Huyết Đao", 66, 95, 0.15, 1.1, 25),
-     _shadow("Huyết Bộ", 5.5, 310, 50, 3.5),
-     _rage("Khát Máu", 10, 4.0, 0.30)),
+     _atk_melee("Huyết Đao", 66, 95, 0.18, 1.0, 25),
+     _blink_nova("Huyết Ảnh Thuấn Bộ", 7, 330, 140, 2.9),
+     _drain("Huyết Tế", 9.5, 250, 5, 2.4, heal_ratio=0.38)),
 
     ("h30", "Xạ Thủ Cơ Khí", 3, "gunner", ("#495057", "#212529", "#3bc9db", "#74c0fc", "#22b8cf"),
-     _atk_proj("Đạn Plasma", "bullet", 0.18, 1.05, 880, 0.85, 7, pierce=1),
-     _gatling("Súng Máy 6 Nòng", 7.5, 1.6, 0.08, 1.2),
-     _beam("Tia Laser Công Nghệ", 8.5, 1, 4.4, w=50)),
+     _atk_proj("Đạn Plasma", "bullet", 0.20, 1.0, 880, 0.85, 7, pierce=1),
+     _turret("Tháp Laser Tự Động", 10.5, 9.0, 0.32, 1.05, proj="bullet"),
+     _beam("Tia Laser Công Nghệ", 8.5, 1, 4.0, w=50)),
 
     ("h31", "Băng Nữ Vương", 3, "cryo", ("#22b8cf", "#0b7285", "#e7f5ff", "#a5d8ff", "#15aabf"),
-     _atk_proj("Mũi Băng Đôi", "ice_p", 0.38, 0.85, 700, 0.95, 8, pierce=2, slow=1.5, count=2, spread=0.16),
-     _freeze("Hàn Băng Tuyệt Đối", 9.5, 240, 2.6, 2.7),
-     _wave("Sóng Băng Giá", 7, 5, 0.65, 1.8, proj="ice_p", pierce=3, slow=2.0)),
+     _atk_proj("Mũi Băng Đôi", "ice_p", 0.42, 0.65, 700, 0.95, 8, pierce=2, slow=1.5, count=2, spread=0.16),
+     _chrono("Kỷ Băng Ngưng Đọng", 10.5, 3.2, 235, 2.7),
+     _wave("Sóng Băng Giá", 7, 5, 0.65, 1.65, proj="ice_p", pierce=3, slow=2.0)),
 
     # ========================================================================= A (6)
     ("h32", "Kiếm Thánh Lôi", 4, "sword", ("#7048e8", "#4c28a8", "#ffe066", "#d0bfff", "#ffd43b"),
-     _atk_melee("Lôi Kiếm Trảm", 94, 140, 0.28, 1.2, 85),
-     _chain("Lôi Kiếm Trận", 6.5, 6, 500, 3.0),
-     _wave("Ngũ Lôi Kiếm", 6.5, 5, 0.6, 2.4)),
+     _atk_melee("Lôi Kiếm Trảm", 94, 140, 0.30, 1.08, 85),
+     _nova_slash("Cửu Thiên Lôi Trảm", 7, 7, 350, 1.55),
+     _chain("Lôi Kiếm Trận", 7, 6, 500, 2.7)),
 
     ("h33", "Long Kỵ Sĩ", 4, "knight", ("#e03131", "#861212", "#ffd43b", "#ff8787", "#ffd43b"),
-     _atk_melee("Long Thương", 92, 130, 0.40, 1.3, 170),
-     _leap("Long Giáng", 7.5, 290, 175, 3.8, stun=1.6),
-     _firering("Long Hỏa", 8, 10, 2.0, proj="fire", splash=60)),
+     _atk_melee("Long Thương", 92, 130, 0.40, 1.15, 170),
+     _leap("Long Giáng", 7.5, 290, 175, 3.4, stun=1.5),
+     _spiral("Long Hỏa Xoắn Ốc", 8.5, 1.9, 5, 1.1, proj="fire", speed=500)),
 
     ("h34", "Phượng Cung Thủ", 4, "archer", ("#ff6b6b", "#c92a2a", "#ffe066", "#ffa94d", "#ff922b"),
-     _atk_proj("Hỏa Tiễn Phượng", "fire", 0.32, 1.1, 760, 0.95, 9, splash=60),
-     _meteor("Phượng Hoàng Lửa", 9, 0.75, 180, 6.2, count=2),
-     _wave("Cánh Phượng", 6.5, 7, 0.85, 1.7, proj="fire", splash=45)),
+     _atk_proj("Hỏa Tiễn Phượng", "fire", 0.34, 1.05, 760, 0.95, 9, splash=60),
+     _spear_rain("Phượng Vũ Thiên Tiễn", 8, 8, 175, 1.75, stun=0.9),
+     _meteor("Phượng Hoàng Lửa", 9, 0.72, 175, 5.2, count=2)),
 
     ("h35", "Tinh Linh Pháp Sư", 4, "mage", ("#da77f2", "#9c36b5", "#fff3bf", "#f3d9fa", "#be4bdb"),
-     _atk_proj("Tinh Cầu", "orb", 0.34, 1.0, 660, 1.0, 10, count=2, spread=0.18, splash=48),
-     _poison_ring("Vườn Độc Tinh Linh", 8.5, 4, 95, 4.5, 1.1),
-     _rain("Mưa Sao Tinh Linh", 8.5, 2.2, 170, 0.85)),
+     _atk_proj("Tinh Cầu", "orb", 0.44, 0.65, 660, 1.0, 10, count=2, spread=0.18, splash=48),
+     _vortex("Xoáy Tinh Vân", 8.5, 2.8, 195, 270, 0.85),
+     _turret("Tinh Linh Hộ Vệ", 10.5, 9.0, 0.34, 1.1, proj="orb")),
 
     ("h36", "Cuồng Chiến Ma", 4, "berserker", ("#862e9c", "#4a1259", "#ff6b6b", "#e599f7", "#ff2d55"),
-     _atk_melee("Ma Rìu Quét", 102, 165, 0.44, 1.35, 140),
-     _quake("Địa Chấn Ma Giới", 8, 220, 2.0, 3.4, knock=280),
-     _rage("Ma Hóa Cuồng Nộ", 10.5, 5.0, 0.35)),
+     _atk_melee("Ma Rìu Quét", 100, 160, 0.45, 1.2, 140),
+     _quake("Địa Chấn Ma Giới", 8, 220, 1.9, 3.2, knock=280),
+     _drain("Ma Huyết Cuồng Nộ", 9.5, 270, 6, 2.6, heal_ratio=0.38)),
 
     ("h37", "Thiên Sứ Hộ Mệnh", 4, "priest", ("#ffffff", "#e7f5ff", "#ffd43b", "#ffe066", "#4dabf7"),
-     _atk_proj("Quang Tiễn", "orb", 0.28, 1.1, 720, 0.95, 9, pierce=2),
-     _holy("Thánh Quang Cứu Rỗi", 9.5, 280, 0.45, 2.0, 2.8),
-     _beam("Tia Phán Xét", 8, 2, 3.8, w=48)),
+     _atk_proj("Quang Tiễn", "orb", 0.32, 1.0, 720, 0.95, 9, pierce=2),
+     _holy("Thánh Quang Cứu Rỗi", 9.5, 280, 0.42, 1.8, 2.6),
+     _chrono("Thánh Vực Ngưng Đọng", 11, 3.4, 255, 2.8)),
 
     # ========================================================================= S (5)
     ("h38", "Kiếm Đế Nhật Nguyệt", 5, "sword", ("#ff922b", "#d9480f", "#fff3bf", "#ffe066", "#e8590c"),
-     _atk_melee("Nhật Nguyệt Trảm", 104, 155, 0.26, 1.3, 95),
-     _whirl("Thái Dương Lốc", 7, 2.4, 160, 1.25),
-     _beam("Quang Trảm Đế Vương", 7.5, 3, 4.0, w=52)),
+     _atk_melee("Nhật Nguyệt Trảm", 102, 155, 0.29, 1.12, 95),
+     _nova_slash("Nhật Nguyệt Loạn Trảm", 6.8, 8, 370, 1.6),
+     _beam("Quang Trảm Đế Vương", 7.8, 3, 3.6, w=52)),
 
     ("h39", "Ảo Ảnh Sát Thần", 5, "assassin", ("#5f3dc4", "#2b126b", "#ff4f8b", "#e599f7", "#ff4f8b"),
-     _atk_melee("Sát Thần Đao", 72, 110, 0.14, 1.2, 30),
-     _shadow("Tuyệt Ảnh Trảm", 4.8, 350, 60, 4.2),
-     _boomerang("Vòng Đao Ảo Ảnh", 6, 5, 2.3)),
+     _atk_melee("Sát Thần Đao", 72, 110, 0.17, 1.05, 30),
+     _blink_nova("Ảo Ảnh Phá Không", 6.2, 360, 155, 3.3),
+     _boomerang("Vòng Đao Ảo Ảnh", 6.5, 5, 2.0)),
 
     ("h40", "Xạ Thần Vũ Trụ", 5, "gunner", ("#1c7ed6", "#0b3b75", "#ffd43b", "#74c0fc", "#ffe066"),
-     _atk_proj("Đạn Lượng Tử", "bullet", 0.18, 0.85, 960, 0.9, 7, pierce=2, count=2, spread=0.12),
-     _gatling("Bão Đạn Ngân Hà", 7, 1.8, 0.07, 1.4),
-     _meteor("Oanh Tạc Quỹ Đạo", 8.5, 0.7, 185, 6.8, count=3)),
+     _atk_proj("Đạn Lượng Tử", "bullet", 0.24, 0.65, 960, 0.9, 7, pierce=2, count=2, spread=0.12),
+     _turret("Pháo Đài Quỹ Đạo", 10, 9.5, 0.28, 1.1, proj="bullet"),
+     _spiral("Bão Đạn Ngân Hà", 7.5, 1.8, 6, 1.15, proj="bullet", speed=620, pierce=2)),
 
     ("h41", "Băng Long Pháp Sư", 5, "cryo", ("#15aabf", "#0b5c6b", "#ffffff", "#d0ebff", "#3bc9db"),
-     _atk_proj("Long Băng Thương", "ice_p", 0.34, 0.92, 760, 1.0, 9, pierce=3, slow=2.0, count=3, spread=0.22),
-     _beam("Hơi Thở Băng Long", 7.5, 3, 3.8, w=54),
-     _freeze("Kỷ Băng Hà", 9, 280, 3.0, 3.4)),
+     _atk_proj("Long Băng Thương", "ice_p", 0.44, 0.55, 760, 1.0, 9, pierce=3, slow=2.0, count=3, spread=0.22),
+     _chrono("Thời Không Băng Long", 10, 3.6, 270, 3.1),
+     _spear_rain("Mưa Băng Long Thương", 7.8, 9, 185, 1.8, stun=1.0)),
 
     ("h42", "Thần Rìu Sấm Sét", 5, "berserker", ("#f59f00", "#b86b00", "#74c0fc", "#fff3bf", "#4dabf7"),
-     _atk_melee("Lôi Phủ", 108, 170, 0.42, 1.4, 150),
-     _leap("Lôi Thần Giáng", 7, 310, 195, 4.2, stun=1.8),
-     _chain("Bão Sét Thần Rìu", 6.5, 7, 520, 3.4)),
+     _atk_melee("Lôi Phủ", 106, 165, 0.44, 1.25, 150),
+     _leap("Lôi Thần Giáng", 7.2, 310, 195, 3.6, stun=1.7),
+     _chain("Bão Sét Thần Rìu", 6.8, 7, 520, 3.0)),
 
     # ========================================================================= SS (5)
     ("h43", "Hắc Long Kiếm Vương", 6, "sword", ("#2b2340", "#120d21", "#ff4f8b", "#ff6b6b", "#ff2d55"),
-     _atk_melee("Hắc Long Trảm", 112, 170, 0.24, 1.4, 110),
-     _wave("Hắc Long Sóng", 5.5, 7, 0.8, 2.8),
-     _meteor("Hắc Long Hủy Diệt", 8, 0.65, 200, 7.5, count=3)),
+     _atk_melee("Hắc Long Trảm", 108, 165, 0.28, 1.15, 110),
+     _nova_slash("Hắc Long Đoạn Mệnh", 6.5, 9, 390, 1.65),
+     _vortex("Hắc Long Hố Đen", 8, 2.8, 210, 300, 0.95)),
 
     ("h44", "Bất Tử Thánh Giáp", 6, "knight", ("#fff3bf", "#f59f00", "#ff4f8b", "#ffffff", "#ff6b6b"),
-     _atk_melee("Thánh Chùy Bất Tử", 95, 145, 0.38, 1.4, 190),
-     _fortress("Kim Thân Bất Hoại", 10, 4.5, 0.85, 160, 3.2),
-     _beam("Thánh Quang Phán Quyết", 7.5, 4, 4.4, w=56)),
+     _atk_melee("Thánh Chùy Bất Tử", 95, 145, 0.39, 1.2, 190),
+     _fortress("Kim Thân Bất Hoại", 10, 4.2, 0.82, 160, 2.8),
+     _chrono("Thánh Thời Bất Tử", 10.5, 3.6, 265, 3.2)),
 
     ("h45", "Thần Cung Tinh Vân", 6, "archer", ("#be4bdb", "#671982", "#74c0fc", "#f3d9fa", "#3bc9db"),
-     _atk_proj("Tinh Vân Tiễn", "arrow", 0.24, 0.88, 920, 1.0, 9, pierce=4, count=3, spread=0.20),
-     _firering("Mưa Sao Tinh Vân", 7, 14, 2.4, proj="arrow", pierce=3),
-     _beam("Quang Tiễn Xuyên Không", 7.5, 4, 4.5, w=54)),
+     _atk_proj("Tinh Vân Tiễn", "arrow", 0.36, 0.52, 920, 1.0, 9, pierce=4, count=3, spread=0.20),
+     _spear_rain("Mưa Sao Tinh Vân", 7.2, 10, 195, 1.9, stun=1.0),
+     _beam("Quang Tiễn Xuyên Không", 7.5, 4, 3.8, w=54)),
 
     ("h46", "Hỗn Mang Ma Đạo", 6, "mage", ("#3b0a45", "#1b0421", "#ff4f8b", "#cc5de8", "#ff4f8b"),
-     _atk_proj("Cầu Hỗn Mang", "fire", 0.38, 1.25, 580, 1.1, 12, splash=85, count=2, spread=0.22),
-     _firering("Vòng Xoáy Hỗn Mang", 7, 14, 2.3, proj="fire", splash=70),
-     _poison_ring("Vực Thẳm Hỗn Mang", 7.5, 5, 115, 5.0, 1.5)),
+     _atk_proj("Cầu Hỗn Mang", "fire", 0.46, 0.72, 580, 1.1, 12, splash=85, count=2, spread=0.22),
+     _vortex("Vực Thẳm Hỗn Mang", 8, 3.0, 220, 310, 1.0),
+     _drain("Hút Hồn Hỗn Mang", 8.5, 300, 7, 2.9, heal_ratio=0.40)),
 
     ("h47", "Nữ Thần Sự Sống", 6, "priest", ("#ffdeeb", "#f783ac", "#ffd43b", "#fff0f6", "#e64980"),
-     _atk_proj("Hạt Sự Sống", "orb", 0.24, 0.95, 760, 1.0, 10, pierce=3, count=2, spread=0.16),
-     _holy("Hồi Sinh Đại Địa", 8.5, 340, 0.60, 2.4, 3.6),
-     _chain("Thánh Lôi Tẩy Rửa", 6.5, 8, 560, 3.8)),
+     _atk_proj("Hạt Sự Sống", "orb", 0.34, 0.65, 760, 1.0, 10, pierce=3, count=2, spread=0.16),
+     _holy("Hồi Sinh Đại Địa", 8.8, 320, 0.55, 2.2, 3.2),
+     _turret("Thánh Tháp Sinh Mệnh", 10, 9.5, 0.30, 1.15, proj="orb")),
 
     # ========================================================================= SSS (3)
     ("h48", "Thần Kiếm Thái Dương", 7, "sword", ("#ff4f8b", "#f59f00", "#ffffff", "#ffe066", "#ff2d55"),
-     _atk_melee("Thái Dương Thần Kiếm", 125, 190, 0.22, 1.55, 130),
-     _beam("Thái Dương Phán Quyết", 6.5, 6, 5.2, w=60),
-     _meteor("Mặt Trời Hủy Diệt", 7.5, 0.6, 230, 8.8, count=4)),
+     _atk_melee("Thái Dương Thần Kiếm", 118, 180, 0.27, 1.2, 130),
+     _nova_slash("Thái Dương Thập Nhị Trảm", 6.2, 10, 420, 1.75),
+     _spear_rain("Thần Kiếm Trời Giáng", 7.2, 12, 210, 2.0, stun=1.1)),
 
     ("h49", "Nữ Hoàng Tinh Hà", 7, "mage", ("#4c6ef5", "#be4bdb", "#ffe066", "#ff8fab", "#74c0fc"),
-     _atk_proj("Sao Băng Tinh Hà", "fire", 0.32, 1.15, 700, 1.1, 11, splash=80, count=3, spread=0.26),
-     _chain("Bão Sét Tinh Hà", 5.5, 10, 620, 4.2),
-     _firering("Vụ Nổ Siêu Tân Tinh", 6.5, 18, 2.8, proj="fire", splash=75)),
+     _atk_proj("Sao Băng Tinh Hà", "fire", 0.46, 0.52, 700, 1.1, 11, splash=80, count=3, spread=0.26),
+     _vortex("Hố Đen Ngân Hà", 7.5, 3.2, 240, 340, 1.05),
+     _spiral("Vũ Điệu Siêu Tân Tinh", 7.0, 2.0, 8, 1.25, proj="fire", speed=560, pierce=2)),
 
     ("h50", "Ma Đế Vĩnh Hằng", 7, "assassin", ("#1a1426", "#5f3dc4", "#ffd43b", "#ff4f8b", "#ffe066"),
-     _atk_melee("Vĩnh Hằng Ma Trảm", 90, 145, 0.13, 1.35, 50),
-     _shadow("Không Gian Đoạn Tuyệt", 4.0, 420, 75, 5.5),
-     _beam("Ma Quang Hủy Diệt", 5.5, 8, 5.4, w=62)),
+     _atk_melee("Vĩnh Hằng Ma Trảm", 86, 135, 0.16, 1.08, 50),
+     _blink_nova("Không Gian Đoạn Tuyệt", 5.2, 400, 175, 3.8),
+     _chrono("Vĩnh Hằng Ngưng Đọng", 9.0, 3.8, 290, 3.5)),
 ]
 
 GACHA_HEROES = {
