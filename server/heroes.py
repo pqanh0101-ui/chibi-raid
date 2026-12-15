@@ -1,15 +1,16 @@
 """50 collectible Gacha Heroes ranked from E to SSS — EVERY hero has a unique skill kit!"""
 
-# 8 ranks: E -> D -> C -> B -> A -> S -> SS -> SSS
+# 9 ranks: E -> D -> C -> B -> A -> S -> SS -> SSS -> UR
 HERO_RANKS = [
-    dict(rank="E",   color="#adb5bd", weight=42.0,  mult=1.00, dup_gold=40),
-    dict(rank="D",   color="#69db7c", weight=29.0,  mult=1.12, dup_gold=70),
-    dict(rank="C",   color="#4dabf7", weight=17.0,  mult=1.26, dup_gold=120),
-    dict(rank="B",   color="#9775fa", weight=7.5,   mult=1.42, dup_gold=200),
-    dict(rank="A",   color="#cc5de8", weight=3.3,   mult=1.62, dup_gold=350),
-    dict(rank="S",   color="#ffd43b", weight=1.0,   mult=1.88, dup_gold=600),
-    dict(rank="SS",  color="#ff6b6b", weight=0.19,  mult=2.20, dup_gold=1000),
-    dict(rank="SSS", color="#ff4f8b", weight=0.01,  mult=2.60, dup_gold=2000),
+    dict(rank="E",   color="#adb5bd", weight=42.0,   mult=1.00, dup_gold=40),
+    dict(rank="D",   color="#69db7c", weight=29.0,   mult=1.12, dup_gold=70),
+    dict(rank="C",   color="#4dabf7", weight=17.0,   mult=1.26, dup_gold=120),
+    dict(rank="B",   color="#9775fa", weight=7.5,    mult=1.42, dup_gold=200),
+    dict(rank="A",   color="#cc5de8", weight=3.3,    mult=1.62, dup_gold=350),
+    dict(rank="S",   color="#ffd43b", weight=1.0,    mult=1.88, dup_gold=600),
+    dict(rank="SS",  color="#ff6b6b", weight=0.189,  mult=2.20, dup_gold=1000),
+    dict(rank="SSS", color="#ff4f8b", weight=0.01,   mult=2.60, dup_gold=2000),
+    dict(rank="UR",  color="#00f5d4", weight=0.001,  mult=3.60, dup_gold=5000),
 ]
 
 HERO_GACHA_COST_1 = 150
@@ -115,6 +116,12 @@ def _blink_nova(name, cd, reach, r, mult):
 def _chrono(name, cd, dur, r, mult):
     return dict(type="chrono", name=name, cd=cd, dur=dur, radius=r, mult=mult,
                 desc=f"Ngưng đọng thời gian {dur}s bán kính {r}, đóng băng quái rồi phát nổ.")
+def _genesis_judgment(name, cd, strikes, r, dur, mult, heal):
+    return dict(type="genesis_judgment", name=name, cd=cd, strikes=strikes, radius=r, dur=dur, mult=mult, heal=heal,
+                desc=f"Ngưng đọng thời gian {dur}s, giáng {strikes} cột thánh kiếm hủy diệt khắp màn hình, bất tử {dur}s & hồi {int(heal*100)}% máu.")
+def _cosmic_eclipse(name, cd, dur, r, pull, mult, boom_mult):
+    return dict(type="cosmic_eclipse", name=name, cd=cd, dur=dur, radius=r, pull=pull, mult=mult, boom_mult=boom_mult, reach=520,
+                desc=f"Tạo Siêu Hố Đen bán kính {r} hút toàn bộ quái, triệu hồi 2 Tinh Tháp xả đạn và kích nổ Vụ Nổ Lớn.")
 
 
 # 50 completely unique heroes (h01..h50): each tuple has
@@ -377,6 +384,12 @@ _RAW = [
      _atk_melee("Vĩnh Hằng Ma Trảm", 86, 135, 0.16, 1.08, 50),
      _blink_nova("Không Gian Đoạn Tuyệt", 5.2, 400, 175, 3.8),
      _chrono("Vĩnh Hằng Ngưng Đọng", 9.0, 3.8, 290, 3.5)),
+
+    # ========================================================================= UR (1 — 0.001%)
+    ("h51", "Đấng Sáng Thế", 8, "sword", ("#ffffff", "#120826", "#00f5d4", "#ffd43b", "#00f5d4"),
+     _atk_proj("Kiếm Sáng Thế", "blade", 0.24, 0.72, 920, 1.05, 13, pierce=5, splash=55, slow=1.5, count=3, spread=0.28),
+     _genesis_judgment("Thiên Địa Diệt Tuyệt", 7.0, 16, 560, 2.5, 4.6, 0.35),
+     _cosmic_eclipse("Nhật Thực Hủy Diệt", 8.0, 3.0, 300, 380, 1.35, 9.5)),
 ]
 
 GACHA_HEROES = {

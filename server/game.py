@@ -239,15 +239,8 @@ class Game:
                     p.full_reset()
                 self.fx.append(dict(k="banner", text=f"BẮT ĐẦU! Hạ {self.bdef['name']} để chiến thắng!"))
         elif self.phase == "playing":
-            # level-up choices pause the whole match for everyone
-            choosers = [p for p in self.players.values() if p.pending]
-            self.paused = bool(choosers)
-            if choosers:
-                for p in choosers:
-                    p.pick_t += dt
-                    if p.pick_t >= C.PICK_TIMEOUT:
-                        self.pick_upgrade(p, random.randrange(len(p.pending[0])))
-                return None
+            # level-up choices no longer pause the match — players pick in real time
+            self.paused = False
             self.elapsed += dt
             self.timer = self.elapsed
             # cinematics: boss intro freezes the match, boss death plays in slow motion
@@ -978,6 +971,53 @@ class Game:
             self.zones.append(dict(k=7, x=p.x, y=p.y, r=sk["radius"], t=sk["dur"], T=sk["dur"],
                                    acc=0.0, tick=0.25, dmg=p.atk * sk["mult"], owner=p))
             self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=sk["radius"]))
+        elif t == "genesis_judgment":
+            # UR Exclusive Skill 1: Global time-stop + 16 heavenly judgment beams + invuln + team heal!
+            dur, r = sk["dur"], sk["radius"]
+            p.invuln = max(p.invuln, dur)
+            p.haste_t = max(p.haste_t, dur + 2.0)
+            for q in self.players.values():
+                if not q.dead:
+                    amt = min(q.mhp - q.hp, q.mhp * sk["heal"])
+                    q.hp += amt
+                    if amt > 0:
+                        self.fx.append(dict(k="heal", x=int(q.x), y=int(q.y), v=int(amt)))
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < r + m.r]
+            for m in near:
+                m.stun = max(m.stun, dur * (0.45 if m.boss else 1.0))
+                m.slow = max(m.slow, dur + 2.0)
+            pts = []
+            strikes = sk.get("strikes", 16)
+            for i in range(strikes):
+                if near:
+                    m = near[i % len(near)]
+                    sx, sy = m.x + random.uniform(-24, 24), m.y + random.uniform(-24, 24)
+                else:
+                    ang = i * TAU / strikes
+                    dist = random.uniform(90, r * 0.85)
+                    sx = clamp(p.x + math.cos(ang) * dist, 40, C.ARENA_W - 40)
+                    sy = clamp(p.y + math.sin(ang) * dist, 40, C.ARENA_H - 40)
+                pts.append([int(sx), int(sy)])
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - sx, m.y - sy) < 95 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+            self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=r, pts=pts))
+            self.shake = max(self.shake, 0.55)
+        elif t == "cosmic_eclipse":
+            # UR Exclusive Skill 2: Giant Super Black Hole + 2 Celestial Turrets + Big Bang finale!
+            cx, cy = self.aim_point(p, sk.get("reach", 520))
+            self.zones.append(dict(k=5, x=cx, y=cy, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=0.2, pull=sk.get("pull", 380),
+                                   dmg=p.atk * sk["mult"], boom_dmg=p.atk * sk["boom_mult"], owner=p))
+            for side in (-1, 1):
+                tx = clamp(cx + side * 120, 40, C.ARENA_W - 40)
+                ty = clamp(cy, 40, C.ARENA_H - 40)
+                self.zones.append(dict(k=6, x=tx, y=ty, r=30, t=sk["dur"] + 4.0, T=sk["dur"] + 4.0,
+                                       acc=0.22, tick=0.22, range=540, proj="blade",
+                                       dmg=p.atk * sk["mult"] * 1.15, owner=p))
+            self.fx.append(dict(k="nova", x=int(cx), y=int(cy), r=sk["radius"]))
+            self.shake = max(self.shake, 0.35)
+            ev.update(x=int(cx), y=int(cy))
         self.fx.append(ev)
 
     # ------------------------------------------------------------ damage & loot
@@ -1162,6 +1202,14 @@ class Game:
                         if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
                             m.slow = max(m.slow, 0.8)
                             self.hurt_mob(m, z["dmg"], owner)
+                if z["t"] <= 0 and z.get("boom_dmg"):
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] * 1.15 + m.r:
+                            dx, dy = norm(m.x - z["x"], m.y - z["y"])
+                            self.hurt_mob(m, z["boom_dmg"], owner, knock=(dx * 240, dy * 240), crit=True)
+                    self.fx.append(dict(k="boom", x=int(z["x"]), y=int(z["y"]), r=int(z["r"] * 1.15), big=1))
+                    self.fx.append(dict(k="nova", x=int(z["x"]), y=int(z["y"]), r=int(z["r"] * 1.15)))
+                    self.shake = max(self.shake, 0.5)
             elif z["k"] == 6:              # autonomous turret
                 z["acc"] += dt
                 while z["acc"] >= z["tick"]:

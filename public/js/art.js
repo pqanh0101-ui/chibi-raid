@@ -227,12 +227,33 @@ ART.drawChibi = function (ctx, x, y, s, o) {
   ctx.translate(x, y);
   ctx.scale(s, s);
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
-  // S / SS / SSS hero aura ring!
+  // S / SS / SSS / UR hero aura ring & cosmic wings!
   if (o.rankIdx >= 5) {
-    const ac = o.rankIdx === 7 ? '#ff4f8b' : o.rankIdx === 6 ? '#ff6b6b' : '#ffd43b';
-    ctx.save(); ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha) * (0.35 + Math.sin(t * 6) * 0.12);
-    ctx.strokeStyle = ac; ctx.lineWidth = 3; ctx.shadowColor = ac; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.ellipse(0, 1, 24, 9, 0, 0, 7); ctx.stroke();
+    const isUR = o.rankIdx >= 8;
+    const ac = isUR ? `hsl(${(t * 140) % 360}, 95%, 62%)`
+      : o.rankIdx === 7 ? '#ff4f8b' : o.rankIdx === 6 ? '#ff6b6b' : '#ffd43b';
+    ctx.save(); ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha) * (isUR ? 0.8 : (0.35 + Math.sin(t * 6) * 0.12));
+    ctx.strokeStyle = ac; ctx.lineWidth = isUR ? 4 : 3; ctx.shadowColor = ac; ctx.shadowBlur = isUR ? 20 : 12;
+    ctx.beginPath(); ctx.ellipse(0, 1, isUR ? 28 : 24, isUR ? 11 : 9, 0, 0, 7); ctx.stroke();
+    if (isUR) {
+      // Celestial twin wings + floating prismatic halo + orbiting stars
+      const wingFlap = Math.sin(t * 5) * 3;
+      ctx.fillStyle = 'rgba(0,245,212,0.35)'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 8, -22);
+        ctx.quadraticCurveTo(side * 34, -44 + wingFlap, side * 38, -18 + wingFlap);
+        ctx.quadraticCurveTo(side * 24, -12, side * 8, -16);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, -64 + Math.sin(t * 4) * 2, 14, 4, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const oa = t * 3.5 + i * Math.PI * 2 / 3;
+        ctx.fillStyle = i === 0 ? '#00f5d4' : i === 1 ? '#ffd43b' : '#ff4f8b';
+        ctx.beginPath(); ctx.arc(Math.cos(oa) * 26, -26 + Math.sin(oa) * 10, 3.2, 0, 7); ctx.fill();
+      }
+    }
     ctx.restore();
   }
   ellipse(ctx, 0, 1, 17, 6, 'rgba(0,0,0,.22)');

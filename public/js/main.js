@@ -242,7 +242,7 @@ function renderLobby() {
   const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
   $('heroRates').innerHTML = C.heroRanks.map(r => {
     const pct = r.weight / htot * 100;
-    const txt = pct < 1 ? pct.toFixed(2) : parseFloat(pct.toFixed(1));
+    const txt = pct < 0.01 ? pct.toFixed(3) : pct < 1 ? parseFloat(pct.toFixed(3)) : parseFloat(pct.toFixed(1));
     return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
   }).join('');
   $('heroPityTxt').textContent = `Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
@@ -423,9 +423,9 @@ function lobbyAnim(t) {
     hgx.save(); hgx.globalAlpha = 0.22; hgx.fillStyle = '#ffe066';
     for (let i = 0; i < 10; i++) { hgx.save(); hgx.translate(250, 60); hgx.rotate(-t * 0.35 + i * Math.PI / 5); hgx.beginPath(); hgx.moveTo(0, 0); hgx.lineTo(-12, -200); hgx.lineTo(12, -200); hgx.fill(); hgx.restore(); }
     hgx.restore();
-    ['h48', 'h49', 'h50'].forEach((hid, i) => {
+    ['h48', 'h51', 'h50'].forEach((hid, i) => {
       const hh = st.cfg.heroes[hid];
-      if (hh) ART.drawChibi(hgx, 180 + i * 72, 108, 1.3, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
+      if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 112 : 108, i === 1 ? 1.45 : 1.25, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
     });
     updateMatchState();
   }
@@ -664,6 +664,17 @@ const G = (() => {
         lasers.push({ x1: f.x, y1: f.y - 420, x2: f.x, y2: f.y, w: 24, t: 0, T: 0.38, col: '#ffd43b' });
         rings.push({ x: f.x, y: f.y, r0: 12, r1: f.r, t: 0, T: 0.35, col: '#ffe066', fill: 1 });
         burst(f.x, f.y - 10, '#fff3bf', 14, 220, 4);
+        break;
+      case 'genesis_fx':
+        goldFlash = 0.55; shakeT = Math.max(shakeT, 0.5);
+        rings.push({ x: f.x, y: f.y - 12, r0: 30, r1: f.r, t: 0, T: 0.85, col: '#00f5d4', fill: 1 });
+        rings.push({ x: f.x, y: f.y - 12, r0: 15, r1: f.r * 0.7, t: 0, T: 0.65, col: '#ffd43b' });
+        (f.pts || []).forEach(([sx, sy], idx) => {
+          const col = idx % 3 === 0 ? '#00f5d4' : idx % 3 === 1 ? '#ffd43b' : '#ff4f8b';
+          lasers.push({ x1: sx, y1: sy - 500, x2: sx, y2: sy, w: 30, t: -idx * 0.025, T: 0.48, col });
+          rings.push({ x: sx, y: sy, r0: 14, r1: 100, t: 0, T: 0.4, col, fill: 1 });
+          burst(sx, sy - 10, col, 10, 240, 4.5);
+        });
         break;
       case 'revive': rings.push({ x: f.x, y: f.y - 20, r0: 10, r1: 160, t: 0, T: 0.7, col: '#ffa94d', fill: 1 }); burst(f.x, f.y - 20, '#ffa94d', 40, 260, 5); break;
       case 'lvl': {
@@ -1440,13 +1451,6 @@ const G = (() => {
       ctx.globalAlpha = 1;
     });
     if (S.ph === 'results') text(S.won ? 'CHIẾN THẮNG!' : 'THẤT BẠI...', VW / 2, VH / 2, 72, S.won ? '#ffe066' : '#ff8787', 'center');
-    if (S.pz && S.pz.length && S.ph === 'playing') {
-      const mine = p.up;
-      const others = S.pz.filter(z => z[0] !== p.n);
-      if (!mine) { ctx.fillStyle = 'rgba(30,20,50,.35)'; ctx.fillRect(0, 0, VW, VH); }
-      const msg = mine ? '⏸ Trận tạm dừng — hãy chọn sức mạnh' : `⏸ Tạm dừng — ${others.map(z => z[0]).join(', ')} đang chọn sức mạnh (${Math.max(0, ...others.map(z => z[1]))}s)`;
-      text(msg, VW / 2, mine ? VH * 0.22 : VH / 2, mine ? 18 : 24, '#fff', 'center');
-    }
     if (TOUCH && RH > RW) text('↻ Xoay ngang điện thoại để chơi dễ hơn', VW / 2, VH - 20, 16, '#fff', 'center');
     drawCinema(RW, RH, hs);
     if (TOUCH) drawTouchControls(p, ch);
