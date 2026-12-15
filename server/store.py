@@ -54,7 +54,7 @@ class Store:
         acc = self.accounts.get(key)
         if acc is None:
             acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
-                       inv=[], eq={"weapon": None, "armor": None}, pity=0, best=0, matches=0, nextUid=1)
+                       inv=[], eq={"weapon": None, "armor": None}, pity=0, best=0, matches=0, nextUid=1, unlock=1)
             self.accounts[key] = acc
             self.mark()
         elif acc["token"] != token:
@@ -63,7 +63,8 @@ class Store:
 
     @staticmethod
     def profile(acc):
-        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "best", "matches")}
+        acc.setdefault("unlock", 1)
+        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "best", "matches", "unlock")}
 
     @staticmethod
     def gear_stats(acc):
@@ -147,9 +148,11 @@ class Store:
         return items, None
 
     # ---------- match results ----------
-    def settle_match(self, results):
-        """results: list of dicts sorted by score desc with keys name, key, char, score, gold.
+    def settle_match(self, outcome):
+        """outcome: dict(players=[...sorted by score desc], win, level, time).
         Adds rewards to each account and returns {key: reward dict}."""
+        results, win, level = outcome["players"], outcome["win"], outcome["level"]
+        boss = C.BOSSES[level]
         rewards = {}
         multi = len(results) >= 2
         all_time = self.lb["allTime"]
@@ -159,31 +162,40 @@ class Store:
                 continue
             gold, tickets = r["gold"], 0
             bonus = int(r["score"] * C.SCORE_TO_GOLD)
-            if multi and place < len(C.PLACE_REWARDS):
+            if not win:
+                pg, pt = 0, 0
+            elif multi and place < len(C.PLACE_REWARDS):
                 pg, pt = C.PLACE_REWARDS[place]
             elif not multi:
                 pg, pt = C.SOLO_REWARD
             else:
                 pg, pt = 0, 0
+            wg, wt = boss["reward"] if win else (0, 0)
+            unlocked = None
+            if win:
+                acc.setdefault("unlock", 1)
+                if level + 2 > acc["unlock"] and level + 2 <= len(C.BOSSES):
+                    acc["unlock"] = level + 2
+                    unlocked = level + 2
             record = False
             prev = next((e for e in all_time if e["name"].lower() == r["key"]), None)
             if r["score"] > 0 and (prev is None or r["score"] > prev["score"]):
                 if prev:
                     all_time.remove(prev)
-                all_time.append(dict(name=acc["name"], score=r["score"], char=r["char"], date=time.strftime("%d/%m/%Y")))
+                all_time.append(dict(name=acc["name"], score=r["score"], char=r["char"], lv=level + 1, date=time.strftime("%d/%m/%Y")))
                 all_time.sort(key=lambda e: -e["score"])
                 del all_time[C.LEADERBOARD_SIZE:]
                 if any(e["name"] == acc["name"] and e["score"] == r["score"] for e in all_time):
                     record = True
                     tickets += C.RECORD_TICKET
-            tickets += pt
-            total_gold = gold + bonus + pg
+            tickets += pt + wt
+            total_gold = gold + bonus + pg + wg
             acc["gold"] += total_gold
             acc["tickets"] += tickets
             acc["best"] = max(acc["best"], r["score"])
             acc["matches"] += 1
-            rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg,
-                                     gold=total_gold, tickets=tickets, record=record)
+            rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg, winGold=wg,
+                                     gold=total_gold, tickets=tickets, record=record, unlocked=unlocked)
         self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]
         self.mark()
         return rewards

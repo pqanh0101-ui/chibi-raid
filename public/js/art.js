@@ -354,8 +354,140 @@ function drawStars(ctx, x, y, t) {
 }
 ART.drawStars = drawStars;
 
+// ---------------------------------------------------------------- bosses (5 levels)
+ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind) {
+  const f = { slime: drawSlimeKing, goblin: drawGoblinChief, pumpkin: drawPumpkin, dragon: drawIceDragon, demon: drawDemonLord }[kind] || drawPumpkin;
+  f(ctx, x, y, t, flags, rage, state);
+};
+
+function drawCrown(ctx, x, y, s, gem) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#e8a400'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-24, 10); ctx.lineTo(-26, -12); ctx.lineTo(-12, 0); ctx.lineTo(0, -18); ctx.lineTo(12, 0); ctx.lineTo(26, -12); ctx.lineTo(24, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = gem || '#ff4f8b'; ctx.beginPath(); ctx.arc(0, 3, 4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawSlimeKing(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y + 12);
+  const s = 3.4 + Math.sin(t * 4) * 0.08;
+  ctx.save(); ctx.scale(s, s);
+  ART.drawMob(ctx, 0, 0, 0, rage ? 2 : 1, t, flags & 3, 100);
+  ctx.restore();
+  // angry brows
+  ctx.strokeStyle = '#2b2233'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-28, -16); ctx.lineTo(-8, -6); ctx.moveTo(28, -16); ctx.lineTo(8, -6); ctx.stroke();
+  drawCrown(ctx, 0, -62, 1.2, '#4fa8ff');
+  ctx.restore();
+}
+
+function drawGoblinChief(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y + 10);
+  ctx.save(); ctx.scale(3, 3);
+  ART.drawMob(ctx, 1, 0, 0, 3, t, flags & 3, 100);
+  ctx.restore();
+  // feather headdress
+  const cols = ['#ff6b6b', '#ffd43b', '#4dabf7', '#ffd43b', '#ff6b6b'];
+  cols.forEach((c, i) => {
+    ctx.save(); ctx.translate(-24 + i * 12, -62); ctx.rotate((i - 2) * 0.28 + Math.sin(t * 3 + i) * 0.05);
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -16, 6, 18, 0, 0, 7); ctx.fill(); ctx.restore();
+  });
+  ctx.fillStyle = '#8b5a2b'; ART.rr(ctx, -30, -64, 60, 9, 4); ctx.fill();
+  // war paint
+  ctx.fillStyle = rage ? '#ff2d55' : '#e03131';
+  ctx.fillRect(-26, -26, 12, 4); ctx.fillRect(14, -26, 12, 4);
+  ctx.restore();
+}
+
+function drawIceDragon(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  const hit = flags & 1;
+  ellipse(ctx, 0, 64, 70, 16, 'rgba(0,0,0,.25)');
+  const flap = Math.sin(t * 6);
+  const body = rage ? '#4dabf7' : '#a5d8ff', dark = rage ? '#1c7ed6' : '#74c0fc';
+  // wings
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.scale(s, 1); ctx.rotate(-0.2 - flap * 0.25);
+    ctx.fillStyle = 'rgba(208,235,255,.9)'; ctx.strokeStyle = dark; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(110, -70); ctx.lineTo(96, -20); ctx.lineTo(118, -8); ctx.lineTo(84, 10); ctx.lineTo(96, 30); ctx.lineTo(30, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // tail
+  ctx.strokeStyle = body; ctx.lineWidth = 16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-10, 40); ctx.quadraticCurveTo(-70, 70 + Math.sin(t * 3) * 8, -90, 34); ctx.stroke();
+  ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(-90, 34); ctx.lineTo(-108, 20); ctx.lineTo(-96, 46); ctx.fill();
+  // body
+  const g = ctx.createRadialGradient(-10, 0, 10, 0, 20, 70); g.addColorStop(0, '#e7f5ff'); g.addColorStop(1, body);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 22, 46, 42, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f1f8ff'; ctx.beginPath(); ctx.ellipse(0, 32, 26, 28, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = dark; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-20, 14 + i * 12); ctx.lineTo(20, 14 + i * 12); ctx.stroke(); }
+  // feet
+  ctx.fillStyle = dark; ellipse(ctx, -26, 60, 14, 8, dark); ellipse(ctx, 26, 60, 14, 8, dark);
+  // head
+  ctx.fillStyle = body; ctx.beginPath(); ctx.arc(0, -36, 38, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -16, 26, 16, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e7f5ff'; ctx.beginPath(); ctx.ellipse(0, -12, 20, 10, 0, 0, 7); ctx.fill();
+  ellipse(ctx, -7, -14, 3, 2, dark); ellipse(ctx, 7, -14, 3, 2, dark);
+  // horns + spikes
+  ctx.fillStyle = '#f8f9fa';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 18, -66); ctx.quadraticCurveTo(s * 40, -96, s * 46, -104); ctx.quadraticCurveTo(s * 34, -80, s * 30, -60); ctx.fill(); }
+  ctx.fillStyle = dark; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 12 - 6, -72); ctx.lineTo(i * 12, -86 + Math.abs(i) * 4); ctx.lineTo(i * 12 + 6, -72); ctx.fill(); }
+  // eyes
+  const eye = rage ? '#ff2d55' : '#22b8cf';
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-15, -42, 9, 11, 0, 0, 7); ctx.ellipse(15, -42, 9, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.ellipse(-14, -41, 5, 8, 0, 0, 7); ctx.ellipse(14, -41, 5, 8, 0, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#1864ab'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-26, -56); ctx.lineTo(-6, -50); ctx.moveTo(26, -56); ctx.lineTo(6, -50); ctx.stroke();
+  // frost sparkles
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * 1.05, r = 70 + Math.sin(t * 2 + i) * 10; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.6, 3, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  if (hit) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 0, 60, 70, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (flags & 2) drawStars(ctx, 0, -110, t);
+  ctx.restore();
+}
+
+function drawDemonLord(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  const hit = flags & 1, bob = Math.sin(t * 2.5) * 6;
+  ellipse(ctx, 0, 64, 60 - bob, 14, 'rgba(0,0,0,.3)');
+  // aura
+  ctx.save(); ctx.rotate(t * 0.8);
+  ctx.strokeStyle = rage ? 'rgba(255,45,85,.6)' : 'rgba(190,75,219,.55)'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
+  ctx.beginPath(); ctx.arc(0, 0, 92, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.beginPath(); ctx.arc(Math.cos(a) * 92, Math.sin(a) * 92, 6, 0, 7); ctx.fill(); }
+  ctx.restore();
+  ctx.translate(0, -bob);
+  // cape
+  ctx.fillStyle = rage ? '#5c0a1e' : '#2b0a3d';
+  ctx.beginPath(); ctx.moveTo(-40, -10); ctx.quadraticCurveTo(-86, 40, -66 + Math.sin(t * 4) * 6, 70); ctx.lineTo(66 + Math.sin(t * 4 + 1) * 6, 70); ctx.quadraticCurveTo(86, 40, 40, -10); ctx.closePath(); ctx.fill();
+  // body armour
+  const g = ctx.createLinearGradient(0, -10, 0, 60); g.addColorStop(0, '#5f3dc4'); g.addColorStop(1, '#2b1a5e');
+  ctx.fillStyle = g; ART.rr(ctx, -32, -6, 64, 62, 16); ctx.fill();
+  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(10, 22); ctx.lineTo(0, 36); ctx.lineTo(-10, 22); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = '#495057'; ellipse(ctx, -36, -2, 16, 11, '#495057'); ellipse(ctx, 36, -2, 16, 11, '#495057');
+  // head
+  ctx.fillStyle = '#7048e8'; ctx.beginPath(); ctx.arc(0, -40, 34, 0, 7); ctx.fill();
+  // horns
+  ctx.fillStyle = '#212529';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 22, -64); ctx.quadraticCurveTo(s * 64, -80, s * 58, -118); ctx.quadraticCurveTo(s * 48, -86, s * 12, -70); ctx.fill(); }
+  // face
+  const eye = rage ? '#ff2d55' : '#ffe066';
+  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 18;
+  ctx.beginPath(); ctx.moveTo(-24, -48); ctx.lineTo(-6, -40); ctx.lineTo(-22, -36); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(24, -48); ctx.lineTo(6, -40); ctx.lineTo(22, -36); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#212529'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -22, 12, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(-5, -9); ctx.lineTo(-2, -15); ctx.moveTo(8, -16); ctx.lineTo(5, -9); ctx.lineTo(2, -15); ctx.fill();
+  drawCrown(ctx, 0, -76, 0.9, rage ? '#ff2d55' : '#be4bdb');
+  if (hit) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, -10, 50, 70, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (flags & 2) drawStars(ctx, 0, -120, t);
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- boss: Pumpkin Demon King
-ART.drawBoss = function (ctx, x, y, t, flags, rage, state) {
+function drawPumpkin(ctx, x, y, t, flags, rage, state) {
   ctx.save();
   ctx.translate(x, y);
   const hit = flags & 1;

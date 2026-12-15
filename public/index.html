@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ff5fa2">
+<link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -53,7 +54,7 @@
     </section>
     <!-- hero -->
     <section class="panel hero-panel">
-      <canvas id="heroCanvas" width="280" height="250"></canvas>
+      <canvas id="heroCanvas" width="230" height="200"></canvas>
       <div class="hero-info">
         <div class="hero-name"><span id="heroName"></span> <small id="heroHero"></small></div>
         <div class="hero-role" id="heroRole"></div>
@@ -67,6 +68,8 @@
         <div class="equip-slot" id="slotArmor"></div>
       </div>
       <div class="join-box">
+        <div class="boss-sel-title">Chọn boss để khiêu chiến</div>
+        <div id="bossSel" class="boss-sel"></div>
         <div id="matchState" class="match-state"></div>
         <button id="joinBtn" class="btn huge">⚔ VÀO TRẬN</button>
       </div>
@@ -133,7 +136,7 @@
 
 <div id="resultsOverlay" class="overlay hidden">
   <div class="results">
-    <h2>🏁 Kết thúc trận!</h2>
+    <h2 id="resTitle">🏁 Kết thúc trận!</h2>
     <div id="resPlace" class="res-place"></div>
     <table class="res-table"><thead><tr><th>#</th><th>Người chơi</th><th>Điểm</th><th>Hạ</th><th>Sát thương</th><th>Hồi máu</th><th>Gục</th></tr></thead><tbody id="resBody"></tbody></table>
     <div id="resReward" class="res-reward"></div>
@@ -142,6 +145,12 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+
+<div id="rotate" class="rotate">
+  <div class="phone"></div>
+  <b>Xoay ngang điện thoại để chơi</b>
+  <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
+</div>
 
 <script src="js/art.js"></script>
 <script src="js/main.js"></script>

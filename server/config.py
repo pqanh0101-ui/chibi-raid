@@ -6,10 +6,11 @@ PORT = 8080
 TICK_HZ = 20
 
 # ---------------- Match flow ----------------
-MATCH_TIME = 180          # seconds per match
+# No time limit: a match ends when the chosen boss dies (win) or when every player is down at once (lose).
 COUNTDOWN = 6             # seconds after the first player presses "Vào trận"
 RESULTS_TIME = 8          # seconds the results stay before the room resets
-LATE_JOIN_MIN_LEFT = 20   # cannot join a match with fewer seconds left than this
+PICK_TIMEOUT = 15         # the match pauses while someone picks a level-up card; auto-pick after this
+BOSS_SPAWN_RATE = 1.35    # while the boss is alive, normal mobs spawn this many times slower
 ARENA_W, ARENA_H = 2400, 1600
 
 RESPAWN_TIME = 5.0
@@ -93,22 +94,47 @@ DMG_TIME_SCALE = 0.30     # +30% mob damage per minute
 HEART_DROP = 0.04
 HEART_HEAL = 0.25         # share of max hp
 
-BOSS_TIMES = [60, 135]    # elapsed seconds
+# Shared boss attack shapes. Damage values are multipliers of each boss's own `dmg`.
 BOSS = dict(
-    name="Quỷ Vương Bí Ngô", r=68, speed=78, dmg=20,
-    hp=[2600, 5200], player_scale=0.75,
-    gold=120, score=600, kill_bonus=1500,
-    attack_every=2.4, rage_at=0.5,
-    slam=dict(radius=140, delay=1.0, dmg=38),
-    charge=dict(len=560, width=96, delay=0.85, time=0.45, dmg=34),
-    ring=dict(count=14, speed=300, dmg=16, life=3.0),
+    player_scale=0.75,              # +75% boss HP per extra player
+    score=600, kill_bonus=1500,     # everyone gets `score`, the last hit gets `kill_bonus` too
+    gold=120, rage_at=0.5,
+    slam=dict(radius=140, delay=1.0, dmg=1.8),
+    charge=dict(len=560, width=96, delay=0.85, time=0.45, dmg=1.6),
+    ring=dict(count=14, speed=300, dmg=0.7, life=3.0),
+    barrage=dict(count=5, radius=110, delay=1.1, dmg=1.5),
+    spiral=dict(time=2.2, every=0.07, speed=260, dmg=0.55, arms=3, life=3.2),
     summon=dict(count=6),
 )
+# The five boss levels. Beat level N to unlock level N+1.
+# mob_hp / mob_dmg / spawn scale the normal monsters of that level; reward = (gold, tickets) on a win.
+BOSSES = [
+    dict(key="slime",   name="Vua Slime",         diff="Dễ",       color="#51cf66", r=62, speed=70,  dmg=12, hp=2000,
+         spawn_at=40, attack_every=2.9, attacks=dict(slam=3, summon=2, ring=0.7), summon="slime",
+         mob_hp=0.75, mob_dmg=0.65, spawn=0.8, reward=(150, 1)),
+    dict(key="goblin",  name="Tù Trưởng Goblin",  diff="Thường",   color="#94d82d", r=58, speed=100, dmg=17, hp=4000,
+         spawn_at=50, attack_every=2.5, attacks=dict(slam=2, charge=3, summon=1.5), summon="goblin",
+         mob_hp=1.0, mob_dmg=1.0, spawn=1.0, reward=(250, 1)),
+    dict(key="pumpkin", name="Quỷ Vương Bí Ngô",   diff="Khó",      color="#ff922b", r=68, speed=80,  dmg=21, hp=6000,
+         spawn_at=60, attack_every=2.3, attacks=dict(slam=3, charge=2, ring=1.5, summon=1), summon="goblin",
+         mob_hp=1.25, mob_dmg=1.15, spawn=1.1, reward=(400, 2)),
+    dict(key="dragon",  name="Rồng Băng",         diff="Ác Mộng",  color="#74c0fc", r=72, speed=92,  dmg=25, hp=9000,
+         spawn_at=70, attack_every=2.1, attacks=dict(barrage=3, charge=2, ring=2, spiral=1), summon="bat",
+         mob_hp=1.6, mob_dmg=1.35, spawn=1.2, reward=(650, 3)),
+    dict(key="demon",   name="Ma Vương Hỗn Mang",  diff="Địa Ngục", color="#be4bdb", r=74, speed=100, dmg=30, hp=13000,
+         spawn_at=80, attack_every=1.9, attacks=dict(slam=2, charge=2, ring=2, barrage=2, spiral=2, summon=1), summon="orc",
+         mob_hp=2.0, mob_dmg=1.6, spawn=1.3, reward=(1000, 5)),
+]
 
 # ---------------- In-match levels & upgrades ----------------
 XP = {"slime": 1, "goblin": 2, "bat": 2, "orc": 6, "boss": 40}
-XP_SHARE = 0.25           # allies within XP_SHARE_RANGE get this share of a kill's XP
+XP_SHARE = 0.25           # (unused since XP drops as gems) kept for tuning experiments
 XP_SHARE_RANGE = 600
+XP_MAGNET = 75            # XP gems fly to you inside this radius (Nam Châm upgrade widens it)
+GEM_LIFE = 90             # seconds an XP gem stays on the ground
+MAX_GEMS = 300            # past this, new XP merges into existing gems
+MAGNET_CORE_DROP = 0.012  # chance a monster drops a magnet core (pulls every gem & coin to you)
+MAGNET_CORE_PULL = 900    # px/s
 XP_FIRST = 6              # XP for level 2
 XP_STEP = 6               # each further level needs this much more
 LEVEL_HEAL = 0.2          # heal this share of max HP on level up
@@ -122,7 +148,7 @@ UPGRADES = {
     "cdr":    dict(kind="stat",  name="Thiền Định",    max=3, color="#74c0fc", desc="-12% hồi chiêu & lướt"),
     "regen":  dict(kind="stat",  name="Hồi Phục",      max=3, color="#8ce99a", desc="Hồi 1.5% máu mỗi giây"),
     "steal":  dict(kind="stat",  name="Hút Máu",       max=3, color="#e64980", desc="Hồi máu bằng 3% sát thương gây ra"),
-    "magnet": dict(kind="stat",  name="Nam Châm",      max=3, color="#fcc419", desc="+60% phạm vi hút vàng, +15% vàng"),
+    "magnet": dict(kind="stat",  name="Nam Châm",      max=3, color="#fcc419", desc="+60% phạm vi hút vàng & kinh nghiệm, +15% vàng"),
     "orbit":  dict(kind="skill", name="Cầu Lửa Xoay",  max=3, color="#ff8a3d", desc="Quả cầu lửa xoay quanh người, đốt quái chạm vào (+1 quả mỗi cấp)"),
     "zap":    dict(kind="skill", name="Sấm Sét",       max=3, color="#4dabf7", desc="Tự động giáng sét xuống quái gần (nhanh hơn, nhiều tia hơn mỗi cấp)"),
     "nova":   dict(kind="skill", name="Băng Giá",       max=3, color="#a5d8ff", desc="Mỗi 4 giây nổ băng quanh người, làm chậm quái 50%"),
@@ -189,7 +215,7 @@ def client_config():
     return dict(
         characters=CHARACTERS, rarities=RARITIES, substats=SUBSTATS,
         gachaCost1=GACHA_COST_1, gachaCost10=GACHA_COST_10, pity=PITY_LEGEND,
-        matchTime=MATCH_TIME, arena=[ARENA_W, ARENA_H], dash=DASH,
-        mobs=list(MOBS.keys()), bossName=BOSS["name"], bossTimes=BOSS_TIMES,
+        matchTime=0, arena=[ARENA_W, ARENA_H], dash=DASH,
+        mobs=list(MOBS.keys()), bosses=BOSSES, pickTimeout=PICK_TIMEOUT,
         placeRewards=PLACE_REWARDS, respawn=RESPAWN_TIME, upgrades=UPGRADES, orbit=ORBIT,
     )

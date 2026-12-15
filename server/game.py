@@ -73,6 +73,7 @@ class Player:
         self.lvl, self.xp, self.xp_next = 1, 0.0, C.XP_FIRST
         self.ups = {}
         self.pending = []
+        self.pick_t = 0.0
         self.revive_used = False
         self.zap_t, self.nova_t, self.thorn_cd = 1.0, C.NOVA["every"], 0.0
         self.orbit_hits = {}
@@ -89,6 +90,7 @@ class Player:
         self.cdr = max(0.35, self.base_cdr * (1 - 0.12 * u("cdr", 0)))
         self.goldf = self.base_goldf * (1 + 0.15 * u("magnet", 0))
         self.magnet = C.MAGNET_RADIUS * (1 + 0.6 * u("magnet", 0))
+        self.xp_magnet = C.XP_MAGNET * (1 + 0.6 * u("magnet", 0))
 
     def full_reset(self):
         self.reset_stats()
@@ -137,6 +139,7 @@ class Game:
         self.phase = "idle"
         self.timer = 0.0
         self.elapsed = 0.0
+        self.level = 0
         self.reset_world()
 
     # ------------------------------------------------------------ lifecycle
@@ -149,18 +152,35 @@ class Game:
         self.fx = []
         self.nid = 1
         self.spawn_acc = -C.SPAWN_FIRST_DELAY
-        self.boss_idx = 0
+        self.boss_spawned = False
+        self.boss_alive = False
+        self.won = False
+        self.paused = False
+        self.magnet_pull = None   # player who grabbed a magnet core, gems & coins fly to them
+        self.gem_count = 0
         self.shake = 0.0
+
+    def drop_gem(self, x, y, v):
+        if self.gem_count >= C.MAX_GEMS:
+            gems = [c for c in self.coins if c["h"] == 2]
+            if gems:
+                random.choice(gems)["v"] += v
+                return
+        self.gem_count += 1
+        self.coins.append(dict(id=self.new_id(), x=x, y=y, v=v, h=2, life=C.GEM_LIFE))
+
+    @property
+    def bdef(self):
+        return C.BOSSES[self.level]
 
     def new_id(self):
         self.nid += 1
         return self.nid
 
     def can_join(self):
-        return self.phase in ("idle", "countdown") or (
-            self.phase == "playing" and self.timer >= C.LATE_JOIN_MIN_LEFT)
+        return self.phase in ("idle", "countdown", "playing")
 
-    def add_player(self, pid, key, name, char, hair, gear, look):
+    def add_player(self, pid, key, name, char, hair, gear, look, level=0):
         p = Player(pid, key, name, char, hair, gear, look)
         if self.phase == "playing":
             alive = [q for q in self.players.values() if not q.dead]
@@ -170,6 +190,7 @@ class Game:
             p.invuln = C.RESPAWN_INVULN
         self.players[pid] = p
         if self.phase == "idle":
+            self.level = max(0, min(len(C.BOSSES) - 1, level))
             self.phase = "countdown"
             self.timer = C.COUNTDOWN
         self.fx.append(dict(k="banner", text=f"{name} đã vào trận!", small=1))
@@ -195,17 +216,28 @@ class Game:
             for p in self.players.values():
                 self.move_player(p, dt)
             if self.timer <= 0:
-                self.phase, self.timer, self.elapsed = "playing", float(C.MATCH_TIME), 0.0
+                self.phase, self.timer, self.elapsed = "playing", 0.0, 0.0
                 self.reset_world()
                 for p in self.players.values():
                     p.full_reset()
-                self.fx.append(dict(k="banner", text="BẮT ĐẦU! Sống sót & ghi điểm!"))
+                self.fx.append(dict(k="banner", text=f"BẮT ĐẦU! Hạ {self.bdef['name']} để chiến thắng!"))
         elif self.phase == "playing":
+            # level-up choices pause the whole match for everyone
+            choosers = [p for p in self.players.values() if p.pending]
+            self.paused = bool(choosers)
+            if choosers:
+                for p in choosers:
+                    p.pick_t += dt
+                    if p.pick_t >= C.PICK_TIMEOUT:
+                        self.pick_upgrade(p, random.randrange(len(p.pending[0])))
+                return None
             self.elapsed += dt
-            self.timer -= dt
+            self.timer = self.elapsed
             self.step(dt)
-            if self.timer <= 0:
+            lost = all(p.dead for p in self.players.values())
+            if self.won or lost:
                 self.phase, self.timer = "results", float(C.RESULTS_TIME)
+                self.fx.append(dict(k="banner", text="CHIẾN THẮNG!" if self.won else "Cả đội đã gục..."))
                 return self.results()
         elif self.phase == "results":
             self.timer -= dt
@@ -220,15 +252,14 @@ class Game:
         for p in sorted(self.players.values(), key=lambda q: -q.score):
             res.append(dict(id=p.id, key=p.key, name=p.name, char=p.char, score=int(p.score), kills=p.kills,
                             deaths=p.deaths, gold=int(p.gold), dmg=int(p.dmg), heal=int(p.heal),
-                            bossDmg=int(p.boss_dmg)))
-        return res
+                            bossDmg=int(p.boss_dmg), lvl=p.lvl))
+        return dict(players=res, win=self.won, level=self.level, time=int(self.elapsed))
 
     # ------------------------------------------------------------ main step
     def step(self, dt):
         self.shake = max(0.0, self.shake - dt)
-        if self.boss_idx < len(C.BOSS_TIMES) and self.elapsed >= C.BOSS_TIMES[self.boss_idx]:
-            self.spawn_boss(self.boss_idx)
-            self.boss_idx += 1
+        if not self.boss_spawned and self.elapsed >= self.bdef["spawn_at"]:
+            self.spawn_boss()
         self.spawn_mobs(dt)
         for p in self.players.values():
             self.update_player(p, dt)
@@ -242,8 +273,9 @@ class Game:
     # ------------------------------------------------------------ spawning
     def scale(self):
         n = max(1, len(self.players))
-        hp = (1 + self.elapsed / 60 * C.HP_TIME_SCALE) * (1 + C.HP_PLAYER_SCALE * (n - 1))
-        dmg = 1 + self.elapsed / 60 * C.DMG_TIME_SCALE
+        bd = self.bdef
+        hp = (1 + self.elapsed / 60 * C.HP_TIME_SCALE) * (1 + C.HP_PLAYER_SCALE * (n - 1)) * bd["mob_hp"]
+        dmg = (1 + self.elapsed / 60 * C.DMG_TIME_SCALE) * bd["mob_dmg"]
         return hp, dmg
 
     def spawn_point(self, near=None, dmin=520, dmax=760):
@@ -262,6 +294,9 @@ class Game:
         n = max(1, len(self.players))
         warm = 1 + (C.WARMUP_SLOW - 1) * max(0.0, 1 - self.elapsed / C.WARMUP_TIME)
         interval = warm * max(C.SPAWN_MIN, C.SPAWN_BASE - self.elapsed * C.SPAWN_RAMP) / (1 + C.SPAWN_PLAYER_FACTOR * (n - 1))
+        interval /= self.bdef["spawn"]
+        if self.boss_alive:
+            interval *= C.BOSS_SPAWN_RATE
         self.spawn_acc += dt
         hp, dmg = self.scale()
         while self.spawn_acc >= interval:
@@ -282,18 +317,19 @@ class Game:
             for _ in range(group):
                 self.mobs.append(Mob(self.new_id(), kind, x + random.uniform(-40, 40), y + random.uniform(-40, 40), hp, dmg))
 
-    def spawn_boss(self, level):
-        B = C.BOSS
+    def spawn_boss(self):
+        B, bd = C.BOSS, self.bdef
         n = max(1, len(self.players))
         x, y = self.spawn_point(dmin=450, dmax=600)
-        m = Mob(self.new_id(), "orc", x, y, 1, 1 + self.elapsed / 60 * C.DMG_TIME_SCALE)
+        m = Mob(self.new_id(), "orc", x, y, 1, 1)
         m.k, m.ki = "boss", 9
-        m.mhp = m.hp = B["hp"][level] * (1 + B["player_scale"] * (n - 1))
-        m.r, m.speed, m.dmg = B["r"], B["speed"], B["dmg"] * (1 + 0.25 * level)
+        m.mhp = m.hp = bd["hp"] * (1 + B["player_scale"] * (n - 1))
+        m.r, m.speed, m.dmg = bd["r"], bd["speed"], bd["dmg"]
         m.gold, m.score = B["gold"], B["score"]
-        m.boss = Boss(level)
+        m.boss = Boss(self.level)
         self.mobs.append(m)
-        self.fx.append(dict(k="banner", text=f"⚠ {B['name']} {'NỔI GIẬN ' if level else ''}xuất hiện!", boss=1))
+        self.boss_spawned = self.boss_alive = True
+        self.fx.append(dict(k="banner", text=f"⚠ {bd['name']} xuất hiện!", boss=1))
         self.shake = 0.6
 
     # ------------------------------------------------------------ players
@@ -341,7 +377,7 @@ class Game:
         if seq == p.dash_seq:
             return
         p.dash_seq = seq
-        if p.dead or p.dash_cd > 0 or self.phase not in ("playing", "countdown"):
+        if p.dead or p.dash_cd > 0 or self.paused or self.phase not in ("playing", "countdown"):
             return
         d = norm(p.mx, p.my)
         if d == (0.0, 0.0):
@@ -358,7 +394,7 @@ class Game:
         if seq == p.sk_seq:
             return
         p.sk_seq = seq
-        if p.dead or p.sk_cd > 0 or self.phase != "playing":
+        if p.dead or p.sk_cd > 0 or self.paused or self.phase != "playing":
             return
         self.skill(p)
 
@@ -468,6 +504,7 @@ class Game:
         if not p.pending or not isinstance(idx, int) or not 0 <= idx < len(p.pending[0]):
             return
         k = p.pending.pop(0)[idx]
+        p.pick_t = 0.0
         if k == "gold":
             p.gold += 25
         else:
@@ -609,10 +646,13 @@ class Game:
         p.kills += 1
         p.score += m.score
         xp = C.XP.get(m.k, 1)
-        self.gain_xp(p, xp)
-        for q in self.players.values():
-            if q is not p and not q.dead and (m.boss or math.hypot(q.x - m.x, q.y - m.y) < C.XP_SHARE_RANGE):
-                self.gain_xp(q, xp if m.boss else xp * C.XP_SHARE)
+        if m.boss:
+            for q in self.players.values():
+                self.gain_xp(q, xp)
+        else:
+            self.drop_gem(m.x + random.uniform(-8, 8), m.y + random.uniform(-8, 8), xp)
+        if not m.boss and random.random() < C.MAGNET_CORE_DROP:
+            self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=0, h=3, life=C.GEM_LIFE))
         coins = 1 if m.gold <= 4 else min(12, m.gold // 3)
         val = m.gold / coins
         for _ in range(coins):
@@ -628,9 +668,12 @@ class Game:
             for _ in range(3):
                 self.coins.append(dict(id=self.new_id(), x=m.x + random.uniform(-50, 50), y=m.y + random.uniform(-50, 50), v=0, h=1, life=20.0))
             self.tele = [t for t in self.tele if t.get("src") is not m]
-            self.fx.append(dict(k="banner", text=f"{p.name} đã hạ {C.BOSS['name']}! +{C.BOSS['kill_bonus']}", boss=1))
+            self.proj = [pr for pr in self.proj if pr["owner"] is not None]
+            self.fx.append(dict(k="banner", text=f"{p.name} đã hạ {self.bdef['name']}! +{C.BOSS['kill_bonus']}", boss=1))
             self.fx.append(dict(k="boom", x=int(m.x), y=int(m.y), r=200))
             self.shake = 0.8
+            self.won = True
+            self.boss_alive = False
 
     # ------------------------------------------------------------ projectiles & zones
     def update_proj(self, dt):
@@ -769,8 +812,12 @@ class Game:
                             m.atk_cd = C.MOB_ATTACK_CD
                         break
 
+    def boss_bullet(self, m, a, sp, dmg, life):
+        self.proj.append(dict(id=self.new_id(), k="boss", x=m.x, y=m.y, vx=math.cos(a) * sp, vy=math.sin(a) * sp,
+                              life=life, r=12, dmg=dmg, owner=None, pierce=0, hit=set(), splash=0, a=a))
+
     def update_boss(self, m, dt):
-        B, b = C.BOSS, m.boss
+        B, b, bd = C.BOSS, m.boss, self.bdef
         rage = m.hp < m.mhp * B["rage_at"]
         if m.stun > 0:
             m.stun -= dt
@@ -779,14 +826,14 @@ class Game:
         if b.state == "move":
             if tgt:
                 dx, dy = norm(tgt.x - m.x, tgt.y - m.y)
-                sp = m.speed * (1.3 if rage else 1)
+                sp = m.speed * (1.3 if rage else 1) * (0.5 if m.slow > 0 else 1)
                 m.x = clamp(m.x + dx * sp * dt, m.r, C.ARENA_W - m.r)
                 m.y = clamp(m.y + dy * sp * dt, m.r, C.ARENA_H - m.r)
             b.atk_t -= dt
             if b.atk_t <= 0 and tgt:
-                b.atk_t = B["attack_every"] * (0.65 if rage else 1)
-                choices = ["slam", "charge", "ring", "summon"]
-                weights = [3, 2.2, 1.6 if rage else 0.8, 1 if len(self.mobs) < 80 else 0]
+                b.atk_t = bd["attack_every"] * (0.65 if rage else 1)
+                choices = list(bd["attacks"])
+                weights = [bd["attacks"][k] * (0 if k == "summon" and len(self.mobs) > 80 else 1) for k in choices]
                 atk = random.choices(choices, weights=weights)[0]
                 if atk == "slam":
                     s = B["slam"]
@@ -794,8 +841,18 @@ class Game:
                     if rage:
                         spots += [(tgt.x + random.uniform(-220, 220), tgt.y + random.uniform(-220, 220)) for _ in range(2)]
                     for (x, y) in spots:
-                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=s["delay"], T=s["delay"],
-                                              dmg=s["dmg"] * (1 + 0.25 * b.level), src=m))
+                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=s["delay"], T=s["delay"], dmg=s["dmg"] * m.dmg, src=m))
+                elif atk == "barrage":
+                    s = B["barrage"]
+                    alive = [p for p in self.players.values() if not p.dead]
+                    for i in range(s["count"] + (3 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        off = 0 if i < len(alive) else 230
+                        x = clamp(p.x + random.uniform(-off, off), 0, C.ARENA_W)
+                        y = clamp(p.y + random.uniform(-off, off), 0, C.ARENA_H)
+                        d = s["delay"] + random.uniform(0, 0.5)
+                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=d, T=d, dmg=s["dmg"] * m.dmg, src=m))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
                 elif atk == "charge":
                     s = B["charge"]
                     dx, dy = norm(tgt.x - m.x, tgt.y - m.y)
@@ -806,24 +863,34 @@ class Game:
                     self.tele.append(dict(k=1, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"], t=s["delay"], T=s["delay"], src=m))
                 elif atk == "ring":
                     s = B["ring"]
-                    rings = 2 if rage else 1
-                    for ri in range(rings):
+                    for ri in range(2 if rage else 1):
                         off = random.uniform(0, TAU)
                         for i in range(s["count"]):
-                            a = off + i * TAU / s["count"]
-                            sp = s["speed"] * (1 - 0.25 * ri)
-                            self.proj.append(dict(id=self.new_id(), k="boss", x=m.x, y=m.y, vx=math.cos(a) * sp,
-                                                  vy=math.sin(a) * sp, life=s["life"], r=12, dmg=s["dmg"], owner=None,
-                                                  pierce=0, hit=set(), splash=0, a=a))
+                            self.boss_bullet(m, off + i * TAU / s["count"], s["speed"] * (1 - 0.25 * ri), s["dmg"] * m.dmg, s["life"])
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "spiral":
+                    b.state, b.t, b.acc = "spiral", B["spiral"]["time"], 0.0
+                    b.spin = random.uniform(0, TAU)
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
                 else:
                     hp, dmg = self.scale()
-                    for i in range(B["summon"]["count"]):
-                        a = i * TAU / B["summon"]["count"]
-                        kind = "goblin" if self.elapsed > 30 else "slime"
-                        self.mobs.append(Mob(self.new_id(), kind, clamp(m.x + math.cos(a) * 110, 30, C.ARENA_W - 30),
+                    cnt = B["summon"]["count"] + (2 if rage else 0)
+                    for i in range(cnt):
+                        a = i * TAU / cnt
+                        self.mobs.append(Mob(self.new_id(), bd["summon"], clamp(m.x + math.cos(a) * 110, 30, C.ARENA_W - 30),
                                              clamp(m.y + math.sin(a) * 110, 30, C.ARENA_H - 30), hp, dmg))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+        elif b.state == "spiral":
+            s = B["spiral"]
+            b.t -= dt
+            b.acc += dt
+            while b.acc >= s["every"]:
+                b.acc -= s["every"]
+                b.spin += 0.23 * (1.3 if rage else 1)
+                for k in range(s["arms"] + (1 if rage else 0)):
+                    self.boss_bullet(m, b.spin + k * TAU / (s["arms"] + (1 if rage else 0)), s["speed"], s["dmg"] * m.dmg, s["life"])
+            if b.t <= 0:
+                b.state = "move"
         elif b.state == "windup":
             b.t -= dt
             if b.t <= 0:
@@ -837,7 +904,7 @@ class Game:
             m.x, m.y = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
             for p in self.players.values():
                 if p.id not in b.hitset and not p.dead and math.hypot(p.x - m.x, p.y - m.y) < m.r + C.PLAYER_RADIUS + 10:
-                    if self.hurt_player(p, B["charge"]["dmg"] * (1 + 0.25 * b.level)):
+                    if self.hurt_player(p, B["charge"]["dmg"] * m.dmg):
                         b.hitset.add(p.id)
             if b.t <= 0:
                 b.state = "move"
@@ -868,31 +935,58 @@ class Game:
         self.tele = keep
 
     def update_coins(self, dt):
+        """Gold (h=0), hearts (h=1), XP gems (h=2) and magnet cores (h=3) on the ground."""
         keep = []
         alive = [p for p in self.players.values() if not p.dead]
+        puller = self.players.get(self.magnet_pull)
+        if puller is None or puller.dead:
+            self.magnet_pull = puller = None
+        gems = 0
         for c in self.coins:
+            h = c["h"]
             c["life"] -= dt
             taken = False
+            if puller is not None and h in (0, 2):        # magnet core: everything flies to the puller
+                dx, dy = puller.x - c["x"], puller.y - c["y"]
+                d = math.hypot(dx, dy) or 1
+                step = min(d, C.MAGNET_CORE_PULL * dt)
+                c["x"] += dx / d * step
+                c["y"] += dy / d * step
+                c["life"] = max(c["life"], 1.0)
             for p in alive:
                 dx, dy = p.x - c["x"], p.y - c["y"]
                 d = math.hypot(dx, dy)
                 if d < C.PICKUP_RADIUS:
-                    if c["h"]:
+                    if h == 1:
                         amt = min(p.mhp - p.hp, p.mhp * C.HEART_HEAL)
                         p.hp += amt
                         self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                    elif h == 2:
+                        self.gain_xp(p, c["v"])
+                        self.fx.append(dict(k="gem", id=p.id))
+                    elif h == 3:
+                        self.magnet_pull = p.id
+                        self.fx.append(dict(k="magnet", id=p.id, x=int(p.x), y=int(p.y)))
+                        self.fx.append(dict(k="banner", text=f"{p.name} nhặt Lõi Nam Châm! Hút toàn bộ kinh nghiệm!", small=1))
                     else:
                         p.gold += c["v"] * p.goldf
                         self.fx.append(dict(k="coin", id=p.id))
                     taken = True
                     break
-                if d < p.magnet:
-                    c["x"] += dx / d * 520 * dt
-                    c["y"] += dy / d * 520 * dt
+                radius = p.xp_magnet if h == 2 else p.magnet
+                if d < radius and h != 3:
+                    sp = 520 if h != 2 else 420 + 300 * (1 - d / radius)
+                    c["x"] += dx / d * sp * dt
+                    c["y"] += dy / d * sp * dt
                     break
             if not taken and c["life"] > 0:
                 keep.append(c)
+                if h == 2:
+                    gems += 1
         self.coins = keep
+        self.gem_count = gems
+        if puller is not None and not any(c["h"] in (0, 2) for c in self.coins):
+            self.magnet_pull = None
 
     # ------------------------------------------------------------ snapshot
     def snapshot(self):
@@ -920,9 +1014,12 @@ class Game:
                             rage=1 if m.hp < m.mhp * C.BOSS["rage_at"] else 0, st=b.state)
         snap = dict(
             t="s", ph=self.phase, tm=round(self.timer, 1), el=round(self.elapsed, 1), sh=round(self.shake, 2),
-            p=players, m=mobs, b=boss,
+            p=players, m=mobs, b=boss, lv=self.level, won=1 if self.won else 0,
+            bs=None if self.boss_spawned else round(self.bdef["spawn_at"] - self.elapsed, 1),
+            pz=[[p.name, round(C.PICK_TIMEOUT - p.pick_t)] for p in self.players.values() if p.pending] if self.paused else [],
             pr=[[pr["id"], PROJ_KINDS.index(pr["k"]), int(pr["x"]), int(pr["y"]), round(pr["a"], 2)] for pr in self.proj],
-            co=[[c["id"], int(c["x"]), int(c["y"]), c["h"]] for c in self.coins],
+            co=[[c["id"], int(c["x"]), int(c["y"]), c["h"], 0 if c["h"] != 2 else (1 if c["v"] < 2 else 2 if c["v"] < 5 else 3 if c["v"] < 15 else 4)]
+                for c in self.coins],
             z=[[z["k"], int(z["x"]), int(z["y"]), z["r"], round(z["t"], 2), z["T"]] for z in self.zones],
             te=[[t["k"], int(t["x"]), int(t["y"]), t.get("r", 0), int(t.get("x2", 0)), int(t.get("y2", 0)),
                  t.get("w", 0), round(t["t"], 2), t["T"]] for t in self.tele],

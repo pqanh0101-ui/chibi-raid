@@ -9,6 +9,7 @@ const TOUCH = Q.has('touch') || matchMedia('(pointer: coarse)').matches || 'onto
 const st = {
   ws: null, connected: false, id: null, cfg: null, hairs: [],
   profile: null, char: localStorage.getItem('cr_char') || 'sword', hair: localStorage.getItem('cr_hair') || null,
+  bossLv: +localStorage.getItem('cr_boss') || 1,
   lobby: null, lobbyRecv: 0, screen: 'login', lb: null, selItem: null,
 };
 
@@ -57,7 +58,7 @@ function onMsg(m) {
       if (BOT && first) setTimeout(() => send({ t: 'join' }), 300);
       break;
     }
-    case 'lobby': st.lobby = m; st.lobbyRecv = performance.now(); $('onlineTxt').textContent = m.online + ' online'; break;
+    case 'lobby': st.lobby = m; st.lobbyRecv = performance.now(); $('onlineTxt').textContent = m.online + ' online'; renderBossSel(); break;
     case 'joined': G.reset(); showScreen('game'); $('resultsOverlay').classList.add('hidden'); break;
     case 's': G.onSnap(m); break;
     case 'results': showResults(m); break;
@@ -193,18 +194,53 @@ function renderLobby() {
   $('g1').disabled = p.gold < C.gachaCost1; $('g10').disabled = p.gold < C.gachaCost10;
   $('t1').disabled = p.tickets < 1; $('t10').disabled = p.tickets < 10;
   renderInventory();
+  renderBossSel();
   updateMatchState();
 }
 
+function renderBossSel() {
+  const C = st.cfg, p = st.profile, L = st.lobby;
+  if (!C || !p) return;
+  const box = $('bossSel');
+  const unlock = p.unlock || 1;
+  const busy = !!(L && L.ph !== 'idle');
+  st.bossLv = Math.max(1, Math.min(st.bossLv, unlock));
+  const active = busy ? L.lv + 1 : st.bossLv;
+  if (!box.children.length) {
+    C.bosses.forEach((b, i) => {
+      const el = document.createElement('button');
+      el.className = 'boss-btn';
+      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${i + 1}. ${b.diff}</small>`;
+      el.onclick = () => {
+        if (i + 1 > (st.profile.unlock || 1)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa boss này!`);
+        if (st.lobby && st.lobby.ph !== 'idle') return;
+        st.bossLv = i + 1; localStorage.setItem('cr_boss', i + 1); renderBossSel(); updateMatchState();
+      };
+      const ctx = el.querySelector('canvas').getContext('2d');
+      ctx.translate(64, 74); ctx.scale(0.42, 0.42);
+      ART.drawBoss(ctx, 0, 0, 0.5, 0, 0, 'move', b.key);
+      box.appendChild(el);
+    });
+  }
+  [...box.children].forEach((el, i) => {
+    const b = C.bosses[i];
+    el.classList.toggle('sel', i + 1 === active);
+    el.classList.toggle('locked', i + 1 > unlock);
+    el.classList.toggle('done', i + 1 < unlock);
+    el.title = i + 1 > unlock ? `Hạ ${C.bosses[i - 1].name} để mở khóa` : `Thắng: +${b.reward[0]} vàng, +${b.reward[1]} vé`;
+  });
+}
+
 function updateMatchState() {
-  const L = st.lobby, el = $('matchState'), btn = $('joinBtn');
-  if (!L) return;
+  const L = st.lobby, el = $('matchState'), btn = $('joinBtn'), C = st.cfg;
+  if (!L || !C) return;
   const left = Math.max(0, L.tm - (performance.now() - st.lobbyRecv) / 1000);
   const who = L.inMatch.length ? ` (${L.inMatch.map(x => x.n).join(', ')})` : '';
+  const rb = C.bosses[L.lv] || C.bosses[0], mine = C.bosses[st.bossLv - 1];
   btn.disabled = !L.canJoin;
-  if (L.ph === 'idle') el.textContent = 'Phòng trống — bấm để mở trận mới!';
-  else if (L.ph === 'countdown') el.textContent = `Trận bắt đầu sau ${Math.ceil(left)}s — ${L.inMatch.length} người sẵn sàng${who}`;
-  else if (L.ph === 'playing') el.textContent = L.canJoin ? `Trận đang diễn ra, còn ${mmss(left)} — vào hỗ trợ ngay!${who}` : 'Trận sắp kết thúc, chờ trận sau nhé…';
+  if (L.ph === 'idle') el.textContent = `Thắng ${mine.name}: +${mine.reward[0]} vàng, +${mine.reward[1]} vé`;
+  else if (L.ph === 'countdown') el.textContent = `Đánh ${rb.name} sau ${Math.ceil(left)}s — ${L.inMatch.length} người${who}`;
+  else if (L.ph === 'playing') el.textContent = `Phòng đang đánh ${rb.name} (Cấp ${L.lv + 1}) — vào hỗ trợ ngay!${who}`;
   else el.textContent = 'Đang tổng kết trận…';
 }
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -263,7 +299,7 @@ $('joinBtn').onclick = () => {
     try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
-  send({ t: 'join' });
+  send({ t: 'join', lv: st.bossLv });
 };
 $('g1').onclick = () => send({ t: 'gacha', n: 1 });
 $('g10').onclick = () => send({ t: 'gacha', n: 10 });
@@ -277,7 +313,7 @@ function lobbyAnim(t) {
     const c = $('heroCanvas'), ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
     const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
-    ART.drawChibi(ctx, 140, 228, 3.4, { char: st.char, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
+    ART.drawChibi(ctx, 115, 184, 2.75, { char: st.char, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
     const g = $('gachaArt'), gx = g.getContext('2d');
     const grd = gx.createLinearGradient(0, 0, g.width, g.height);
     grd.addColorStop(0, '#5f3dc4'); grd.addColorStop(0.5, '#d6336c'); grd.addColorStop(1, '#f59f00');
@@ -331,11 +367,13 @@ function showResults(m) {
   const C = st.cfg;
   const me = m.results.find(r => r.id === m.you);
   const place = m.results.indexOf(me) + 1;
-  $('resPlace').textContent = place === 1 ? '🥇 TOP 1!' : place === 2 ? '🥈 TOP 2' : place === 3 ? '🥉 TOP 3' : `Hạng ${place}`;
+  const boss = C.bosses[m.level];
+  $('resTitle').textContent = m.win ? `🏆 CHIẾN THẮNG! Đã hạ ${boss.name}` : `💀 THẤT BẠI — ${boss.name} quá mạnh!`;
+  $('resPlace').textContent = (place === 1 ? '🥇 TOP 1' : place === 2 ? '🥈 TOP 2' : place === 3 ? '🥉 TOP 3' : `Hạng ${place}`) + ` · ⏱ ${mmss(m.time)}`;
   $('resBody').innerHTML = m.results.map((r, i) => `<tr class="${r.id === m.you ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)} <small class="muted">${C.characters[r.char].name}</small></td><td><b>${fmt(r.score)}</b></td><td>${r.kills}</td><td>${fmt(r.dmg)}</td><td>${fmt(r.heal)}</td><td>${r.deaths}</td></tr>`).join('');
   const w = m.reward;
-  $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div><div>Thưởng hạng: +${fmt(w.placeGold)}</div>
-    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
+  $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div>${w.winGold ? `<div>Thưởng hạ boss: +${fmt(w.winGold)}</div>` : ''}${w.placeGold ? `<div>Thưởng hạng: +${fmt(w.placeGold)}</div>` : ''}
+    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
   $('resultsOverlay').classList.remove('hidden');
 }
 $('resBack').onclick = () => {
@@ -357,7 +395,7 @@ const G = (() => {
   const dashTrail = new Map();
   const nums = [], parts = [], rings = [], trails = [], bolts = [];
   const banners = [];
-  let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0;
+  let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0, xpPulse = 0;
   // input
   const keys = {};
   let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, dashSeq = 0, skSeq = 0, aim = 0, aimPt = { x: 0, y: 0 };
@@ -424,6 +462,8 @@ const G = (() => {
       case 'dash': dashTrail.set(f.id, performance.now() / 1000); break;
       case 'respawn': { const p = S && S.p.find(q => q.i === f.id); if (p) burst(p.x, p.y - 20, '#ffe066', 20, 120, 4); break; }
       case 'coin': if (f.id === st.id) coinPulse = 0.25; break;
+      case 'gem': if (f.id === st.id) xpPulse = 0.2; break;
+      case 'magnet': rings.push({ x: f.x, y: f.y - 20, r0: 20, r1: 400, t: 0, T: 0.6, col: '#74c0fc' }); break;
       case 'banner': banners.push({ text: f.text, t: 0, T: f.small ? 2 : 3, boss: f.boss, small: f.small }); break;
       case 'zap': bolts.push({ x: f.x, y: f.y, t: 0, seed: Math.random() * 1000 }); rings.push({ x: f.x, y: f.y, r0: 10, r1: 50, t: 0, T: 0.25, col: '#74c0fc', fill: 1 }); break;
       case 'nova': rings.push({ x: f.x, y: f.y - 10, r0: 30, r1: f.r, t: 0, T: 0.45, col: '#a5d8ff', fill: 1 }); burst(f.x, f.y - 10, '#d0ebff', 18, 260, 4); break;
@@ -575,8 +615,29 @@ const G = (() => {
   }
 
   // ---------------------------------------------------------------- drawing pieces
-  function drawCoin(x, y, h, id) {
+  function drawCoin(x, y, h, id, tier) {
     const b = Math.sin(now * 5 + id) * 3;
+    if (h === 2) { // XP gem
+      const col = ['#4dabf7', '#4dabf7', '#51cf66', '#cc5de8', '#ff6b6b'][tier || 1], s = 4 + (tier || 1) * 1.5;
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(x, y + 3, s, s * 0.4, 0, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(x, y - 7 + b * 0.6);
+      ctx.shadowColor = col; ctx.shadowBlur = 8;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s, 0); ctx.lineTo(0, s * 1.4); ctx.lineTo(-s, 0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * 0.4, -s * 0.2); ctx.lineTo(-s * 0.3, 0); ctx.closePath(); ctx.fill();
+      ctx.restore(); return;
+    }
+    if (h === 3) { // magnet core
+      ctx.save(); ctx.translate(x, y - 14 + b); ctx.rotate(Math.sin(now * 3) * 0.2);
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 30); g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(116,192,252,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.fill();
+      ctx.lineWidth = 7; ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#e03131'; ctx.beginPath(); ctx.arc(0, -2, 10, Math.PI, Math.PI * 1.5); ctx.stroke();
+      ctx.strokeStyle = '#1c7ed6'; ctx.beginPath(); ctx.arc(0, -2, 10, Math.PI * 1.5, 0); ctx.stroke();
+      ctx.strokeStyle = '#e03131'; ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-10, 10); ctx.stroke();
+      ctx.strokeStyle = '#1c7ed6'; ctx.beginPath(); ctx.moveTo(10, -2); ctx.lineTo(10, 10); ctx.stroke();
+      ctx.fillStyle = '#dee2e6'; ctx.fillRect(-13.5, 8, 7, 5); ctx.fillRect(6.5, 8, 7, 5);
+      ctx.restore(); return;
+    }
     if (h) {
       ctx.save(); ctx.translate(x, y - 8 + b); ctx.scale(1 + Math.sin(now * 8) * 0.06, 1 + Math.sin(now * 8) * 0.06);
       ctx.fillStyle = '#ff4d6d'; ctx.shadowColor = '#ff8fab'; ctx.shadowBlur = 12;
@@ -707,6 +768,7 @@ const G = (() => {
     shakeT = Math.max(0, shakeT - dt);
     hurtFlash = Math.max(0, hurtFlash - dt);
     coinPulse = Math.max(0, coinPulse - dt);
+    xpPulse = Math.max(0, xpPulse - dt);
     const sh = Math.max(S.sh || 0, shakeT) * 14;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#2d6a4f'; ctx.fillRect(0, 0, W, H);
@@ -757,7 +819,7 @@ const G = (() => {
       ctx.restore();
     }
     // coins
-    for (const c of S.co) { const d = smooth('c' + c[0], c[1], c[2], 20, dt); drawCoin(d.x, d.y, c[3], c[0]); }
+    for (const c of S.co) { const d = smooth('c' + c[0], c[1], c[2], 20, dt); drawCoin(d.x, d.y, c[3], c[0], c[4]); }
     // entities sorted by y
     const ents = [];
     for (const m of S.m) { const d = smooth('m' + m[0], m[2], m[3], 16, dt); ents.push([d.y, 0, m, d]); }
@@ -765,7 +827,7 @@ const G = (() => {
     ents.sort((a, b) => a[0] - b[0]);
     for (const [, type, e, d] of ents) {
       if (type === 0) {
-        if (e[1] === 9) ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st);
+        if (e[1] === 9) ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st, st.cfg.bosses[S.lv].key);
         else ART.drawMob(ctx, e[1], d.x, d.y, e[0], now, e[5], e[4]);
       } else drawPlayer(e, d);
     }
@@ -869,7 +931,7 @@ const G = (() => {
     let topY = 10;
     if (S.ph === 'playing' || S.ph === 'results') {
       panel(VW / 2 - 80, 10, 160, 50);
-      text(mmss(tm), VW / 2, 46, 32, tm < 20 ? (Math.sin(now * 8) > 0 ? '#ff6b6b' : '#fff') : '#fff', 'center');
+      text('⏱ ' + mmss(tm), VW / 2, 46, 30, '#fff', 'center');
       topY = 66;
     }
     // touch: HP bar sits under the timer (bottom of the screen belongs to the thumbs)
@@ -881,9 +943,11 @@ const G = (() => {
       text(`${p.hp} / ${p.mhp}`, VW / 2, topY + 19, 12, '#fff', 'center');
       topY += 34;
     }
-    if (S.ph === 'playing') {
-      const nb = C.bossTimes.find(bt => bt > S.el);
-      if (nb && nb - S.el < 10) { text(`Boss xuất hiện sau ${Math.ceil(nb - S.el)}s!`, VW / 2, topY + 18, 18, '#ff8787', 'center'); topY += 26; }
+    const BD = C.bosses[S.lv] || C.bosses[0];
+    if (S.ph === 'playing' && S.bs != null) {
+      const soon = S.bs < 10;
+      text(`${BD.name} xuất hiện sau ${soon ? Math.ceil(S.bs) + 's' : mmss(S.bs)}`, VW / 2, topY + 18, soon ? 18 : 15, soon ? '#ff8787' : '#fff', 'center');
+      topY += 26;
     }
     // boss bar
     if (S.b) {
@@ -891,7 +955,7 @@ const G = (() => {
       panel(x - 8, y - 4, bw + 16, 36);
       ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, x, y + 12, bw, 14, 7); ctx.fill();
       ctx.fillStyle = S.b.rage ? '#ff2d55' : '#ff922b'; ART.rr(ctx, x, y + 12, Math.max(14, bw * S.b.hp / S.b.mhp), 14, 7); ctx.fill();
-      text(`${C.bossName}${S.b.lv ? ' (Nổi giận)' : ''}${S.b.rage ? ' — CUỒNG NỘ!' : ''}`, VW / 2, y + 9, 13, '#ffe066', 'center');
+      text(`${BD.name} · ${BD.diff}${S.b.rage ? ' — CUỒNG NỘ!' : ''}`, VW / 2, y + 9, 13, '#ffe066', 'center');
       text(`${fmt(S.b.hp)} / ${fmt(S.b.mhp)}`, VW / 2, y + 24, 11, '#fff', 'center');
     }
     // live ranking
@@ -912,7 +976,7 @@ const G = (() => {
     text(`${fmt(p.g)} vàng`, 44, 62, 15, '#ffe066');
     text(`Cấp ${p.lv}`, 190, 62, 15, '#8ce99a', 'right');
     ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, 24, 72, 166, 10, 5); ctx.fill();
-    ctx.fillStyle = '#8ce99a'; ART.rr(ctx, 24, 72, Math.max(10, 166 * Math.min(1, p.xp)), 10, 5); ctx.fill();
+    ctx.fillStyle = xpPulse > 0 ? '#d3f9d8' : '#8ce99a'; ART.rr(ctx, 24, 72, Math.max(10, 166 * Math.min(1, p.xp)), 10, 5); ctx.fill();
     const ch = C.characters[p.c];
     if (!TOUCH) {
       // bottom: hp + skills
@@ -956,6 +1020,7 @@ const G = (() => {
     }
     // countdown / death / banners
     if (S.ph === 'countdown') {
+      text(`Đối thủ: ${BD.name} (${BD.diff})`, VW / 2, VH / 2 - 120, 24, BD.color, 'center');
       text('Chuẩn bị!', VW / 2, VH / 2 - 70, 34, '#fff', 'center');
       text(String(Math.ceil(tm)), VW / 2, VH / 2 + 20, 110, '#ffe066', 'center');
       text(`${S.p.length} người chơi · Chờ thêm bạn bè vào cùng!`, VW / 2, VH / 2 + 70, 18, '#fff', 'center');
@@ -971,7 +1036,14 @@ const G = (() => {
       text(b.text, VW / 2, y, b.small ? 20 : 30, b.boss ? '#ff922b' : '#ffe066', 'center');
       ctx.globalAlpha = 1;
     });
-    if (S.ph === 'results') text('HẾT GIỜ!', VW / 2, VH / 2, 72, '#ffe066', 'center');
+    if (S.ph === 'results') text(S.won ? 'CHIẾN THẮNG!' : 'THẤT BẠI...', VW / 2, VH / 2, 72, S.won ? '#ffe066' : '#ff8787', 'center');
+    if (S.pz && S.pz.length && S.ph === 'playing') {
+      const mine = p.up;
+      const others = S.pz.filter(z => z[0] !== p.n);
+      if (!mine) { ctx.fillStyle = 'rgba(30,20,50,.35)'; ctx.fillRect(0, 0, VW, VH); }
+      const msg = mine ? '⏸ Trận tạm dừng — hãy chọn sức mạnh' : `⏸ Tạm dừng — ${others.map(z => z[0]).join(', ')} đang chọn sức mạnh (${Math.max(0, ...others.map(z => z[1]))}s)`;
+      text(msg, VW / 2, mine ? VH * 0.22 : VH / 2, mine ? 18 : 24, '#fff', 'center');
+    }
     if (TOUCH && RH > RW) text('↻ Xoay ngang điện thoại để chơi dễ hơn', VW / 2, VH - 20, 16, '#fff', 'center');
     if (TOUCH) drawTouchControls(p, ch);
   }

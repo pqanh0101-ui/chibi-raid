@@ -1,0 +1,9 @@
+{
+  "name": "Chibi Raid",
+  "short_name": "Chibi Raid",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fff4fb",
+  "theme_color": "#ff5fa2"
+}

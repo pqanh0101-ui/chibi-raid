@@ -64,9 +64,9 @@ i.ticket::after { content: "★"; position: absolute; inset: 0; color: #fff; fon
 kbd { background: #2b2340; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-family: inherit; }
 
 .hero-panel { display: flex; flex-direction: column; align-items: center; text-align: center; }
-#heroCanvas { width: 280px; height: 250px; background: radial-gradient(circle at 50% 70%, #ffe3f1, transparent 65%); }
+#heroCanvas { width: 230px; height: 200px; background: radial-gradient(circle at 50% 70%, #ffe3f1, transparent 65%); }
 .hero-info { width: 100%; }
-.hero-name { font-size: 26px; font-weight: 900; }
+.hero-name { font-size: 22px; font-weight: 900; }
 .hero-name small { font-size: 16px; color: #7d7398; }
 .hero-role { color: #ff4f8b; font-weight: 800; }
 .hero-info p { margin: 6px 0; font-size: 14px; }
@@ -77,8 +77,19 @@ kbd { background: #2b2340; color: #fff; border-radius: 6px; padding: 1px 6px; fo
 .equip-row { display: flex; gap: 10px; width: 100%; margin: 8px 0; }
 .equip-slot { flex: 1; display: flex; gap: 8px; align-items: center; background: #f6f3ff; border-radius: 14px; padding: 6px; font-size: 12px; text-align: left; min-height: 60px; }
 .equip-slot canvas { width: 48px; height: 48px; flex: none; }
-.join-box { width: 100%; margin-top: auto; position: sticky; bottom: -16px; background: linear-gradient(180deg, #ffffff00, #fff 18%); padding: 10px 0 16px; z-index: 2; }
+.join-box { width: 100%; margin-top: auto; position: sticky; bottom: -16px; background: #fff; border-top: 2px dashed #ece6ff; padding: 8px 0 16px; z-index: 2; }
 .match-state { font-weight: 800; margin: 6px 0 8px; color: #5f4b8b; min-height: 22px; }
+.boss-sel-title { font-weight: 900; font-size: 13px; color: #5f4b8b; text-align: left; margin-bottom: 4px; }
+.boss-sel { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.boss-btn { position: relative; border: 3px solid transparent; border-radius: 14px; background: #f6f3ff; cursor: pointer; padding: 2px 2px 4px; font-family: inherit; text-align: center; }
+.boss-btn canvas { width: 100%; max-width: 64px; aspect-ratio: 1; display: block; margin: 0 auto; }
+.boss-btn b { display: block; font-size: 11px; line-height: 1.1; color: #2b2340; }
+.boss-btn small { display: block; font-size: 10px; font-weight: 900; }
+.boss-btn.sel { border-color: #ff5fa2; background: #fff0f7; box-shadow: 0 4px 12px #ff5fa244; }
+.boss-btn.locked { cursor: not-allowed; filter: grayscale(1); opacity: .55; }
+.boss-btn.locked::after { content: "🔒"; position: absolute; top: 2px; right: 4px; font-size: 14px; }
+.boss-btn.done::after { content: "✔"; position: absolute; top: 2px; right: 5px; font-size: 13px; color: #2f9e44; font-weight: 900; }
+.boss-btn:disabled:not(.locked) { cursor: default; }
 
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .tab { flex: 1; border: none; border-radius: 12px; padding: 8px; font-weight: 900; cursor: pointer; background: #ece6ff; color: #5f4b8b; font-size: 14px; }
@@ -164,6 +175,37 @@ kbd { background: #2b2340; color: #fff; border-radius: 6px; padding: 1px 6px; fo
 .res-reward .rec { background: #fff3bf; color: #e8a400; }
 
 .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #2b2340; color: #fff; padding: 10px 20px; border-radius: 14px; font-weight: 800; z-index: 30; box-shadow: 0 8px 30px #0005; }
+
+/* ---------- phones: landscape only ---------- */
+.rotate { display: none; position: fixed; inset: 0; z-index: 100; background: linear-gradient(160deg, #ff7eb6, #7c8cff); color: #fff; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 24px; }
+.rotate b { font-size: 24px; font-weight: 900; }
+.rotate span { font-size: 15px; opacity: .9; }
+.rotate .phone { width: 60px; height: 100px; border: 6px solid #fff; border-radius: 14px; animation: turn 1.6s ease-in-out infinite; }
+@keyframes turn { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { .touch .rotate { display: flex; } }
+/* phone landscape lobby: hero card side-by-side */
+@media (max-height: 500px) and (orientation: landscape) {
+  .touch .topbar { padding: 4px 12px; }
+  .touch .logo.small { font-size: 20px; }
+  .touch .hero-panel { display: grid; grid-template-columns: 190px 1fr; gap: 0 14px; text-align: left; align-items: start; }
+  .touch #heroCanvas { width: 190px; height: 170px; grid-row: span 2; }
+  .touch .hero-info { grid-column: 2; }
+  .touch .hero-name { font-size: 20px; }
+  .touch .equip-row { grid-column: 2; }
+  .touch .join-box { grid-column: 1 / span 2; position: static; border-top: none; padding-bottom: 4px; }
+  .touch #heroDesc, .touch .skill-box, .touch .equip-row { display: none; }
+  .touch #heroCanvas { width: 150px; height: 130px; grid-row: auto; }
+  .touch .hero-panel { grid-template-columns: 150px 1fr; padding: 8px 14px; }
+  .touch .stats { margin: 4px 0; font-size: 12px; }
+  .touch .match-state { margin: 2px 0 4px; min-height: 0; font-size: 13px; }
+  .touch .boss-btn canvas { max-width: 42px; }
+  .touch .boss-btn b { font-size: 10px; }
+  .touch .btn.huge { font-size: 22px; padding: 10px; }
+  .touch .gacha-result, .touch .results { padding: 12px; }
+  .touch .gcard { width: 110px; height: 160px; }
+  .touch .gcard .front canvas { width: 50px; height: 50px; }
+  .touch .res-place { font-size: 26px; }
+}
 
 @media (max-width: 1100px) {
   #lobby { overflow-y: auto; display: block; }

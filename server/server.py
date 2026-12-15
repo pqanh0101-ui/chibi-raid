@@ -96,7 +96,7 @@ async def ws_read(reader):
 
 # ======================================================================= messages
 def lobby_info():
-    return dict(t="lobby", ph=game.phase, tm=round(game.timer, 1), canJoin=game.can_join(),
+    return dict(t="lobby", ph=game.phase, tm=round(game.timer, 1), canJoin=game.can_join(), lv=game.level,
                 inMatch=[dict(n=p.name, c=p.char) for p in game.players.values()],
                 online=sum(1 for c in clients.values() if c.acc))
 
@@ -160,11 +160,18 @@ def handle(c, msg):
         if c.pid in game.players:
             return
         if not game.can_join():
-            c.send(dict(t="err", msg="Trận đang diễn ra và sắp kết thúc, hãy chờ trận sau."))
+            c.send(dict(t="err", msg="Trận đang tổng kết, chờ vài giây rồi vào lại nhé."))
             return
+        level = 0
+        if game.phase == "idle":
+            try:
+                level = int(msg.get("lv", 1)) - 1
+            except (TypeError, ValueError):
+                level = 0
+            level = max(0, min(level, c.acc.get("unlock", 1) - 1, len(C.BOSSES) - 1))
         inv = {it["uid"]: it for it in c.acc["inv"]}
         look = [inv[c.acc["eq"][s]]["r"] if c.acc["eq"].get(s) in inv else -1 for s in ("weapon", "armor")]
-        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look)
+        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level)
         c.send(dict(t="joined"))
         broadcast_lobby()
     elif t == "leave":
@@ -306,10 +313,11 @@ async def game_loop():
         results = game.update(elapsed)
         if results is not None:
             rewards = store.settle_match(results)
-            for r in results:
+            for r in results["players"]:
                 c = clients.get(r["id"])
                 if c:
-                    c.send(dict(t="results", results=results, reward=rewards.get(r["key"]), you=r["id"]))
+                    c.send(dict(t="results", results=results["players"], win=results["win"], level=results["level"],
+                                time=results["time"], reward=rewards.get(r["key"]), you=r["id"]))
                     send_profile(c)
             store.flush()
         if game.players or game.phase != "idle":
