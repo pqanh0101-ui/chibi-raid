@@ -262,8 +262,51 @@ function renderLobby() {
     $('vhg1').disabled = p.gold < C.vipHeroCost1; $('vhg10').disabled = p.gold < C.vipHeroCost10;
   }
   renderInventory();
+  renderPetsAndTalents();
+  renderQuests();
   renderBossSel();
   updateMatchState();
+}
+
+function renderPetsAndTalents() {
+  const C = st.cfg, p = st.profile;
+  if (!C || !p || !C.pets) return;
+  const owned = new Set(p.pets || []);
+  $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
+    const has = owned.has(id), eq = p.pet === id;
+    return `<div style="padding:8px;border-radius:12px;background:${eq ? '#fff3bf' : '#f8f9fa'};border:2px solid ${eq ? d.color : '#e9ecef'}">
+      <div style="font-weight:900;font-size:14px">${d.icon} ${d.name}</div>
+      <div class="muted small" style="margin:3px 0 6px">${d.desc}</div>
+      <button class="btn tiny ${eq ? 'alt' : 'gold'}" data-pet="${id}" style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : `Mua ${fmt(d.cost)}g`}</button>
+    </div>`;
+  }).join('');
+  $('petGrid').querySelectorAll('[data-pet]').forEach(b => b.onclick = () => send({ t: 'pet', id: b.dataset.pet }));
+
+  const tl = p.talents || {};
+  $('talentGrid').innerHTML = Object.entries(C.talents).map(([id, d]) => {
+    const lv = tl[id] || 0, max = lv >= d.max, cost = d.base + lv * d.step;
+    return `<div style="padding:8px;border-radius:12px;background:#f8f9fa;border:2px solid #e5dbff">
+      <div style="font-weight:900;font-size:13px">${d.icon} ${d.name} <span style="color:#7048e8">Lv.${lv}/${d.max}</span></div>
+      <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
+      <button class="btn tiny ${max ? '' : 'gold'}" data-tal="${id}" ${max || p.gold < cost ? 'disabled' : ''} style="width:100%">${max ? 'MAX' : `Nâng (${fmt(cost)}g)`}</button>
+    </div>`;
+  }).join('');
+  $('talentGrid').querySelectorAll('[data-tal]').forEach(b => b.onclick = () => send({ t: 'talent', id: b.dataset.tal }));
+}
+
+function renderQuests() {
+  const C = st.cfg, p = st.profile;
+  if (!C || !p || !C.quests) return;
+  const qs = p.qstats || {}, cl = new Set(p.qclaimed || []);
+  $('questList').innerHTML = C.quests.map(q => {
+    const cur = q.stat === 'matches' ? (p.matches || 0) : (qs[q.stat] || 0);
+    const done = cur >= q.goal, got = cl.has(q.id);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:${got ? '#f1f3f5' : done ? '#fff3bf' : '#f8f9fa'};border:2px solid ${done && !got ? '#ffd43b' : '#e9ecef'}">
+      <div><b>${q.name}</b> <small class="muted">(${Math.min(cur, q.goal)}/${q.goal})</small><div class="small" style="color:#e67700">+${fmt(q.gold)} vàng · +${q.tickets} vé</div></div>
+      <button class="btn tiny ${done && !got ? 'gold' : ''}" data-q="${q.id}" ${!done || got ? 'disabled' : ''}>${got ? '✓ Đã nhận' : done ? 'Nhận!' : 'Chưa xong'}</button>
+    </div>`;
+  }).join('');
+  $('questList').querySelectorAll('[data-q]').forEach(b => b.onclick = () => send({ t: 'quest', id: b.dataset.q }));
 }
 
 function renderBossSel() {
@@ -396,9 +439,15 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
-  for (const t of ['gacha', 'inv', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  for (const t of ['gacha', 'inv', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   if (b.dataset.tab === 'lb') send({ t: 'lb' });
 });
+$('codeBtn').onclick = () => {
+  const v = $('codeInput').value.trim();
+  if (!v) return toast('Hãy nhập mã quà tặng!');
+  send({ t: 'code', code: v });
+  $('codeInput').value = '';
+};
 $('joinBtn').onclick = () => {
   if (TOUCH) {
     const el = document.documentElement;
@@ -1011,8 +1060,16 @@ const G = (() => {
     }
     // energy shield (upgrade / aegis)
     if (p.f & 32) {
-      ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 10;
+      ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3;
       ctx.fillStyle = 'rgba(255,236,153,.14)'; ctx.beginPath(); ctx.arc(d.x, d.y - 24, 34, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    // floating Battle Pet companion
+    if (p.pet && C.pets && C.pets[p.pet]) {
+      const pd = C.pets[p.pet], px = d.x - 36, py = d.y - 24 + Math.sin(now * 5 + p.i) * 5;
+      ctx.save(); ctx.fillStyle = 'rgba(20,14,34,.75)'; ctx.strokeStyle = pd.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, py, 14, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pd.icon, px, py + 1); ctx.restore();
     }
     // berserker rage aura
     if (p.f & 64) {

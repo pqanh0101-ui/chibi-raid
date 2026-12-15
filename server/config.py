@@ -327,6 +327,44 @@ EVO_RECIPES = {
     "nova":      ("hp",     "Kỷ Băng Hà Vĩnh Cửu",   "Nổ băng diện rộng liên tục đóng băng đàn quái"),
 }
 
+# ---------------- Battle Pets (8 Thú Cưng Đồng Hành) ----------------
+PETS = {
+    "dog":     dict(name="Cún Vàng",        icon="🐶", color="#ffd43b", cost=500,   atk=0.8,  cd=2.4, kind="gold",  desc="+25% vàng nhặt được & bắn đạn vàng."),
+    "icecat":  dict(name="Mèo Băng",        icon="🐱", color="#74c0fc", cost=1500,  atk=1.1,  cd=2.3, kind="ice",   desc="Bắn mảnh băng làm chậm quái mỗi 2.3s."),
+    "firedrg": dict(name="Rồng Lửa Nhí",    icon="🐲", color="#ff6b6b", cost=3000,  atk=1.5,  cd=2.1, kind="fire",  desc="Phun cầu lửa nổ lan vào đám quái mỗi 2.1s."),
+    "healbun": dict(name="Thỏ Hồi Máu",     icon="🐰", color="#69db7c", cost=4000,  atk=0.9,  cd=4.0, kind="heal",  desc="Hồi 4% máu tối đa cho bạn mỗi 4 giây."),
+    "zapowl":  dict(name="Cú Sấm Sét",      icon="🦉", color="#4dabf7", cost=5000,  atk=2.0,  cd=1.9, kind="zap",   desc="Giáng sét trực tiếp xuống quái gần mỗi 1.9s."),
+    "voidfox": dict(name="Cáo Hư Không",    icon="🦊", color="#cc5de8", cost=8000,  atk=1.7,  cd=1.8, kind="homing",desc="+12% chí mạng & phóng đạn tầm nhiệt."),
+    "phoenix": dict(name="Phượng Hoàng Nhí",icon="🦅", color="#ff922b", cost=15000, atk=2.2,  cd=1.7, kind="tri",   desc="Bắn 3 cầu lửa nổ lan + hồi 2% máu mỗi đợt."),
+    "unicorn": dict(name="Kỳ Lân Vũ Trụ",   icon="🦄", color="#00f5d4", cost=30000, atk=3.0,  cd=1.6, kind="laser", desc="Bắn tia laser xuyên quái + tăng 15% Công & Máu!"),
+}
+
+# ---------------- Permanent Talents (Bảng Thiên Phú Vĩnh Viễn) ----------------
+TALENTS = {
+    "atk":  dict(name="Chiến Lực",  icon="⚔️", max=10, base=400, step=350, val=5,  desc="+5% Sát thương vĩnh viễn / cấp"),
+    "hp":   dict(name="Sinh Mệnh",  icon="❤️", max=10, base=400, step=350, val=6,  desc="+6% Máu tối đa vĩnh viễn / cấp"),
+    "spd":  dict(name="Thần Tốc",   icon="👟", max=10, base=350, step=300, val=3,  desc="+3% Tốc chạy vĩnh viễn / cấp"),
+    "crit": dict(name="Sát Thủ",    icon="💥", max=10, base=450, step=400, val=2,  desc="+2% Chí mạng vĩnh viễn / cấp"),
+    "gold": dict(name="Tài Phú",    icon="💰", max=10, base=400, step=350, val=10, desc="+10% Vàng nhặt được vĩnh viễn / cấp"),
+    "xp":   dict(name="Học Giả",    icon="📘", max=10, base=450, step=400, val=8,  desc="+8% Kinh nghiệm trong trận / cấp"),
+}
+
+# ---------------- Quests & Giftcodes ----------------
+QUESTS = [
+    dict(id="q_k50",   stat="kills",   goal=50,  name="Diệt 50 quái vật",       gold=1000, tickets=2),
+    dict(id="q_k300",  stat="kills",   goal=300, name="Diệt 300 quái vật",      gold=4000, tickets=6),
+    dict(id="q_m3",    stat="matches", goal=3,   name="Hoàn thành 3 trận đấu",  gold=2000, tickets=4),
+    dict(id="q_b3",    stat="bosses",  goal=3,   name="Hạ gục 3 con Boss",      gold=3500, tickets=5),
+    dict(id="q_g10",   stat="pulls",   goal=10,  name="Quay Gacha 10 lần",      gold=2500, tickets=5),
+    dict(id="q_lv15",  stat="bestLvl", goal=15,  name="Đạt Cấp 15 trong trận",  gold=3000, tickets=5),
+]
+GIFTCODES = {
+    "CHIBIRAID": (5000,  5,  "Quà chào mừng Chibi Raid!"),
+    "VIP2026":   (15000, 10, "Quà VIP 2026 cực khủng!"),
+    "THANTUONG": (10000, 10, "Quà Triệu Hồi Thần Tướng!"),
+    "SURVIVOR":  (8000,  8,  "Quà Chiến Binh Sinh Tồn!"),
+}
+
 # ---------------- Cinematics ----------------
 BOSS_INTRO_TIME = 3.2     # the match freezes while the camera shows the boss arriving
 BOSS_DOWN_TIME = 1.8      # slow motion after the boss dies
@@ -424,6 +462,7 @@ def client_config():
         heroes=H.GACHA_HEROES, heroRanks=H.HERO_RANKS,
         heroCost1=H.HERO_GACHA_COST_1, heroCost10=H.HERO_GACHA_COST_10, heroPity=H.HERO_PITY_S,
         vipHeroCost1=H.VIP_HERO_COST_1, vipHeroCost10=H.VIP_HERO_COST_10, vipHeroWeights=H.VIP_HERO_WEIGHTS,
+        pets=PETS, talents=TALENTS, quests=QUESTS,
         matchTime=0, arena=[ARENA_W, ARENA_H], dash=DASH,
         mobs=list(MOBS.keys()), bosses=BOSSES, pickTimeout=PICK_TIMEOUT,
         placeRewards=PLACE_REWARDS, respawn=RESPAWN_TIME, upgrades=UPGRADES, orbit=ORBIT,

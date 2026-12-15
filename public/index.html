@@ -92,10 +92,12 @@
     </section>
     <!-- tabs -->
     <section class="panel">
-      <div class="tabs">
+      <div class="tabs" style="flex-wrap:wrap;gap:4px">
         <button class="tab active" data-tab="gacha">🎰 Gacha</button>
-        <button class="tab" data-tab="inv">🎒 Kho đồ</button>
-        <button class="tab" data-tab="lb">🏆 Xếp hạng</button>
+        <button class="tab" data-tab="inv">🎒 Kho</button>
+        <button class="tab" data-tab="pet">🐾 Pet &amp; Phú</button>
+        <button class="tab" data-tab="quest">🎯 Nhiệm vụ</button>
+        <button class="tab" data-tab="lb">🏆 Top</button>
       </div>
       <div class="tab-body" id="tab-gacha">
         <div class="subtabs">
@@ -166,6 +168,22 @@
         </div>
         <div id="invGrid" class="inv-grid"></div>
         <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
+      </div>
+      <div class="tab-body hidden" id="tab-pet">
+        <h3>🐾 Thú Cưng Đồng Hành (Chiến đấu cùng bạn)</h3>
+        <div id="petGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px"></div>
+        <h3>🌳 Thiên Phú Vĩnh Viễn (Tăng chỉ số mãi mãi)</h3>
+        <div id="talentGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px"></div>
+      </div>
+      <div class="tab-body hidden" id="tab-quest">
+        <h3>🎁 Nhập Mã Quà Tặng (Giftcode)</h3>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <input id="codeInput" placeholder="VD: CHIBIRAID, VIP2026..." style="flex:1;padding:8px 10px;border-radius:10px;border:2px solid #e5dbff;font-weight:700">
+          <button id="codeBtn" class="btn tiny gold">Nhận quà</button>
+        </div>
+        <div class="muted small" style="margin-bottom:10px">Mã đang mở: <b>CHIBIRAID</b> · <b>VIP2026</b> · <b>THANTUONG</b> · <b>SURVIVOR</b></div>
+        <h3>🎯 Nhiệm Vụ &amp; Thành Tựu</h3>
+        <div id="questList" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
       <div class="tab-body hidden" id="tab-lb">
         <h3>Top mọi thời đại</h3>

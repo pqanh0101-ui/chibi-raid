@@ -191,7 +191,7 @@ def handle(c, msg):
             mode = "raid"
         if mode in ("endless", "bossrush", "defense"):
             level = 0
-        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level, c.hero_id, hm, mode=mode)
+        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level, c.hero_id, hm, mode=mode, pet_id=c.acc.get("pet"))
         c.send(dict(t="joined"))
         broadcast_lobby()
     elif t == "br_join":
@@ -254,6 +254,26 @@ def handle(c, msg):
             send_profile(c)
     elif t == "lb":
         c.send(dict(t="lb", allTime=store.lb["allTime"], lastMatch=store.lb["lastMatch"]))
+    elif t == "pet":
+        res, err = store.buy_or_equip_pet(c.acc, msg.get("id"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
+    elif t == "talent":
+        res, err = store.upgrade_talent(c.acc, msg.get("id"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
+    elif t == "quest":
+        res, err = store.claim_quest(c.acc, msg.get("id"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
+    elif t == "code":
+        res, err = store.redeem_code(c.acc, msg.get("code"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
 
 
 def leave_match(c):

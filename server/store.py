@@ -103,13 +103,20 @@ class Store:
         acc.setdefault("unlock", 1)
         acc.setdefault("heroes", {})
         acc.setdefault("heroPity", 0)
+        acc.setdefault("pets", [])
+        acc.setdefault("pet", None)
+        acc.setdefault("talents", {})
+        acc.setdefault("qstats", {"kills": 0, "bosses": 0, "pulls": 0, "bestLvl": 1})
+        acc.setdefault("qclaimed", [])
+        acc.setdefault("codes", [])
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
-        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes", "best", "matches", "unlock")}
+        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
+                                    "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock")}
 
     @staticmethod
     def gear_stats(acc):
-        s = dict(atk=0.0, hp=0.0, crit=0.0, spd=0.0, cdr=0.0, gold=0.0)
+        s = dict(atk=0.0, hp=0.0, crit=0.0, spd=0.0, cdr=0.0, gold=0.0, xp=0.0)
         inv = {it["uid"]: it for it in acc["inv"]}
         for slot, sdef in C.GEAR_SLOTS.items():
             it = inv.get(acc["eq"].get(slot))
@@ -118,7 +125,90 @@ class Store:
             s[sdef["stat"]] += it["main"]
             for k, v in it["subs"].items():
                 s[k] += v
+        # Permanent Talents
+        tl = acc.get("talents") or {}
+        for k, td in C.TALENTS.items():
+            s[k] = s.get(k, 0.0) + tl.get(k, 0) * td["val"]
+        # Pet passive bonuses
+        pet = C.PETS.get(acc.get("pet"))
+        if pet:
+            if pet["kind"] == "gold":
+                s["gold"] += 25
+            elif pet["kind"] == "homing":
+                s["crit"] += 12
+            elif pet["kind"] == "laser":
+                s["atk"] += 15
+                s["hp"] += 15
         return s
+
+    # ---------- pets, talents, quests, giftcodes ----------
+    def buy_or_equip_pet(self, acc, pid):
+        if pid is None:
+            acc["pet"] = None
+            self.mark()
+            return "Đã cất thú cưng.", None
+        pd = C.PETS.get(pid)
+        if not pd:
+            return None, "Thú cưng không tồn tại."
+        pets = acc.setdefault("pets", [])
+        if pid in pets:
+            acc["pet"] = None if acc.get("pet") == pid else pid
+            self.mark()
+            return f"Đã {'trang bị' if acc['pet'] == pid else 'cất'} {pd['name']}!", None
+        if acc["gold"] < pd["cost"]:
+            return None, "Không đủ vàng để nhận nuôi thú cưng này."
+        acc["gold"] -= pd["cost"]
+        pets.append(pid)
+        acc["pet"] = pid
+        self.mark()
+        return f"🐾 Đã nhận nuôi & trang bị {pd['name']}!", None
+
+    def upgrade_talent(self, acc, tid):
+        td = C.TALENTS.get(tid)
+        if not td:
+            return None, "Thiên phú không hợp lệ."
+        tl = acc.setdefault("talents", {})
+        cur = tl.get(tid, 0)
+        if cur >= td["max"]:
+            return None, "Thiên phú đã đạt cấp tối đa!"
+        cost = td["base"] + cur * td["step"]
+        if acc["gold"] < cost:
+            return None, f"Cần {cost} vàng để nâng cấp."
+        acc["gold"] -= cost
+        tl[tid] = cur + 1
+        self.mark()
+        return f"✨ Nâng {td['name']} lên Cấp {cur + 1}!", None
+
+    def claim_quest(self, acc, qid):
+        q = next((x for x in C.QUESTS if x["id"] == qid), None)
+        if not q:
+            return None, "Nhiệm vụ không tồn tại."
+        claimed = acc.setdefault("qclaimed", [])
+        if qid in claimed:
+            return None, "Bạn đã nhận thưởng nhiệm vụ này rồi."
+        qs = acc.setdefault("qstats", {})
+        val = acc.get("matches", 0) if q["stat"] == "matches" else qs.get(q["stat"], 0)
+        if val < q["goal"]:
+            return None, "Chưa hoàn thành nhiệm vụ."
+        claimed.append(qid)
+        acc["gold"] += q["gold"]
+        acc["tickets"] += q["tickets"]
+        self.mark()
+        return f"🎁 Nhận thưởng [{q['name']}]: +{q['gold']} vàng & +{q['tickets']} vé!", None
+
+    def redeem_code(self, acc, code):
+        c = str(code or "").strip().upper()
+        if c not in C.GIFTCODES:
+            return None, "Mã quà tặng không đúng hoặc đã hết hạn."
+        used = acc.setdefault("codes", [])
+        if c in used:
+            return None, "Bạn đã sử dụng mã này rồi!"
+        gold, tks, desc = C.GIFTCODES[c]
+        used.append(c)
+        acc["gold"] += gold
+        acc["tickets"] += tks
+        self.mark()
+        return f"🎉 {desc} (+{gold} vàng & +{tks} vé)", None
 
     @staticmethod
     def hero_mult(acc, hero_id):
@@ -195,6 +285,8 @@ class Store:
             rarities[random.randrange(n)] = C.TEN_PULL_MIN_RARITY
         items = [self._make_item(acc, r) for r in rarities]
         acc["inv"].extend(items)
+        qs = acc.setdefault("qstats", {})
+        qs["pulls"] = qs.get("pulls", 0) + n
         self.mark()
         return items, None
 
@@ -248,6 +340,8 @@ class Store:
                 acc["gold"] += dup_gold
                 is_new, stars = False, 5
             pulls.append(dict(id=hid, isNew=is_new, stars=stars, dupGold=dup_gold))
+        qs = acc.setdefault("qstats", {})
+        qs["pulls"] = qs.get("pulls", 0) + n
         self.mark()
         return pulls, None
 
@@ -298,6 +392,11 @@ class Store:
             acc["tickets"] += tickets
             acc["best"] = max(acc["best"], r["score"])
             acc["matches"] += 1
+            qs = acc.setdefault("qstats", {})
+            qs["kills"] = qs.get("kills", 0) + r.get("kills", 0)
+            qs["bestLvl"] = max(qs.get("bestLvl", 1), r.get("lvl", 1))
+            if win:
+                qs["bosses"] = qs.get("bosses", 0) + 1
             rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg, winGold=wg,
                                      gold=total_gold, tickets=tickets, record=record, unlocked=unlocked)
         self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]

@@ -31,9 +31,11 @@ def seg_dist(px, py, x1, y1, x2, y2):
 
 
 class Player:
-    def __init__(self, pid, key, name, char, hair, gear, look, hero_id=None, hero_mult=1.0):
+    def __init__(self, pid, key, name, char, hair, gear, look, hero_id=None, hero_mult=1.0, pet_id=None):
         self.id, self.key, self.name, self.char, self.hair, self.look = pid, key, name, char, hair, look
         self.hero_id = hero_id
+        self.pet_id = pet_id if pet_id in C.PETS else None
+        self.pet_t = 1.2
         base = C.CHARACTERS[char]
         if hero_id and hero_id in H.GACHA_HEROES:
             gh = H.GACHA_HEROES[hero_id]
@@ -50,6 +52,7 @@ class Player:
         self.base_speed = d["speed"] * (1 + gear["spd"] / 100)
         self.base_cdr = 1 - min(C.MAX_CDR, gear["cdr"] / 100)
         self.base_goldf = 1 + gear["gold"] / 100
+        self.base_xpf = 1 + gear.get("xp", 0) / 100
         self.hp = 1.0
         self.reset_level()
         self.hp = self.mhp
@@ -215,8 +218,8 @@ class Game:
     def can_join(self):
         return self.phase in ("idle", "countdown", "playing")
 
-    def add_player(self, pid, key, name, char, hair, gear, look, level=0, hero_id=None, hero_mult=1.0, mode="raid"):
-        p = Player(pid, key, name, char, hair, gear, look, hero_id, hero_mult)
+    def add_player(self, pid, key, name, char, hair, gear, look, level=0, hero_id=None, hero_mult=1.0, mode="raid", pet_id=None):
+        p = Player(pid, key, name, char, hair, gear, look, hero_id, hero_mult, pet_id=pet_id)
         if self.phase == "playing":
             alive = [q for q in self.players.values() if not q.dead]
             if alive:
@@ -671,7 +674,7 @@ class Game:
     def gain_xp(self, p, amount):
         if p.dead and amount < 10:
             return
-        p.xp += amount
+        p.xp += amount * p.base_xpf
         while p.xp >= p.xp_next:
             p.xp -= p.xp_next
             p.lvl += 1
@@ -954,6 +957,45 @@ class Game:
                                        t=C.UP_TIMESTOP["dur"][lv - 1], T=C.UP_TIMESTOP["dur"][lv - 1],
                                        acc=0.0, tick=0.25, dmg=p.atk * C.UP_TIMESTOP["mult"][lv - 1], owner=p))
                 self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=C.UP_TIMESTOP["radius"][lv - 1]))
+        # ---- Battle Pet Companion AI ----
+        if p.pet_id and p.pet_id in C.PETS:
+            pd = C.PETS[p.pet_id]
+            p.pet_t -= dt
+            if p.pet_t <= 0:
+                p.pet_t = pd["cd"]
+                px, py = p.x - 36, p.y - 26
+                tgt = min((m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 520),
+                          key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
+                pk = pd["kind"]
+                if pk == "heal":
+                    amt = min(p.mhp - p.hp, p.mhp * 0.04)
+                    p.hp += amt
+                    if amt > 0:
+                        self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                elif tgt:
+                    a = math.atan2(tgt.y - py, tgt.x - px)
+                    if pk == "zap":
+                        self.fx.append(dict(k="zap", x=int(tgt.x), y=int(tgt.y)))
+                        self.hurt_mob(tgt, p.atk * pd["atk"], p)
+                    elif pk == "laser":
+                        x2, y2 = px + math.cos(a) * 520, py + math.sin(a) * 520
+                        for m in self.mobs:
+                            if not m.dead and seg_dist(m.x, m.y, px, py, x2, y2) < 30 + m.r:
+                                self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
+                        self.fx.append(dict(k="laser", x1=int(px), y1=int(py), x2=int(x2), y2=int(y2), w=24, col="#00f5d4"))
+                    elif pk == "tri":
+                        amt = min(p.mhp - p.hp, p.mhp * 0.02)
+                        p.hp += amt
+                        for j in (-1, 0, 1):
+                            aa = a + j * 0.22
+                            self.proj.append(dict(id=self.new_id(), k="fire", x=px, y=py, vx=math.cos(aa) * 620, vy=math.sin(aa) * 620,
+                                                  life=0.9, r=9, dmg=p.atk * pd["atk"] * 0.65, owner=p, pierce=0, hit=set(), splash=50, a=aa))
+                    else:
+                        proj_k = "ice_p" if pk == "ice" else ("fire" if pk == "fire" else "orb")
+                        self.proj.append(dict(id=self.new_id(), k=proj_k, x=px, y=py, vx=math.cos(a) * 640, vy=math.sin(a) * 640,
+                                              life=1.1, r=9, dmg=p.atk * pd["atk"], owner=p, pierce=1 if pk == "ice" else 0,
+                                              hit=set(), splash=55 if pk == "fire" else 0, slow=1.6 if pk == "ice" else 0,
+                                              homing=(pk == "homing"), a=a))
         # ---- Level 40 Evolved Fusion Ultimate ----
         if p.evolved:
             p.evo_t -= dt
@@ -2338,7 +2380,7 @@ class Game:
                                 mhp=int(p.mhp), a=round(p.a, 2), d=1 if p.dead else 0, rt=round(p.dead_t, 1),
                                 f=flags, s=int(p.score), g=int(p.gold), w=p.look[0], ar=p.look[1],
                                 lv=p.lvl, xp=round(p.xp / p.xp_next, 2), xpv=int(p.xp), xpn=int(p.xp_next), up=p.pending[0] if p.pending else None,
-                                np=len(p.pending), u=p.ups, ev=p.evolved[1] if p.evolved else "", cb=p.combo,
+                                np=len(p.pending), u=p.ups, ev=p.evolved[1] if p.evolved else "", cb=p.combo, pet=p.pet_id or "",
                                 cd=[round(p.atk_cd * p.aspd / p.d["attack"]["cd"], 2),
                                     round(p.dash_cd / (p.d["dash_cd"] * p.cdr), 2),
                                     round(p.sk_cd / (p.d["skill"]["cd"] * p.cdr), 2), round(p.sk_cd, 1),
