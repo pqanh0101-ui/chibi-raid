@@ -125,7 +125,7 @@ MOBS = {
 }
 MOB_WEIGHTS = {"slime": 5, "goblin": 4, "bat": 3, "orc": 1.4}
 MOB_ATTACK_CD = 0.7
-MAX_MOBS = 170
+MAX_MOBS = 110
 SPAWN_BASE = 0.9          # seconds between spawn waves at t=0 (solo)
 SPAWN_MIN = 0.16
 SPAWN_RAMP = 0.005        # interval shrinks this much per elapsed second
@@ -258,7 +258,7 @@ XP_SHARE = 0.25           # (unused since XP drops as gems) kept for tuning expe
 XP_SHARE_RANGE = 600
 XP_MAGNET = 75            # XP gems fly to you inside this radius (Nam Châm upgrade widens it)
 GEM_LIFE = 90             # seconds an XP gem stays on the ground
-MAX_GEMS = 300            # past this, new XP merges into existing gems
+MAX_GEMS = 160            # past this, new XP merges into existing gems
 MAGNET_CORE_DROP = 0.012  # chance a monster drops a magnet core (pulls every gem & coin to you)
 MAGNET_CORE_PULL = 900    # px/s
 XP_FIRST = 6              # XP for level 2

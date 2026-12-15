@@ -51,6 +51,20 @@ class Store:
                 acc["gold"] = acc.get("gold", 0) + gold
                 got.append(gid)
                 changed = True
+        if "gift_ur_v1" not in got:
+            heroes = acc.setdefault("heroes", {})
+            ur_ids = H.HERO_IDS_BY_RANK[8]
+            unowned = [hid for hid in ur_ids if hid not in heroes]
+            pick = random.choice(unowned or ur_ids)
+            cur = heroes.get(pick, 0)
+            if cur == 0:
+                heroes[pick] = 1
+            elif cur < 5:
+                heroes[pick] = cur + 1
+            else:
+                acc["gold"] = acc.get("gold", 0) + H.HERO_RANKS[8]["dup_gold"]
+            got.append("gift_ur_v1")
+            changed = True
         return changed
 
     # ---------- persistence ----------

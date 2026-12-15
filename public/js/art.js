@@ -233,7 +233,7 @@ ART.drawChibi = function (ctx, x, y, s, o) {
     const ac = isUR ? `hsl(${(t * 140) % 360}, 95%, 62%)`
       : o.rankIdx === 7 ? '#ff4f8b' : o.rankIdx === 6 ? '#ff6b6b' : '#ffd43b';
     ctx.save(); ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha) * (isUR ? 0.8 : (0.35 + Math.sin(t * 6) * 0.12));
-    ctx.strokeStyle = ac; ctx.lineWidth = isUR ? 4 : 3; ctx.shadowColor = ac; ctx.shadowBlur = isUR ? 20 : 12;
+    ctx.strokeStyle = ac; ctx.lineWidth = isUR ? 4 : 3;
     ctx.beginPath(); ctx.ellipse(0, 1, isUR ? 28 : 24, isUR ? 11 : 9, 0, 0, 7); ctx.stroke();
     if (isUR) {
       // Celestial twin wings + floating prismatic halo + orbiting stars (extra epic for UUR / UUUR!)

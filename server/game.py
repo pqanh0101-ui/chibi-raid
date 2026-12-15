@@ -1709,6 +1709,8 @@ class Game:
 
     # ------------------------------------------------------------ projectiles & zones
     def update_proj(self, dt):
+        if len(self.proj) > 150:
+            self.proj = self.proj[-150:]
         keep = []
         for pr in self.proj:
             if pr.get("ret") and pr["owner"] and pr["life"] < pr["T"] * 0.55:

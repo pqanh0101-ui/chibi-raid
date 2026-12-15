@@ -628,15 +628,17 @@ const G = (() => {
 
   const MOB_COL = ['#7ee081', '#5fbf4a', '#845ef7', '#20c997'];
   function burst(x, y, color, n, speed = 160, size = 4) {
+    if (parts.length > 140) return;
+    n = Math.min(n, 140 - parts.length);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random());
-      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.6 + Math.random() * 0.3, max: 0.9, color, size: size * (0.6 + Math.random() * 0.8), g: 300 });
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.5 + Math.random() * 0.25, max: 0.75, color, size: size * (0.6 + Math.random() * 0.8), g: 300 });
     }
   }
   function fx(f) {
     switch (f.k) {
       case 'atk': lastAtk.set(f.id, { t: performance.now() / 1000, a: f.a }); break;
-      case 'dmg': if (nums.length < 140) nums.push({ x: f.x + (Math.random() - 0.5) * 16, y: f.y, v: f.v, c: f.c, t: 0, col: f.c ? '#ffd43b' : '#fff' }); break;
+      case 'dmg': if (nums.length < 40) nums.push({ x: f.x + (Math.random() - 0.5) * 16, y: f.y, v: f.v, c: f.c, t: 0, col: f.c ? '#ffd43b' : '#fff' }); break;
       case 'die':
         burst(f.x, f.y, f.m === 9 ? '#ff8c1a' : MOB_COL[f.m] || '#fff', f.m === 9 ? 60 : 12, f.m === 9 ? 320 : 150);
         burst(f.x, f.y, '#ffffff', 5, 90, 3);
@@ -887,9 +889,8 @@ const G = (() => {
       const col = ['#4dabf7', '#4dabf7', '#51cf66', '#cc5de8', '#ff6b6b'][tier || 1], s = 4 + (tier || 1) * 1.5;
       ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(x, y + 3, s, s * 0.4, 0, 0, 7); ctx.fill();
       ctx.save(); ctx.translate(x, y - 7 + b * 0.6);
-      ctx.shadowColor = col; ctx.shadowBlur = 8;
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s, 0); ctx.lineTo(0, s * 1.4); ctx.lineTo(-s, 0); ctx.closePath(); ctx.fill();
-      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * 0.4, -s * 0.2); ctx.lineTo(-s * 0.3, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * 0.4, -s * 0.2); ctx.lineTo(-s * 0.3, 0); ctx.closePath(); ctx.fill();
       ctx.restore(); return;
     }
     if (h === 3) { // magnet core
@@ -906,7 +907,7 @@ const G = (() => {
     }
     if (h) {
       ctx.save(); ctx.translate(x, y - 8 + b); ctx.scale(1 + Math.sin(now * 8) * 0.06, 1 + Math.sin(now * 8) * 0.06);
-      ctx.fillStyle = '#ff4d6d'; ctx.shadowColor = '#ff8fab'; ctx.shadowBlur = 12;
+      ctx.fillStyle = '#ff4d6d';
       ctx.beginPath(); ctx.moveTo(0, 8); ctx.bezierCurveTo(-14, -2, -8, -14, 0, -6); ctx.bezierCurveTo(8, -14, 14, -2, 0, 8); ctx.fill();
       ctx.restore(); return;
     }
@@ -935,10 +936,10 @@ const G = (() => {
       ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
       ctx.fillStyle = '#dee2e6'; ctx.beginPath(); ctx.moveTo(4, -2); ctx.quadraticCurveTo(14, -16, 18, -8); ctx.quadraticCurveTo(14, 0, 18, 8); ctx.quadraticCurveTo(14, 16, 4, 2); ctx.closePath(); ctx.fill();
     } else if (k === 5 || k === 9) { // ice shard / ice lance
-      ctx.fillStyle = k === 5 ? '#74c0fc' : '#e7f5ff'; ctx.shadowColor = '#3bc9db'; ctx.shadowBlur = 10;
+      ctx.fillStyle = k === 5 ? '#74c0fc' : '#e7f5ff';
       ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-4, -7); ctx.lineTo(-14, 0); ctx.lineTo(-4, 7); ctx.closePath(); ctx.fill();
     } else if (k === 6) { // piercing sword wave (blade)
-      ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.shadowColor = '#66d9e8'; ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 7; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(-6, 0, 22, -0.85, 0.85); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-4, 0, 22, -0.7, 0.7); ctx.stroke();
     } else if (k === 7) { // boomerang / shuriken
@@ -946,7 +947,7 @@ const G = (() => {
       ctx.fillStyle = '#f783ac'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, -5); ctx.lineTo(10, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     } else if (k === 8) { // gunner bullet
-      ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ffa94d'; ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffe066';
       ART.rr(ctx, -10, -3, 20, 6, 3); ctx.fill();
     } else { // k === 3 boss bullet
       const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 16); g.addColorStop(0, '#ffd8f0'); g.addColorStop(0.45, '#e64980'); g.addColorStop(1, 'rgba(120,0,80,0)');
@@ -1297,14 +1298,18 @@ const G = (() => {
       ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1 - 18); ctx.lineTo(tr.x2, tr.y2 - 18); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
     }
-    // Laser beams, slash chains, drain tethers, blink warps
+    // Laser beams, slash chains, drain tethers, blink warps (no expensive shadowBlur!)
+    if (lasers.length > 28) lasers.splice(0, lasers.length - 28);
+    if (rings.length > 36) rings.splice(0, rings.length - 36);
     for (let i = lasers.length - 1; i >= 0; i--) {
       const l = lasers[i]; l.t += dt;
       if (l.t < 0) continue;
       if (l.t > l.T) { lasers.splice(i, 1); continue; }
       const f = 1 - l.t / l.T;
-      ctx.save(); ctx.globalAlpha = f; ctx.lineCap = 'round';
-      ctx.strokeStyle = l.col || '#be4bdb'; ctx.lineWidth = l.w * f; ctx.shadowColor = l.col || '#e599f7'; ctx.shadowBlur = 22;
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.globalAlpha = f * 0.35; ctx.strokeStyle = l.col || '#be4bdb'; ctx.lineWidth = l.w * 1.7 * f;
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+      ctx.globalAlpha = f; ctx.lineWidth = l.w * f;
       ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = l.w * 0.35 * f;
       ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke(); ctx.restore();
@@ -1323,10 +1328,10 @@ const G = (() => {
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i]; b.t += dt;
       if (b.t > 0.25) { bolts.splice(i, 1); continue; }
-      ctx.save(); ctx.globalAlpha = 1 - b.t / 0.25; ctx.strokeStyle = '#e7f5ff'; ctx.lineWidth = 4; ctx.shadowColor = '#4dabf7'; ctx.shadowBlur = 18; ctx.lineJoin = 'round';
+      ctx.save(); ctx.globalAlpha = 1 - b.t / 0.25; ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
       ctx.beginPath(); let x = b.x + 60, y = b.y - 420; ctx.moveTo(x, y);
       for (let k = 1; k <= 8; k++) { x = b.x + 60 * (1 - k / 8) + (k < 8 ? Math.sin(b.seed + k * 7.3) * 22 : 0); y = b.y - 420 + 420 * k / 8 - 10; ctx.lineTo(x, y); }
-      ctx.stroke(); ctx.restore();
+      ctx.stroke(); ctx.strokeStyle = '#e7f5ff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
     }
     // particles
     for (let i = parts.length - 1; i >= 0; i--) {
