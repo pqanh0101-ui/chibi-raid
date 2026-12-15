@@ -332,6 +332,7 @@ function renderInventory() {
   }
   const it = p.inv.find(i => i.uid === st.selItem);
   const det = $('invDetail');
+  updateSalvageBtn();
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
   det.innerHTML = `<b style="color:${C.rarities[it.r].color};font-size:16px">${it.name}</b> <small>(${C.rarities[it.r].name} · ${(C.gearSlots[it.slot] || {}).name || it.slot})</small><br>${itemStatText(it)}<br>
@@ -339,13 +340,35 @@ function renderInventory() {
     ${isEq ? '' : `<button class="btn tiny gold" id="salBtn">Phân giải (+${C.rarities[it.r].salvage} vàng)</button>`}`;
   $('eqBtn').onclick = () => send({ t: 'equip', uid: it.uid });
   if (!isEq) $('salBtn').onclick = () => { send({ t: 'salvage', uids: [it.uid] }); st.selItem = null; };
+  updateSalvageBtn();
+}
+function getSalvageTargets() {
+  const p = st.profile, C = st.cfg;
+  if (!p || !C) return { uids: [], gold: 0, label: '' };
+  const eq = new Set(Object.values(p.eq));
+  const mode = $('salvageRarity').value;
+  const label = $('salvageRarity').selectedOptions[0].textContent;
+  const match = mode.startsWith('<=') ? (r => r <= +mode.slice(2)) : (r => r === +mode);
+  const items = p.inv.filter(i => match(i.r) && !eq.has(i.uid));
+  const gold = items.reduce((s, i) => s + C.rarities[i.r].salvage, 0);
+  return { uids: items.map(i => i.uid), gold, label };
+}
+function updateSalvageBtn() {
+  const { uids, gold } = getSalvageTargets();
+  const btn = $('salvageLow');
+  if (!btn) return;
+  btn.textContent = uids.length ? `Phân tách (${uids.length} · +${fmt(gold)}g)` : 'Phân tách (0)';
+  btn.disabled = !uids.length;
 }
 $('invFilter').onchange = renderInventory;
+$('salvageRarity').onchange = updateSalvageBtn;
 $('salvageLow').onclick = () => {
-  const p = st.profile, eq = new Set(Object.values(p.eq));
-  const uids = p.inv.filter(i => i.r <= 1 && !eq.has(i.uid)).map(i => i.uid);
-  if (!uids.length) return toast('Không có đồ Thường/Hiếm để phân giải.');
-  if (confirm(`Phân giải ${uids.length} món đồ Thường & Hiếm?`)) send({ t: 'salvage', uids });
+  const { uids, gold, label } = getSalvageTargets();
+  if (!uids.length) return toast(`Không có đồ nào thuộc nhóm "${label}" để phân tách.`);
+  if (confirm(`Phân tách ${uids.length} món [${label}] để nhận +${fmt(gold)} vàng?\n(Đồ đang trang bị sẽ được giữ nguyên)`)) {
+    send({ t: 'salvage', uids });
+    st.selItem = null;
+  }
 };
 
 function renderLB() {

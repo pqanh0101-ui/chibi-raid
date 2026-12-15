@@ -140,7 +140,17 @@
             <option value="ring">Nhẫn</option>
             <option value="amulet">Dây Chuyền</option>
           </select>
-          <button class="btn tiny" id="salvageLow">Phân giải Thường &amp; Hiếm</button>
+          <select id="salvageRarity" title="Chọn cấp đồ cần phân tách hàng loạt">
+            <option value="<=1">Thường &amp; Hiếm</option>
+            <option value="0">Chỉ Thường (Xám)</option>
+            <option value="1">Chỉ Hiếm (Xanh)</option>
+            <option value="2">Chỉ Sử Thi (Tím)</option>
+            <option value="3">Chỉ Huyền Thoại (Vàng)</option>
+            <option value="4">Chỉ Thần Thoại (Đỏ)</option>
+            <option value="<=2">Từ Tím trở xuống</option>
+            <option value="<=3">Từ Vàng trở xuống</option>
+          </select>
+          <button class="btn tiny gold" id="salvageLow">Phân tách</button>
         </div>
         <div id="invGrid" class="inv-grid"></div>
         <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
