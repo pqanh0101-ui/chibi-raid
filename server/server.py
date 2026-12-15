@@ -1,0 +1,378 @@
+"""Chibi Raid server: static files + WebSocket on one port, Python 3.8+ standard library only.
+
+Run:  python3 server/server.py   then open http://<this-computer-ip>:8080
+"""
+import asyncio
+import base64
+import hashlib
+import json
+import mimetypes
+import os
+import socket
+import struct
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config as C  # noqa: E402
+from game import Game  # noqa: E402
+from store import Store  # noqa: E402
+
+PUBLIC = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public"))
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+HAIR_COLORS = ["#ff7a59", "#ffd166", "#7bdff2", "#b388ff", "#ff8fab", "#8ce99a", "#f8f9fa", "#495057"]
+
+store = Store()
+game = Game()
+clients = {}     # pid -> Client
+next_pid = [1]
+
+
+# ======================================================================= WebSocket
+class Client:
+    def __init__(self, reader, writer):
+        self.reader, self.writer = reader, writer
+        self.pid = next_pid[0]
+        next_pid[0] += 1
+        self.acc = None
+        self.char = "sword"
+        self.hair = None   # None = the character's own hair colour
+        self.closed = False
+
+    @property
+    def key(self):
+        return self.acc["name"].lower() if self.acc else None
+
+    def send(self, obj):
+        if self.closed:
+            return
+        data = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+        self.send_raw(data)
+
+    def send_raw(self, data, droppable=False):
+        if self.closed:
+            return
+        tr = self.writer.transport
+        if droppable and tr.get_write_buffer_size() > 512 * 1024:
+            return  # slow client: drop this state frame
+        n = len(data)
+        if n < 126:
+            head = struct.pack("!BB", 0x81, n)
+        elif n < 65536:
+            head = struct.pack("!BBH", 0x81, 126, n)
+        else:
+            head = struct.pack("!BBQ", 0x81, 127, n)
+        try:
+            self.writer.write(head + data)
+        except Exception:
+            self.closed = True
+
+
+async def ws_read(reader):
+    """Returns a text message, or None on close."""
+    chunks = []
+    while True:
+        b1, b2 = await reader.readexactly(2)
+        op, ln = b1 & 0x0F, b2 & 0x7F
+        if ln == 126:
+            ln = struct.unpack("!H", await reader.readexactly(2))[0]
+        elif ln == 127:
+            ln = struct.unpack("!Q", await reader.readexactly(8))[0]
+        if ln > 1 << 20:
+            return None
+        mask = await reader.readexactly(4) if b2 & 0x80 else None
+        data = await reader.readexactly(ln)
+        if mask:
+            data = bytes(b ^ mask[i & 3] for i, b in enumerate(data))
+        if op == 8:
+            return None
+        if op == 9:   # ping: ignore, browsers rarely send it
+            continue
+        if op in (0, 1, 2):
+            chunks.append(data)
+            if b1 & 0x80:
+                return b"".join(chunks).decode("utf-8", "replace")
+
+
+# ======================================================================= messages
+def lobby_info():
+    return dict(t="lobby", ph=game.phase, tm=round(game.timer, 1), canJoin=game.can_join(),
+                inMatch=[dict(n=p.name, c=p.char) for p in game.players.values()],
+                online=sum(1 for c in clients.values() if c.acc))
+
+
+def send_profile(c):
+    c.send(dict(t="profile", profile=Store.profile(c.acc), char=c.char, hair=c.hair))
+
+
+def handle(c, msg):
+    t = msg.get("t")
+    if t == "login":
+        acc, tok = store.login(msg.get("name"), msg.get("token"))
+        if acc is None:
+            c.send(dict(t="err", msg=tok, login=1))
+            return
+        for o in list(clients.values()):
+            if o.acc is acc and o is not c:   # same account opened again (refresh / new tab): kick the old one
+                leave_match(o)
+                o.send(dict(t="err", msg="Tài khoản này vừa đăng nhập ở tab/thiết bị khác.", login=1, kicked=1))
+                o.acc = None
+                o.closed = True
+                try:
+                    o.writer.close()
+                except Exception:
+                    pass
+        c.acc = acc
+        if msg.get("char") in C.CHARACTERS:
+            c.char = msg["char"]
+        if msg.get("hair") in HAIR_COLORS or msg.get("hair") is None:
+            c.hair = msg.get("hair")
+        c.send(dict(t="welcome", id=c.pid, token=tok, cfg=C.client_config(), hairs=HAIR_COLORS))
+        send_profile(c)
+        c.send(lobby_info())
+        return
+    if not c.acc:
+        return
+    if t == "in":
+        p = game.players.get(c.pid)
+        if p:
+            try:
+                p.mx, p.my = float(msg.get("mx", 0)), float(msg.get("my", 0))
+                p.a = float(msg.get("a", 0))
+                p.ax, p.ay = float(msg.get("ax", p.x)), float(msg.get("ay", p.y))
+                p.firing = bool(msg.get("f"))
+                game.press_dash(p, msg.get("ds"))
+                game.press_skill(p, msg.get("ss"))
+            except (TypeError, ValueError):
+                pass
+    elif t == "setchar":
+        if c.pid not in game.players:
+            if msg.get("char") in C.CHARACTERS:
+                c.char = msg["char"]
+            if msg.get("hair") in HAIR_COLORS or msg.get("hair") is None:
+                c.hair = msg.get("hair")
+            send_profile(c)
+    elif t == "join":
+        if c.pid in game.players:
+            return
+        if not game.can_join():
+            c.send(dict(t="err", msg="Trận đang diễn ra và sắp kết thúc, hãy chờ trận sau."))
+            return
+        inv = {it["uid"]: it for it in c.acc["inv"]}
+        look = [inv[c.acc["eq"][s]]["r"] if c.acc["eq"].get(s) in inv else -1 for s in ("weapon", "armor")]
+        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look)
+        c.send(dict(t="joined"))
+        broadcast_lobby()
+    elif t == "leave":
+        leave_match(c)
+        broadcast_lobby()
+    elif t == "equip":
+        if c.pid not in game.players and store.equip(c.acc, msg.get("uid")):
+            send_profile(c)
+    elif t == "salvage":
+        uids = msg.get("uids") or []
+        if isinstance(uids, list):
+            g = store.salvage(c.acc, uids)
+            c.send(dict(t="toast", msg=f"Phân giải nhận {g} vàng"))
+            send_profile(c)
+    elif t == "gacha":
+        items, err = store.gacha(c.acc, msg.get("n"), bool(msg.get("ticket")))
+        if err:
+            c.send(dict(t="err", msg=err))
+        else:
+            c.send(dict(t="gacha", items=items))
+            send_profile(c)
+    elif t == "lb":
+        c.send(dict(t="lb", allTime=store.lb["allTime"], lastMatch=store.lb["lastMatch"]))
+
+
+def leave_match(c):
+    p = game.remove_player(c.pid)
+    if p and c.acc and game.phase == "playing":
+        c.acc["gold"] += int(p.gold)   # keep the gold picked up so far
+        store.mark()
+
+
+def broadcast_lobby():
+    info = json.dumps(lobby_info(), ensure_ascii=False, separators=(",", ":")).encode()
+    for c in clients.values():
+        if c.acc:
+            c.send_raw(info)
+
+
+# ======================================================================= HTTP
+def http_response(writer, code, body, ctype="text/plain; charset=utf-8"):
+    reason = {200: "OK", 404: "Not Found", 400: "Bad Request"}.get(code, "OK")
+    writer.write(f"HTTP/1.1 {code} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {len(body)}\r\n"
+                 f"Cache-Control: no-cache\r\nConnection: close\r\n\r\n".encode() + body)
+
+
+async def on_connect(reader, writer):
+    try:
+        raw = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
+    except Exception:
+        writer.close()
+        return
+    lines = raw.decode("latin1").split("\r\n")
+    try:
+        method, path, _ = lines[0].split(" ", 2)
+    except ValueError:
+        writer.close()
+        return
+    headers = {}
+    for ln in lines[1:]:
+        if ":" in ln:
+            k, v = ln.split(":", 1)
+            headers[k.strip().lower()] = v.strip()
+    if headers.get("upgrade", "").lower() == "websocket":
+        await ws_session(reader, writer, headers)
+        return
+    path = path.split("?", 1)[0]
+    if path == "/healthz":
+        http_response(writer, 200, b"ok")
+        await writer.drain()
+        writer.close()
+        return
+    if path == "/":
+        path = "/index.html"
+    full = os.path.realpath(os.path.join(PUBLIC, path.lstrip("/")))
+    if not full.startswith(PUBLIC) or not os.path.isfile(full):
+        http_response(writer, 404, b"Not found")
+    else:
+        with open(full, "rb") as f:
+            body = f.read()
+        ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        http_response(writer, 200, body, ctype)
+    try:
+        await writer.drain()
+    finally:
+        writer.close()
+
+
+async def ws_session(reader, writer, headers):
+    key = headers.get("sec-websocket-key", "")
+    accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+    writer.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                  f"Sec-WebSocket-Accept: {accept}\r\n\r\n").encode())
+    sock = writer.get_extra_info("socket")
+    if sock is not None:
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+    c = Client(reader, writer)
+    clients[c.pid] = c
+    try:
+        while True:
+            text = await ws_read(reader)
+            if text is None:
+                break
+            try:
+                msg = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(msg, dict):
+                handle(c, msg)
+    except (asyncio.IncompleteReadError, ConnectionError, OSError):
+        pass
+    finally:
+        c.closed = True
+        clients.pop(c.pid, None)
+        leave_match(c)
+        broadcast_lobby()
+        try:
+            writer.close()
+        except Exception:
+            pass
+
+
+# ======================================================================= loops
+async def game_loop():
+    dt = 1.0 / C.TICK_HZ
+    last = time.perf_counter()
+    lobby_t = 0.0
+    prev_phase = game.phase
+    while True:
+        now = time.perf_counter()
+        elapsed = min(0.1, now - last)
+        last = now
+        in_match = list(game.players)
+        results = game.update(elapsed)
+        if results is not None:
+            rewards = store.settle_match(results)
+            for r in results:
+                c = clients.get(r["id"])
+                if c:
+                    c.send(dict(t="results", results=results, reward=rewards.get(r["key"]), you=r["id"]))
+                    send_profile(c)
+            store.flush()
+        if game.players or game.phase != "idle":
+            snap = json.dumps(game.snapshot(), ensure_ascii=False, separators=(",", ":")).encode()
+            for pid in game.players:
+                c = clients.get(pid)
+                if c:
+                    c.send_raw(snap, droppable=True)
+        if game.phase == "idle" and prev_phase == "results":
+            for pid in in_match:
+                c = clients.get(pid)
+                if c:
+                    c.send(dict(t="back"))
+                    send_profile(c)
+        if game.phase != prev_phase:
+            broadcast_lobby()
+            prev_phase = game.phase
+        lobby_t += elapsed
+        if lobby_t >= 0.5:
+            lobby_t = 0
+            if game.phase == "countdown":
+                broadcast_lobby()
+        await asyncio.sleep(max(0.0, dt - (time.perf_counter() - now)))
+
+
+async def save_loop():
+    n = 0
+    while True:
+        await asyncio.sleep(5)
+        store.flush()
+        n += 1
+        if n % 5 == 0:   # keep idle lobby connections alive behind hosting proxies
+            for c in list(clients.values()):
+                c.send({"t": "ping"})
+
+
+def local_ips():
+    ips = set()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ips.add(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    return sorted(ips) or ["127.0.0.1"]
+
+
+async def main():
+    port = int(os.environ.get("PORT", C.PORT))
+    server = await asyncio.start_server(on_connect, "0.0.0.0", port)
+    print("=" * 52)
+    print("  CHIBI RAID server đang chạy!")
+    print(f"  Máy này:        http://localhost:{port}")
+    for ip in local_ips():
+        print(f"  Máy khác (LAN): http://{ip}:{port}")
+    print("  Nhấn Ctrl+C để tắt.")
+    print("=" * 52, flush=True)
+    asyncio.ensure_future(game_loop())
+    asyncio.ensure_future(save_loop())
+    async with server:
+        await server.serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        store.flush()
+        print("\nĐã lưu dữ liệu. Tạm biệt!")

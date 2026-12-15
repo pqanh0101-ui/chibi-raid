@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chibi Raid</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- ============ LOGIN ============ -->
+<div id="login" class="screen">
+  <div class="login-box">
+    <canvas id="loginArt" width="520" height="150"></canvas>
+    <h1 class="logo">CHIBI <span>RAID</span></h1>
+    <p class="tag">Cùng đồng đội săn quái · Hạ boss · Quay gacha · Đua top!</p>
+    <input id="nameInput" maxlength="16" placeholder="Nhập tên của bạn" autocomplete="off">
+    <button id="loginBtn" class="btn big">VÀO GAME</button>
+    <div id="loginErr" class="err"></div>
+    <div id="connState" class="muted">Đang kết nối server…</div>
+  </div>
+</div>
+
+<!-- ============ LOBBY ============ -->
+<div id="lobby" class="screen hidden">
+  <header class="topbar">
+    <div class="logo small">CHIBI <span>RAID</span></div>
+    <div class="top-stats">
+      <div class="pill" title="Vàng"><i class="coin"></i><b id="goldTxt">0</b></div>
+      <div class="pill" title="Vé gacha"><i class="ticket"></i><b id="ticketTxt">0</b></div>
+      <div class="pill" title="Điểm cao nhất">🏆 <b id="bestTxt">0</b></div>
+      <div class="pill muted" id="onlineTxt">0 online</div>
+      <div class="pill name" id="nameTxt"></div>
+    </div>
+  </header>
+  <main class="lobby-grid">
+    <!-- characters -->
+    <section class="panel">
+      <h2>Chọn nhân vật</h2>
+      <div id="charGrid" class="char-grid"></div>
+      <h3>Màu tóc</h3>
+      <div id="hairRow" class="hair-row"></div>
+      <div class="controls">
+        <h3>Điều khiển</h3>
+        <div><kbd>W A S D</kbd> / <kbd>↑←↓→</kbd> di chuyển</div>
+        <div><kbd>Chuột trái</kbd> / <kbd>J</kbd> đánh (giữ để đánh liên tục)</div>
+        <div><kbd>Space</kbd> / <kbd>K</kbd> lướt né (bất tử khi lướt)</div>
+        <div><kbd>Chuột phải</kbd> / <kbd>L</kbd> / <kbd>E</kbd> chiêu đặc biệt</div>
+        <div class="muted">Nhắm bằng chuột. Không dùng chuột thì tự nhắm quái gần nhất.</div>
+      </div>
+    </section>
+    <!-- hero -->
+    <section class="panel hero-panel">
+      <canvas id="heroCanvas" width="280" height="250"></canvas>
+      <div class="hero-info">
+        <div class="hero-name"><span id="heroName"></span> <small id="heroHero"></small></div>
+        <div class="hero-role" id="heroRole"></div>
+        <p id="heroDesc" class="muted"></p>
+        <div id="heroStats" class="stats"></div>
+        <div class="skill-box"><b>Đánh thường:</b> <span id="heroAtk"></span></div>
+        <div class="skill-box"><b>Chiêu đặc biệt:</b> <span id="heroSkill"></span></div>
+      </div>
+      <div class="equip-row">
+        <div class="equip-slot" id="slotWeapon"></div>
+        <div class="equip-slot" id="slotArmor"></div>
+      </div>
+      <div class="join-box">
+        <div id="matchState" class="match-state"></div>
+        <button id="joinBtn" class="btn huge">⚔ VÀO TRẬN</button>
+      </div>
+    </section>
+    <!-- tabs -->
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab active" data-tab="gacha">🎰 Gacha</button>
+        <button class="tab" data-tab="inv">🎒 Kho đồ</button>
+        <button class="tab" data-tab="lb">🏆 Xếp hạng</button>
+      </div>
+      <div class="tab-body" id="tab-gacha">
+        <div class="gacha-banner">
+          <canvas id="gachaArt" width="360" height="130"></canvas>
+          <div class="banner-title">Rương Thần Khí</div>
+        </div>
+        <div id="rates" class="rates"></div>
+        <div class="pity muted" id="pityTxt"></div>
+        <div class="gacha-btns">
+          <button class="btn" id="g1">Quay x1<small id="g1c"></small></button>
+          <button class="btn gold" id="g10">Quay x10<small id="g10c"></small></button>
+          <button class="btn alt" id="t1">Dùng vé x1<small>1 vé</small></button>
+          <button class="btn alt" id="t10">Dùng vé x10<small>10 vé</small></button>
+        </div>
+        <p class="muted small">Quay x10 chắc chắn có ít nhất 1 món <b style="color:#b46bff">Sử Thi</b>. Đồ dùng chung cho mọi nhân vật.</p>
+      </div>
+      <div class="tab-body hidden" id="tab-inv">
+        <div class="inv-tools">
+          <select id="invFilter"><option value="all">Tất cả</option><option value="weapon">Vũ khí</option><option value="armor">Giáp</option></select>
+          <button class="btn tiny" id="salvageLow">Phân giải đồ Thường & Hiếm</button>
+        </div>
+        <div id="invGrid" class="inv-grid"></div>
+        <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
+      </div>
+      <div class="tab-body hidden" id="tab-lb">
+        <h3>Top mọi thời đại</h3>
+        <ol id="lbAll" class="lb"></ol>
+        <h3>Trận gần nhất</h3>
+        <ol id="lbLast" class="lb"></ol>
+        <p class="muted small">Mỗi trận: Top 1 +300 vàng & 2 vé · Top 2 +200 & 1 vé · Top 3 +120 & 1 vé (cần ≥ 2 người). Lọt top 10 mọi thời đại +1 vé.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ GAME ============ -->
+<div id="game" class="screen hidden">
+  <canvas id="cv"></canvas>
+  <button id="leaveBtn" class="btn tiny leave">Rời trận</button>
+</div>
+
+<!-- ============ OVERLAYS ============ -->
+<div id="gachaOverlay" class="overlay hidden">
+  <div class="gacha-result">
+    <h2 id="gachaTitle">Kết quả</h2>
+    <div id="gachaCards" class="gacha-cards"></div>
+    <button class="btn big" id="gachaClose">Tuyệt vời!</button>
+  </div>
+</div>
+
+<div id="resultsOverlay" class="overlay hidden">
+  <div class="results">
+    <h2>🏁 Kết thúc trận!</h2>
+    <div id="resPlace" class="res-place"></div>
+    <table class="res-table"><thead><tr><th>#</th><th>Người chơi</th><th>Điểm</th><th>Hạ</th><th>Sát thương</th><th>Hồi máu</th><th>Gục</th></tr></thead><tbody id="resBody"></tbody></table>
+    <div id="resReward" class="res-reward"></div>
+    <button class="btn big" id="resBack">Về sảnh</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/art.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

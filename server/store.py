@@ -1,0 +1,189 @@
+"""Persistent accounts, gacha and leaderboard, stored as JSON in ../data/."""
+import json
+import os
+import random
+import secrets
+import time
+
+import config as C
+
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+ACC_FILE = os.path.join(DATA_DIR, "accounts.json")
+LB_FILE = os.path.join(DATA_DIR, "leaderboard.json")
+
+
+def _load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _save(path, data):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+class Store:
+    def __init__(self):
+        self.accounts = _load(ACC_FILE, {})
+        self.lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
+        self.dirty = False
+
+    # ---------- persistence ----------
+    def mark(self):
+        self.dirty = True
+
+    def flush(self):
+        if self.dirty:
+            _save(ACC_FILE, self.accounts)
+            _save(LB_FILE, self.lb)
+            self.dirty = False
+
+    # ---------- accounts ----------
+    def login(self, name, token):
+        """Returns (account, token) or (None, error message)."""
+        name = " ".join(str(name or "").split())[:16]
+        if len(name) < 2:
+            return None, "Tên phải có ít nhất 2 ký tự."
+        key = name.lower()
+        acc = self.accounts.get(key)
+        if acc is None:
+            acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
+                       inv=[], eq={"weapon": None, "armor": None}, pity=0, best=0, matches=0, nextUid=1)
+            self.accounts[key] = acc
+            self.mark()
+        elif acc["token"] != token:
+            return None, "Tên này đã có người dùng trên server. Hãy chọn tên khác."
+        return acc, acc["token"]
+
+    @staticmethod
+    def profile(acc):
+        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "best", "matches")}
+
+    @staticmethod
+    def gear_stats(acc):
+        s = dict(atk=0.0, hp=0.0, crit=0.0, spd=0.0, cdr=0.0, gold=0.0)
+        inv = {it["uid"]: it for it in acc["inv"]}
+        for slot in ("weapon", "armor"):
+            it = inv.get(acc["eq"].get(slot))
+            if not it:
+                continue
+            s["atk" if slot == "weapon" else "hp"] += it["main"]
+            for k, v in it["subs"].items():
+                s[k] += v
+        return s
+
+    def equip(self, acc, uid):
+        for it in acc["inv"]:
+            if it["uid"] == uid:
+                slot = it["slot"]
+                acc["eq"][slot] = None if acc["eq"].get(slot) == uid else uid
+                self.mark()
+                return True
+        return False
+
+    def salvage(self, acc, uids):
+        uids = set(uids)
+        eq = set(acc["eq"].values())
+        gained, keep = 0, []
+        for it in acc["inv"]:
+            if it["uid"] in uids and it["uid"] not in eq:
+                gained += C.RARITIES[it["r"]]["salvage"]
+            else:
+                keep.append(it)
+        acc["inv"] = keep
+        acc["gold"] += gained
+        self.mark()
+        return gained
+
+    # ---------- gacha ----------
+    def _roll_rarity(self, acc, floor=0):
+        acc["pity"] += 1
+        if acc["pity"] >= C.PITY_LEGEND:
+            floor = max(floor, 3)
+        weights = [r["weight"] if i >= floor else 0 for i, r in enumerate(C.RARITIES)]
+        r = random.choices(range(len(C.RARITIES)), weights=weights)[0]
+        if r >= 3:
+            acc["pity"] = 0
+        return r
+
+    def _make_item(self, acc, r):
+        slot = random.choice(("weapon", "armor"))
+        rar = C.RARITIES[r]
+        subs = {}
+        for k in random.sample(list(C.SUBSTATS), rar["subs"]):
+            lo, hi = C.SUBSTATS[k]["range"]
+            subs[k] = random.randint(lo, hi)
+        item = dict(uid=acc["nextUid"], slot=slot, r=r, name=random.choice(C.ITEM_NAMES[slot][r]),
+                    main=random.randint(*rar["main"]), subs=subs)
+        acc["nextUid"] += 1
+        return item
+
+    def gacha(self, acc, n, use_tickets):
+        """Returns (items, error)."""
+        n = 10 if n == 10 else 1
+        if len(acc["inv"]) + n > C.MAX_INVENTORY:
+            return None, "Kho đồ đầy, hãy phân giải bớt."
+        if use_tickets:
+            if acc["tickets"] < n:
+                return None, "Không đủ vé gacha."
+            acc["tickets"] -= n
+        else:
+            cost = C.GACHA_COST_10 if n == 10 else C.GACHA_COST_1
+            if acc["gold"] < cost:
+                return None, "Không đủ vàng."
+            acc["gold"] -= cost
+        rarities = [self._roll_rarity(acc) for _ in range(n)]
+        if n == 10 and max(rarities) < C.TEN_PULL_MIN_RARITY:
+            rarities[random.randrange(n)] = C.TEN_PULL_MIN_RARITY
+        items = [self._make_item(acc, r) for r in rarities]
+        acc["inv"].extend(items)
+        self.mark()
+        return items, None
+
+    # ---------- match results ----------
+    def settle_match(self, results):
+        """results: list of dicts sorted by score desc with keys name, key, char, score, gold.
+        Adds rewards to each account and returns {key: reward dict}."""
+        rewards = {}
+        multi = len(results) >= 2
+        all_time = self.lb["allTime"]
+        for place, r in enumerate(results):
+            acc = self.accounts.get(r["key"])
+            if not acc:
+                continue
+            gold, tickets = r["gold"], 0
+            bonus = int(r["score"] * C.SCORE_TO_GOLD)
+            if multi and place < len(C.PLACE_REWARDS):
+                pg, pt = C.PLACE_REWARDS[place]
+            elif not multi:
+                pg, pt = C.SOLO_REWARD
+            else:
+                pg, pt = 0, 0
+            record = False
+            prev = next((e for e in all_time if e["name"].lower() == r["key"]), None)
+            if r["score"] > 0 and (prev is None or r["score"] > prev["score"]):
+                if prev:
+                    all_time.remove(prev)
+                all_time.append(dict(name=acc["name"], score=r["score"], char=r["char"], date=time.strftime("%d/%m/%Y")))
+                all_time.sort(key=lambda e: -e["score"])
+                del all_time[C.LEADERBOARD_SIZE:]
+                if any(e["name"] == acc["name"] and e["score"] == r["score"] for e in all_time):
+                    record = True
+                    tickets += C.RECORD_TICKET
+            tickets += pt
+            total_gold = gold + bonus + pg
+            acc["gold"] += total_gold
+            acc["tickets"] += tickets
+            acc["best"] = max(acc["best"], r["score"])
+            acc["matches"] += 1
+            rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg,
+                                     gold=total_gold, tickets=tickets, record=record)
+        self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]
+        self.mark()
+        return rewards
