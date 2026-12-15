@@ -3,7 +3,8 @@
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const BOT = Q.get('bot');            // ?bot=Name  -> auto login, join and play (used for testing)
+const BOT = Q.get('bot');
+const TOUCH = Q.has('touch') || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;            // ?bot=Name  -> auto login, join and play (used for testing)
 
 const st = {
   ws: null, connected: false, id: null, cfg: null, hairs: [],
@@ -256,7 +257,14 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   for (const t of ['gacha', 'inv', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   if (b.dataset.tab === 'lb') send({ t: 'lb' });
 });
-$('joinBtn').onclick = () => send({ t: 'join' });
+$('joinBtn').onclick = () => {
+  if (TOUCH) {
+    const el = document.documentElement;
+    try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
+    try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
+  }
+  send({ t: 'join' });
+};
 $('g1').onclick = () => send({ t: 'gacha', n: 1 });
 $('g10').onclick = () => send({ t: 'gacha', n: 10 });
 $('t1').onclick = () => send({ t: 'gacha', n: 1, ticket: 1 });
@@ -359,7 +367,7 @@ const G = (() => {
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
-    zoom = Math.max(0.6, Math.min(1.3, Math.min(W / 1280, H / 760)));
+    zoom = Math.max(TOUCH ? 0.72 : 0.6, Math.min(1.3, Math.min(W / 1280, H / 760)));
   }
   addEventListener('resize', resize);
 
@@ -436,6 +444,36 @@ const G = (() => {
   addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
+  // ---- touch: virtual joystick (left half) + buttons (bottom-right)
+  const touch = { joy: null, ox: 0, oy: 0, x: 0, y: 0, atk: null };
+  function btnLayout() {
+    const r = Math.max(34, Math.min(50, Math.min(W, H) * 0.11));
+    const ax = W - r - 26, ay = H - r - 26;
+    return { atk: { x: ax, y: ay, r }, dash: { x: ax - r * 2.25, y: ay + r * 0.2, r: r * 0.7 }, sk: { x: ax - r * 0.25, y: ay - r * 2.15, r: r * 0.7 } };
+  }
+  const near = (t, o) => Math.hypot(t.clientX - o.x, t.clientY - o.y) < o.r * 1.35;
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const b = btnLayout();
+    for (const t of e.changedTouches) {
+      if (near(t, b.atk)) touch.atk = t.identifier;
+      else if (near(t, b.dash)) dashSeq++;
+      else if (near(t, b.sk)) skSeq++;
+      else if (touch.joy === null && t.clientX < W * 0.6) { touch.joy = t.identifier; touch.ox = touch.x = t.clientX; touch.oy = touch.y = t.clientY; }
+    }
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === touch.joy) { touch.x = t.clientX; touch.y = t.clientY; }
+  }, { passive: false });
+  const tEnd = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === touch.joy) touch.joy = null;
+      if (t.identifier === touch.atk) touch.atk = null;
+    }
+  };
+  cv.addEventListener('touchend', tEnd);
+  cv.addEventListener('touchcancel', tEnd);
   function me() { return S && S.p.find(p => p.i === st.id); }
   function nearestMob(x, y, maxD) {
     let best = null, bd = maxD * maxD;
@@ -446,8 +484,12 @@ const G = (() => {
   function sendInput() {
     if (st.screen !== 'game' || !S) return;
     const p = me(); if (!p) return;
-    let mx = 0, my = 0, fire = mouse.down || !!keys.KeyJ;
+    let mx = 0, my = 0, fire = mouse.down || !!keys.KeyJ || touch.atk !== null;
     const k = c => KEYMAP[c].some(x => keys[x]);
+    if (touch.joy !== null) {
+      const dx = touch.x - touch.ox, dy = touch.y - touch.oy, L = Math.hypot(dx, dy);
+      if (L > 8) { mx = dx / L; my = dy / L; }
+    }
     if (k('up')) my -= 1; if (k('down')) my += 1; if (k('left')) mx -= 1; if (k('right')) mx += 1;
     const d = disp.get('p' + p.i) || p;
     if (BOT) {
@@ -735,63 +777,85 @@ const G = (() => {
   }
   function drawHUD(p, dt) {
     const C = st.cfg;
+    const RW = W, RH = H;                                   // real screen size
+    const hs = Math.max(0.55, Math.min(1, Math.min(RW / 1100, RH / 640)));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (hurtFlash > 0) {
-      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+      const g = ctx.createRadialGradient(RW / 2, RH / 2, Math.min(RW, RH) * 0.3, RW / 2, RH / 2, Math.max(RW, RH) * 0.7);
       g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,60,${hurtFlash * 1.4})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, RW, RH);
     }
-    // timer
+    if (p && p.d) { ctx.fillStyle = 'rgba(30,20,50,.45)'; ctx.fillRect(0, 0, RW, RH); }
+    if (S.ph === 'countdown') { ctx.fillStyle = 'rgba(30,20,50,.35)'; ctx.fillRect(0, 0, RW, RH); }
+    // everything below is drawn in a scaled "virtual" screen VW x VH
+    ctx.setTransform(dpr * hs, 0, 0, dpr * hs, 0, 0);
+    const VW = RW / hs, VH = RH / hs;
     const tm = Math.max(0, S.tm);
+    let topY = 10;
     if (S.ph === 'playing' || S.ph === 'results') {
-      panel(W / 2 - 80, 10, 160, 50);
-      text(mmss(tm), W / 2, 46, 32, tm < 20 ? (Math.sin(now * 8) > 0 ? '#ff6b6b' : '#fff') : '#fff', 'center');
+      panel(VW / 2 - 80, 10, 160, 50);
+      text(mmss(tm), VW / 2, 46, 32, tm < 20 ? (Math.sin(now * 8) > 0 ? '#ff6b6b' : '#fff') : '#fff', 'center');
+      topY = 66;
+    }
+    // touch: HP bar sits under the timer (bottom of the screen belongs to the thumbs)
+    if (TOUCH && p) {
+      const bw = 240, x = VW / 2 - bw / 2;
+      panel(x - 6, topY, bw + 12, 28, 0.6);
+      ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, x, topY + 6, bw, 16, 8); ctx.fill();
+      ctx.fillStyle = p.hp / p.mhp > 0.35 ? '#51cf66' : '#ff6b6b'; ART.rr(ctx, x, topY + 6, Math.max(16, bw * p.hp / p.mhp), 16, 8); ctx.fill();
+      text(`${p.hp} / ${p.mhp}`, VW / 2, topY + 19, 12, '#fff', 'center');
+      topY += 34;
+    }
+    if (S.ph === 'playing') {
       const nb = C.bossTimes.find(bt => bt > S.el);
-      if (nb && nb - S.el < 10 && S.ph === 'playing') text(`Boss xuất hiện sau ${Math.ceil(nb - S.el)}s!`, W / 2, 84, 18, '#ff8787', 'center');
+      if (nb && nb - S.el < 10) { text(`Boss xuất hiện sau ${Math.ceil(nb - S.el)}s!`, VW / 2, topY + 18, 18, '#ff8787', 'center'); topY += 26; }
     }
     // boss bar
     if (S.b) {
-      const bw = Math.min(560, W * 0.5), x = W / 2 - bw / 2, y = 70;
+      const bw = Math.min(520, VW * 0.5), x = VW / 2 - bw / 2, y = topY + 4;
       panel(x - 8, y - 4, bw + 16, 36);
       ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, x, y + 12, bw, 14, 7); ctx.fill();
       ctx.fillStyle = S.b.rage ? '#ff2d55' : '#ff922b'; ART.rr(ctx, x, y + 12, Math.max(14, bw * S.b.hp / S.b.mhp), 14, 7); ctx.fill();
-      text(`${C.bossName}${S.b.lv ? ' (Nổi giận)' : ''}${S.b.rage ? ' — CUỒNG NỘ!' : ''}`, W / 2, y + 9, 13, '#ffe066', 'center');
-      text(`${fmt(S.b.hp)} / ${fmt(S.b.mhp)}`, W / 2, y + 24, 11, '#fff', 'center');
+      text(`${C.bossName}${S.b.lv ? ' (Nổi giận)' : ''}${S.b.rage ? ' — CUỒNG NỘ!' : ''}`, VW / 2, y + 9, 13, '#ffe066', 'center');
+      text(`${fmt(S.b.hp)} / ${fmt(S.b.mhp)}`, VW / 2, y + 24, 11, '#fff', 'center');
     }
     // live ranking
-    const rank = [...S.p].sort((a, b) => b.s - a.s);
-    const rw = 220, rh = 30 + rank.length * 22;
-    panel(W - rw - 12, 12, rw, rh);
-    text('BẢNG ĐIỂM', W - rw / 2 - 12, 32, 13, '#ffe066', 'center');
+    const rank = [...S.p].sort((a, b) => b.s - a.s).slice(0, 6);
+    const rw = 210, rh = 30 + rank.length * 22;
+    panel(VW - rw - 12, 12, rw, rh);
+    text('BẢNG ĐIỂM', VW - rw / 2 - 12, 32, 13, '#ffe066', 'center');
     rank.forEach((q, i) => {
       const y = 54 + i * 22, col = q.i === st.id ? '#ffe066' : '#fff';
-      text(`${i + 1}. ${q.n}`, W - rw, y, 13, col);
-      text(fmt(q.s), W - 22, y, 13, col, 'right');
+      text(`${i + 1}. ${q.n.slice(0, 12)}`, VW - rw, y, 13, col);
+      text(fmt(q.s), VW - 22, y, 13, col, 'right');
     });
     if (!p) return;
     // my score / gold
-    panel(12, 12, 200, 62);
+    panel(12, 12, 190, 62);
     text(`Điểm: ${fmt(p.s)}`, 24, 38, 18, '#fff');
     ctx.fillStyle = '#fcc419'; ctx.beginPath(); ctx.arc(31, 56, 7 + coinPulse * 10, 0, 7); ctx.fill();
     text(`${fmt(p.g)} vàng`, 44, 62, 15, '#ffe066');
-    // bottom: hp + skills
     const ch = C.characters[p.c];
-    const bx = W / 2 - 200, by = H - 92;
-    panel(bx - 12, by - 12, 424, 96, 0.6);
-    ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, bx, by, 400, 20, 10); ctx.fill();
-    const hpf = p.hp / p.mhp;
-    ctx.fillStyle = hpf > 0.35 ? '#51cf66' : '#ff6b6b'; ART.rr(ctx, bx, by, Math.max(20, 400 * hpf), 20, 10); ctx.fill();
-    text(`${p.hp} / ${p.mhp}`, W / 2, by + 15, 13, '#fff', 'center');
-    const icons = [['J', ch.attack.name, p.cd[0], null, '#74c0fc'], ['K', 'Lướt', p.cd[1], null, '#63e6be'], ['L', ch.skill.name, p.cd[2], p.cd[3], '#ff8fab']];
-    icons.forEach(([key, name, frac, secs, col], i) => {
-      const cx = bx + 66 + i * 134, cy = by + 50;
-      ctx.fillStyle = frac > 0 ? 'rgba(255,255,255,.15)' : col; ctx.beginPath(); ctx.arc(cx - 40, cy, 18, 0, 7); ctx.fill();
-      if (frac > 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.moveTo(cx - 40, cy); ctx.arc(cx - 40, cy, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.fill(); }
-      text(secs && secs > 0 ? secs.toFixed(0) : key, cx - 40, cy + 6, 16, '#fff', 'center');
-      text(name, cx - 16, cy + 5, 12, frac > 0 ? '#adb5bd' : '#fff');
-    });
-    // minimap
-    const [AW, AH] = C.arena, mw = 180, mh = mw * AH / AW, mx = W - mw - 14, my = H - mh - 14;
+    if (!TOUCH) {
+      // bottom: hp + skills
+      const bx = VW / 2 - 200, by = VH - 92;
+      panel(bx - 12, by - 12, 424, 96, 0.6);
+      ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, bx, by, 400, 20, 10); ctx.fill();
+      const hpf = p.hp / p.mhp;
+      ctx.fillStyle = hpf > 0.35 ? '#51cf66' : '#ff6b6b'; ART.rr(ctx, bx, by, Math.max(20, 400 * hpf), 20, 10); ctx.fill();
+      text(`${p.hp} / ${p.mhp}`, VW / 2, by + 15, 13, '#fff', 'center');
+      const icons = [['J', ch.attack.name, p.cd[0], null, '#74c0fc'], ['K', 'Lướt', p.cd[1], null, '#63e6be'], ['L', ch.skill.name, p.cd[2], p.cd[3], '#ff8fab']];
+      icons.forEach(([key, name, frac, secs, col], i) => {
+        const cx = bx + 66 + i * 134, cy = by + 50;
+        ctx.fillStyle = frac > 0 ? 'rgba(255,255,255,.15)' : col; ctx.beginPath(); ctx.arc(cx - 40, cy, 18, 0, 7); ctx.fill();
+        if (frac > 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.moveTo(cx - 40, cy); ctx.arc(cx - 40, cy, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.fill(); }
+        text(secs && secs > 0 ? secs.toFixed(0) : key, cx - 40, cy + 6, 16, '#fff', 'center');
+        text(name, cx - 16, cy + 5, 12, frac > 0 ? '#adb5bd' : '#fff');
+      });
+    }
+    // minimap (bottom-right on desktop, under the score panel on touch)
+    const [AW, AH] = C.arena, mw = TOUCH ? 130 : 180, mh = mw * AH / AW;
+    const mx = TOUCH ? 14 : VW - mw - 14, my = TOUCH ? 84 : VH - mh - 14;
     panel(mx - 4, my - 4, mw + 8, mh + 8, 0.6);
     ctx.fillStyle = 'rgba(140,233,154,.25)'; ctx.fillRect(mx, my, mw, mh);
     const sx = mw / AW, sy = mh / AH;
@@ -800,38 +864,67 @@ const G = (() => {
     for (const m of S.m) if (m[1] === 9) { ctx.fillStyle = '#ff922b'; ctx.beginPath(); ctx.arc(mx + m[2] * sx, my + m[3] * sy, 6, 0, 7); ctx.fill(); }
     for (const q of S.p) { ctx.fillStyle = q.i === st.id ? '#ffe066' : '#74c0fc'; ctx.beginPath(); ctx.arc(mx + q.x * sx, my + q.y * sy, q.i === st.id ? 4 : 3, 0, 7); ctx.fill(); }
     ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
-    ctx.strokeRect(mx + (cam.x - W / 2 / zoom) * sx, my + (cam.y - H / 2 / zoom) * sy, W / zoom * sx, H / zoom * sy);
-    // off-screen boss arrow
+    ctx.strokeRect(mx + (cam.x - RW / 2 / zoom) * sx, my + (cam.y - RH / 2 / zoom) * sy, RW / zoom * sx, RH / zoom * sy);
+    // off-screen boss arrow (real screen coords)
     const bm = S.m.find(m => m[1] === 9);
     if (bm) {
-      const sxp = (bm[2] - cam.x) * zoom + W / 2, syp = (bm[3] - cam.y) * zoom + H / 2;
-      if (sxp < 0 || sxp > W || syp < 0 || syp > H) {
-        const a = Math.atan2(syp - H / 2, sxp - W / 2), R = Math.min(W, H) / 2 - 60;
-        ctx.save(); ctx.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); ctx.rotate(a);
+      const sxp = (bm[2] - cam.x) * zoom + RW / 2, syp = (bm[3] - cam.y) * zoom + RH / 2;
+      if (sxp < 0 || sxp > RW || syp < 0 || syp > RH) {
+        const a = Math.atan2(syp - RH / 2, sxp - RW / 2), R = Math.min(RW, RH) / 2 - 40;
+        ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.translate(RW / 2 + Math.cos(a) * R, RH / 2 + Math.sin(a) * R); ctx.rotate(a);
         ctx.fillStyle = '#ff922b'; ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-8, -14); ctx.lineTo(-8, 14); ctx.fill(); ctx.restore();
       }
     }
     // countdown / death / banners
     if (S.ph === 'countdown') {
-      ctx.fillStyle = 'rgba(30,20,50,.35)'; ctx.fillRect(0, 0, W, H);
-      text('Chuẩn bị!', W / 2, H / 2 - 70, 34, '#fff', 'center');
-      text(String(Math.ceil(tm)), W / 2, H / 2 + 20, 110, '#ffe066', 'center');
-      text(`${S.p.length} người chơi · Chờ thêm bạn bè vào cùng!`, W / 2, H / 2 + 70, 18, '#fff', 'center');
+      text('Chuẩn bị!', VW / 2, VH / 2 - 70, 34, '#fff', 'center');
+      text(String(Math.ceil(tm)), VW / 2, VH / 2 + 20, 110, '#ffe066', 'center');
+      text(`${S.p.length} người chơi · Chờ thêm bạn bè vào cùng!`, VW / 2, VH / 2 + 70, 18, '#fff', 'center');
     }
     if (p.d) {
-      ctx.fillStyle = 'rgba(30,20,50,.45)'; ctx.fillRect(0, 0, W, H);
-      text('Bạn đã gục!', W / 2, H / 2 - 20, 48, '#ff8787', 'center');
-      text(`Hồi sinh sau ${Math.ceil(p.rt)}s`, W / 2, H / 2 + 24, 22, '#fff', 'center');
+      text('Bạn đã gục!', VW / 2, VH / 2 - 20, 48, '#ff8787', 'center');
+      text(`Hồi sinh sau ${Math.ceil(p.rt)}s`, VW / 2, VH / 2 + 24, 22, '#fff', 'center');
     }
     for (let i = banners.length - 1; i >= 0; i--) { banners[i].t += dt; if (banners[i].t > banners[i].T) banners.splice(i, 1); }
     banners.slice(-3).forEach((b, i, arr) => {
-      const a = Math.min(1, b.t * 4, (b.T - b.t) * 2);
-      ctx.globalAlpha = a;
-      const y = H * 0.28 + (arr.length - 1 - i) * -44;
-      text(b.text, W / 2, y, b.small ? 20 : 32, b.boss ? '#ff922b' : '#ffe066', 'center');
+      ctx.globalAlpha = Math.max(0, Math.min(1, b.t * 4, (b.T - b.t) * 2));
+      const y = VH * 0.3 + (arr.length - 1 - i) * -44;
+      text(b.text, VW / 2, y, b.small ? 20 : 30, b.boss ? '#ff922b' : '#ffe066', 'center');
       ctx.globalAlpha = 1;
     });
-    if (S.ph === 'results') text('HẾT GIỜ!', W / 2, H / 2, 72, '#ffe066', 'center');
+    if (S.ph === 'results') text('HẾT GIỜ!', VW / 2, VH / 2, 72, '#ffe066', 'center');
+    if (TOUCH && RH > RW) text('↻ Xoay ngang điện thoại để chơi dễ hơn', VW / 2, VH - 20, 16, '#fff', 'center');
+    if (TOUCH) drawTouchControls(p, ch);
+  }
+
+  function drawTouchControls(p, ch) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const b = btnLayout();
+    // joystick
+    const jx = touch.joy !== null ? touch.ox : 110, jy = touch.joy !== null ? touch.oy : H - 110;
+    ctx.globalAlpha = touch.joy !== null ? 0.55 : 0.28;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(jx, jy, 62, 0, 7); ctx.fill();
+    ctx.globalAlpha = touch.joy !== null ? 0.9 : 0.5;
+    let kx = jx, ky = jy;
+    if (touch.joy !== null) {
+      const dx = touch.x - touch.ox, dy = touch.y - touch.oy, L = Math.hypot(dx, dy), m = Math.min(L, 50);
+      if (L > 0) { kx += dx / L * m; ky += dy / L * m; }
+    }
+    ctx.fillStyle = '#5c7cfa'; ctx.beginPath(); ctx.arc(kx, ky, 28, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    // buttons
+    const btn = (o, label, frac, secs, col, held) => {
+      ctx.globalAlpha = held ? 0.95 : 0.75;
+      ctx.fillStyle = frac > 0 ? 'rgba(60,50,80,.8)' : col; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
+      if (frac > 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, o.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.fill(); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+      text(secs > 0 ? secs.toFixed(0) : label, o.x, o.y + 5, secs > 0 ? 20 : Math.round(o.r * 0.34), '#fff', 'center');
+    };
+    btn(b.atk, 'ĐÁNH', 0, 0, '#ff6b9d', touch.atk !== null);
+    btn(b.dash, 'Lướt', p.cd[1], 0, '#20c997', false);
+    btn(b.sk, ch.skill.name.split(' ')[0], p.cd[2], p.cd[3], '#845ef7', false);
   }
 
   requestAnimationFrame(frame);
@@ -839,4 +932,5 @@ const G = (() => {
 })();
 
 connect();
+if (TOUCH) document.body.classList.add('touch');
 requestAnimationFrame(ts => lobbyAnim(ts / 1000));
