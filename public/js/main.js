@@ -587,7 +587,7 @@ const G = (() => {
   let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0, xpPulse = 0, chestDrop = 0, chestOpen = 0, goldFlash = 0;
   // input
   const keys = {};
-  let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, dashSeq = 0, skSeq = 0, sk2Seq = 0, aim = 0, aimPt = { x: 0, y: 0 };
+  let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, dashSeq = 0, skSeq = 0, sk2Seq = 0, aim = 0, aimPt = { x: 0, y: 0 }, autoFire = true;
   const bot = { t: 0, mx: 0, my: 0, dash: 0, sk: 0 };
 
   function resize() {
@@ -748,6 +748,7 @@ const G = (() => {
     if (['Space', 'KeyK', 'ShiftLeft', 'ShiftRight'].includes(e.code)) dashSeq++;
     if (['KeyL', 'KeyE'].includes(e.code)) skSeq++;
     if (['KeyQ', 'KeyU'].includes(e.code)) sk2Seq++;
+    if (e.code === 'KeyT') { autoFire = !autoFire; toast(autoFire ? '⚡ Tự động bắn: BẬT (Survivor.io)' : '🎯 Tự động bắn: TẮT'); }
     const pk = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
     if (pk !== undefined) pickUp(pk);
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -866,6 +867,7 @@ const G = (() => {
       if (m) { aimPt = { x: m[2], y: m[3] }; aim = Math.atan2(m[3] - d.y, m[2] - d.x); }
       else { if (mx || my) aim = Math.atan2(my, mx); aimPt = { x: d.x + Math.cos(aim) * 250, y: d.y + Math.sin(aim) * 250 }; }
     }
+    if (!BOT && autoFire && nearestMob(d.x, d.y, 720)) fire = true;
     send({ t: 'in', mx, my, a: +aim.toFixed(3), ax: aimPt.x | 0, ay: aimPt.y | 0, f: fire ? 1 : 0, ds: dashSeq, ss: skSeq, s2: sk2Seq });
   }
   setInterval(sendInput, 33);
@@ -903,6 +905,23 @@ const G = (() => {
       ctx.strokeStyle = '#e03131'; ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-10, 10); ctx.stroke();
       ctx.strokeStyle = '#1c7ed6'; ctx.beginPath(); ctx.moveTo(10, -2); ctx.lineTo(10, 10); ctx.stroke();
       ctx.fillStyle = '#dee2e6'; ctx.fillRect(-13.5, 8, 7, 5); ctx.fillRect(6.5, 8, 7, 5);
+      ctx.restore(); return;
+    }
+    if (h === 4) { // Survivor.io Supply Crate (break -> Meat / Magnet / Bomb / Gold)
+      ctx.save(); ctx.translate(x, y - 10 + b * 0.5);
+      ctx.fillStyle = '#c97a3d'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
+      ART.rr(ctx, -14, -14, 28, 28, 5); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#6b3a1e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-12, -12); ctx.lineTo(12, 12); ctx.moveTo(12, -12); ctx.lineTo(-12, 12); ctx.stroke();
+      ctx.fillStyle = '#ffe066'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', 0, 5);
+      ctx.restore(); return;
+    }
+    if (h === 5) { // Elite Lucky Supply Chest (+1 Free Upgrade & Gold!)
+      ctx.save(); ctx.translate(x, y - 12 + b);
+      ctx.fillStyle = 'rgba(255,212,59,.25)'; ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(now * 6) * 3, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b46bff'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
+      ART.rr(ctx, -16, -12, 32, 24, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd43b'; ctx.fillRect(-16, -2, 32, 5); ctx.fillRect(-4, -6, 8, 12);
       ctx.restore(); return;
     }
     if (h) {

@@ -92,6 +92,7 @@ class Player:
         self.spear_t, self.shock_t, self.ccrit_t, self.tstop_t = 1.5, 1.7, 1.9, 2.0
         self.evolved = None
         self.evo_t = 2.0
+        self.red_evos = set()
         self.combo = 0
         self.combo_t = 0.0
         self.shield_t, self.shield_up = 0.0, False
@@ -188,6 +189,8 @@ class Game:
         self.sp_meteor_t = 2.0
         self.sp_lucky_t = 1.0
         self.elite_t = 28.0
+        self.crate_t = 16.0
+        self.swarm_t = 45.0
         self.wave = 1
         self.crystal_hp = 1500.0
         self.crystal_mhp = 1500.0
@@ -342,6 +345,29 @@ class Game:
             if self.elite_t <= 0:
                 self.elite_t = 28.0
                 self.spawn_elite()
+            self.crate_t -= dt
+            if self.crate_t <= 0:
+                self.crate_t = 18.0
+                cx = clamp(C.ARENA_W / 2 + random.uniform(-900, 900), 120, C.ARENA_W - 120)
+                cy = clamp(C.ARENA_H / 2 + random.uniform(-560, 560), 120, C.ARENA_H - 120)
+                # h=4: Survivor.io Supply Crate (touch to smash -> Meat / Magnet / Screen-Clear Bomb / Gold!)
+                self.coins.append(dict(id=self.new_id(), x=cx, y=cy, v=0, h=4, life=40.0))
+            self.swarm_t -= dt
+            if self.swarm_t <= 0:
+                self.swarm_t = 45.0
+                hp, dmg = self.scale()
+                for i in range(16):
+                    if len(self.mobs) >= C.MAX_MOBS:
+                        break
+                    a = i * TAU / 16
+                    alive = [p for p in self.players.values() if not p.dead]
+                    if not alive:
+                        break
+                    t = random.choice(alive)
+                    mx = clamp(t.x + math.cos(a) * 520, 40, C.ARENA_W - 40)
+                    my = clamp(t.y + math.sin(a) * 420, 40, C.ARENA_H - 40)
+                    self.mobs.append(Mob(self.new_id(), "bat" if self.elapsed > 30 else "slime", mx, my, hp * 0.75, dmg))
+                self.fx.append(dict(k="banner", text="⚠ ĐÀN QUÁI KHỔNG LỒ ĐANG TỚI!", small=1))
         if self.mode == "defense" and self.victory_t is None:
             cx, cy = C.ARENA_W / 2, C.ARENA_H / 2
             for m in self.mobs:
@@ -712,6 +738,12 @@ class Game:
             if k == "shield":
                 p.shield_up = True
                 p.shield_t = 0.0
+            # Check Survivor.io Red Weapon Evolution (skill Lv 3 + paired passive!)
+            for sk, (pas, ename, _desc) in C.EVO_RECIPES.items():
+                if sk not in p.red_evos and p.ups.get(sk, 0) >= 3 and p.ups.get(pas, 0) >= 1:
+                    p.red_evos.add(sk)
+                    self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=240, pts=[[int(p.x), int(p.y)]]))
+                    self.fx.append(dict(k="banner", text=f"🔴 ĐỘT PHÁ VŨ KHÍ ĐỎ: {ename}!", boss=1))
         if p.pending:
             p.pending[0] = self.roll_upgrades(p)
         self.fx.append(dict(k="pick", id=p.id, u=k))
@@ -724,20 +756,22 @@ class Game:
         lv = u.get("orbit", 0)
         if lv:
             O = C.ORBIT
-            n = lv + 1
-            base = self.elapsed * O["speed"]
-            orbs = [(p.x + math.cos(base + i * TAU / n) * O["radius"], p.y - 16 + math.sin(base + i * TAU / n) * O["radius"])
+            red = "orbit" in p.red_evos
+            n = 6 if red else lv + 1
+            rad = O["radius"] * (1.55 if red else 1.0)
+            base = self.elapsed * O["speed"] * (1.7 if red else 1.0)
+            orbs = [(p.x + math.cos(base + i * TAU / n) * rad, p.y - 16 + math.sin(base + i * TAU / n) * rad)
                     for i in range(n)]
             t = self.elapsed
             for m in self.mobs:
-                if m.dead or t - p.orbit_hits.get(m.id, -9) < O["hit_cd"]:
+                if m.dead or t - p.orbit_hits.get(m.id, -9) < O["hit_cd"] * (0.65 if red else 1.0):
                     continue
-                if abs(m.x - p.x) > O["radius"] + 60 or abs(m.y - p.y) > O["radius"] + 60:
+                if abs(m.x - p.x) > rad + 60 or abs(m.y - p.y) > rad + 60:
                     continue
                 for ox, oy in orbs:
                     if math.hypot(m.x - ox, m.y - oy) < O["hit_r"] + m.r:
                         p.orbit_hits[m.id] = t
-                        self.hurt_mob(m, p.atk * O["mult"], p)
+                        self.hurt_mob(m, p.atk * O["mult"] * (1.9 if red else 1.0), p, crit=red)
                         break
             if len(p.orbit_hits) > 300:
                 p.orbit_hits = {k: v for k, v in p.orbit_hits.items() if t - v < 1}
@@ -745,49 +779,53 @@ class Game:
         if lv:
             p.zap_t -= dt
             if p.zap_t <= 0:
-                p.zap_t = C.ZAP["every"][lv - 1]
+                red = "zap" in p.red_evos
+                p.zap_t = 0.85 if red else C.ZAP["every"][min(lv, 3) - 1]
                 near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < C.ZAP["range"]]
-                for m in random.sample(near, min(len(near), C.ZAP["count"][lv - 1])):
+                for m in random.sample(near, min(len(near), 6 if red else C.ZAP["count"][min(lv, 3) - 1])):
                     self.fx.append(dict(k="zap", x=int(m.x), y=int(m.y)))
-                    self.hurt_mob(m, p.atk * C.ZAP["mult"], p)
+                    self.hurt_mob(m, p.atk * C.ZAP["mult"] * (1.6 if red else 1.0), p, crit=red)
         lv = u.get("nova", 0)
         if lv:
             p.nova_t -= dt
             if p.nova_t <= 0:
-                p.nova_t = C.NOVA["every"]
-                r = C.NOVA["radius"][lv - 1]
+                red = "nova" in p.red_evos
+                p.nova_t = 2.4 if red else C.NOVA["every"]
+                r = 285 if red else C.NOVA["radius"][min(lv, 3) - 1]
                 for m in self.mobs:
                     if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < r + m.r:
-                        m.slow = C.NOVA["slow"]
-                        self.hurt_mob(m, p.atk * C.NOVA["mult"][lv - 1], p)
+                        m.slow = C.NOVA["slow"] * (1.6 if red else 1.0)
+                        self.hurt_mob(m, p.atk * C.NOVA["mult"][min(lv, 3) - 1] * (1.7 if red else 1.0), p, crit=red)
                 self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=r))
         # ---- 5 new upgrade skills ----
         lv = u.get("blade", 0)
         if lv:
             p.blade_t -= dt
             if p.blade_t <= 0:
-                p.blade_t = C.BLADE["every"][lv - 1]
+                red = "blade" in p.red_evos
+                p.blade_t = 1.05 if red else C.BLADE["every"][min(lv, 3) - 1]
                 tgt = min((m for m in self.mobs if not m.dead), key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
                 base_a = math.atan2(tgt.y - p.y, tgt.x - p.x) if tgt else p.a
-                cnt = C.BLADE["count"][lv - 1]
+                cnt = 5 if red else C.BLADE["count"][min(lv, 3) - 1]
                 for i in range(cnt):
                     a = base_a + (i - (cnt - 1) / 2) * 0.28
                     self.proj.append(dict(id=self.new_id(), k="blade", x=p.x, y=p.y, vx=math.cos(a) * C.BLADE["speed"],
-                                          vy=math.sin(a) * C.BLADE["speed"], life=C.BLADE["life"], r=16,
-                                          dmg=p.atk * C.BLADE["mult"], owner=p, pierce=6, hit=set(), splash=0, a=a))
+                                          vy=math.sin(a) * C.BLADE["speed"], life=C.BLADE["life"], r=20 if red else 16,
+                                          dmg=p.atk * C.BLADE["mult"] * (1.9 if red else 1.0), owner=p, pierce=10 if red else 6, hit=set(), splash=0, crit=red, a=a))
         lv = u.get("boom", 0)
         if lv:
             p.boom_t -= dt
             if p.boom_t <= 0:
-                p.boom_t = C.BOOMERANG["every"][lv - 1]
+                red = "boom" in p.red_evos
+                p.boom_t = 1.2 if red else C.BOOMERANG["every"][min(lv, 3) - 1]
                 tgt = min((m for m in self.mobs if not m.dead), key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
                 base_a = math.atan2(tgt.y - p.y, tgt.x - p.x) if tgt else p.a
-                cnt = C.BOOMERANG["count"][lv - 1]
+                cnt = 5 if red else C.BOOMERANG["count"][min(lv, 3) - 1]
                 for i in range(cnt):
                     a = base_a + i * TAU / cnt
                     self.proj.append(dict(id=self.new_id(), k="boom", x=p.x, y=p.y, vx=math.cos(a) * C.BOOMERANG["speed"],
                                           vy=math.sin(a) * C.BOOMERANG["speed"], life=C.BOOMERANG["life"], T=C.BOOMERANG["life"],
-                                          r=14, dmg=p.atk * C.BOOMERANG["mult"], owner=p, pierce=20, hit=set(), splash=0, ret=True, a=a))
+                                          r=16 if red else 14, dmg=p.atk * C.BOOMERANG["mult"] * (1.8 if red else 1.0), owner=p, pierce=20, hit=set(), splash=0, ret=True, crit=red, a=a))
         lv = u.get("star", 0)
         if lv:
             p.star_t -= dt
@@ -1617,7 +1655,9 @@ class Game:
         p.score += m.score
         xp = 18 if m.elite else C.XP.get(m.k, 1)
         if m.elite:
-            self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=0, h=3, life=C.GEM_LIFE))
+            # Survivor.io Elite drops a Lucky Supply Chest (h=5) -> free upgrade + bonus gold!
+            self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=50, h=5, life=C.GEM_LIFE))
+            self.coins.append(dict(id=self.new_id(), x=m.x + 28, y=m.y, v=0, h=3, life=C.GEM_LIFE))
         if m.boss:
             for q in self.players.values():
                 self.gain_xp(q, xp)
@@ -2240,6 +2280,32 @@ class Game:
                     elif h == 3:
                         self.magnet_pull = p.id
                         self.fx.append(dict(k="magnet", id=p.id, x=int(p.x), y=int(p.y)))
+                    elif h == 4:  # Survivor.io Supply Crate -> Meat / Magnet / Screen-Clear Bomb / Gold!
+                        roll = random.random()
+                        if roll < 0.30:
+                            amt = min(p.mhp - p.hp, p.mhp * 0.50)
+                            p.hp += amt
+                            self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                            self.fx.append(dict(k="banner", text="🍖 Thùng Tiếp Tế: Thịt Hồi 50% Máu!", small=1))
+                        elif roll < 0.55:
+                            self.magnet_pull = p.id
+                            self.fx.append(dict(k="magnet", id=p.id, x=int(p.x), y=int(p.y)))
+                            self.fx.append(dict(k="banner", text="🧲 Thùng Tiếp Tế: Nam Châm Hút Toàn Bản Đồ!", small=1))
+                        elif roll < 0.80:
+                            for m in self.mobs:
+                                if not m.dead and not m.boss and math.hypot(m.x - p.x, m.y - p.y) < 750:
+                                    self.hurt_mob(m, m.mhp * 2, p, crit=True)
+                            self.fx.append(dict(k="boom", x=int(p.x), y=int(p.y), r=420, big=1))
+                            self.fx.append(dict(k="banner", text="💣 BOM HỦY DIỆT! Quét sạch quái xung quanh!", small=1))
+                            self.shake = max(self.shake, 0.45)
+                        else:
+                            p.gold += 80 * p.goldf
+                            self.fx.append(dict(k="banner", text="💰 Thùng Tiếp Tế: +80 Vàng!", small=1))
+                    elif h == 5:  # Elite Lucky Chest -> Free Upgrade + Gold!
+                        p.gold += c["v"] * p.goldf
+                        p.pending.append(self.roll_upgrades(p))
+                        self.fx.append(dict(k="lvl", id=p.id, lv=p.lvl))
+                        self.fx.append(dict(k="banner", text="🎁 Rương Tinh Anh: +1 Lõi Miễn Phí & Vàng!", small=1))
                         self.fx.append(dict(k="banner", text=f"{p.name} nhặt Lõi Nam Châm! Hút toàn bộ kinh nghiệm!", small=1))
                     else:
                         p.gold += c["v"] * p.goldf

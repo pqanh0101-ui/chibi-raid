@@ -315,6 +315,18 @@ UP_SHOCKWAVE = dict(every=[4.5, 3.6, 2.8], radius=[140, 170, 200], mult=[1.8, 2.
 UP_CHAINCRIT = dict(every=[5.5, 4.4, 3.4], hits=[3, 4, 5], radius=300, mult=[1.4, 1.6, 1.85])
 UP_TIMESTOP = dict(every=[9.5, 8.0, 6.5], dur=[1.8, 2.2, 2.6], radius=[165, 195, 225], mult=[2.0, 2.5, 3.0])
 
+# Survivor.io-style Skill + Passive -> Red Weapon Evolution (Đột Phá Vũ Khí Đỏ!)
+EVO_RECIPES = {
+    "orbit":     ("spd",    "Vòng Lửa Phượng Hoàng", "Cầu lửa xoay siêu tốc không ngừng & rộng gấp đôi"),
+    "zap":       ("cdr",    "Thiên Lôi Tận Thế",     "Liên tục giáng 6 tia sét chí mạng xuống quái gần"),
+    "blade":     ("dmg",    "Vô Cực Kiếm Khí",       "Bắn 5 luồng kiếm khí khổng lồ xuyên thấu toàn bộ"),
+    "boom":      ("crit",   "Phi Tiêu Tử Thần",      "Ném 5 phi tiêu chí mạng 100% xoay liên hoàn"),
+    "blackhole": ("magnet", "Siêu Hố Đen Vũ Trụ",    "Mở hố đen khổng lồ hút & nghiền nát cả bản đồ"),
+    "drone":     ("aspd",   "Pháo Đài Tự Động MK-II","Triệu hồi tháp pháo xả đạn liên thanh cực nhanh"),
+    "vamp":      ("steal",  "Huyết Đế Thôn Thiên",   "Hút máu 7 mục tiêu cùng lúc & hồi cực nhiều máu"),
+    "nova":      ("hp",     "Kỷ Băng Hà Vĩnh Cửu",   "Nổ băng diện rộng liên tục đóng băng đàn quái"),
+}
+
 # ---------------- Cinematics ----------------
 BOSS_INTRO_TIME = 3.2     # the match freezes while the camera shows the boss arriving
 BOSS_DOWN_TIME = 1.8      # slow motion after the boss dies
