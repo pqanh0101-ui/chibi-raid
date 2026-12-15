@@ -217,7 +217,7 @@ function drawHairFront(ctx, char, hair, t) {
 // ---------------------------------------------------------------- chibi
 // o: {char, hair, a (aim angle), t (time), moving, atkT (0..1 swing), weapon (rarity), armor (rarity), hurt, alpha}
 ART.drawChibi = function (ctx, x, y, s, o) {
-  const st = ART.CHAR_STYLE[o.char] || ART.CHAR_STYLE.sword;
+  const st = o.style || ART.CHAR_STYLE[o.char] || ART.CHAR_STYLE.sword;
   const hair = o.hair || st.hair;
   const t = o.t || 0;
   const bob = o.moving ? Math.abs(Math.sin(t * 12)) * 2.5 : Math.sin(t * 3) * 0.8;
@@ -227,6 +227,14 @@ ART.drawChibi = function (ctx, x, y, s, o) {
   ctx.translate(x, y);
   ctx.scale(s, s);
   if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  // S / SS / SSS hero aura ring!
+  if (o.rankIdx >= 5) {
+    const ac = o.rankIdx === 7 ? '#ff4f8b' : o.rankIdx === 6 ? '#ff6b6b' : '#ffd43b';
+    ctx.save(); ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha) * (0.35 + Math.sin(t * 6) * 0.12);
+    ctx.strokeStyle = ac; ctx.lineWidth = 3; ctx.shadowColor = ac; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.ellipse(0, 1, 24, 9, 0, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
   ellipse(ctx, 0, 1, 17, 6, 'rgba(0,0,0,.22)');
   ctx.translate(0, -bob);
 
@@ -597,11 +605,29 @@ ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0) {
     ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(-6, -20); ctx.lineTo(0, -28); ctx.lineTo(6, -20); ctx.lineTo(6, 6); ctx.closePath();
     ctx.fillStyle = shade(c, 0.6); ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -22); ctx.stroke();
-  } else {
+  } else if (slot === 'armor') {
     ctx.beginPath(); ctx.moveTo(-22, -16); ctx.lineTo(-10, -22); ctx.quadraticCurveTo(0, -14, 10, -22); ctx.lineTo(22, -16); ctx.lineTo(18, -2); ctx.lineTo(13, -4); ctx.lineTo(14, 22); ctx.lineTo(-14, 22); ctx.lineTo(-13, -4); ctx.lineTo(-18, -2); ctx.closePath();
     ctx.fillStyle = shade(c, 0.55); ctx.fill();
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(5, 3); ctx.lineTo(0, 10); ctx.lineTo(-5, 3); ctx.closePath(); ctx.fill();
+  } else if (slot === 'helmet') {
+    ctx.fillStyle = shade(c, 0.55); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 2, 20, Math.PI, 0); ctx.lineTo(20, 14); ctx.lineTo(10, 14); ctx.lineTo(10, 4); ctx.lineTo(-10, 4); ctx.lineTo(-10, 14); ctx.lineTo(-20, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; rr(ctx, -3, -22, 6, 22, 2); ctx.fill();
+  } else if (slot === 'boots') {
+    ctx.fillStyle = shade(c, 0.55); ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-14, -20); ctx.lineTo(4, -20); ctx.lineTo(4, 2); ctx.lineTo(20, 6); ctx.quadraticCurveTo(22, 18, 12, 18); ctx.lineTo(-14, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-14, -14, 18, 5);
+  } else if (slot === 'ring') {
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(0, 4, 15, 0, 7); ctx.stroke();
+    ctx.fillStyle = shade(c, 0.4); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(9, -12); ctx.lineTo(0, -4); ctx.lineTo(-9, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else { // amulet
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, -6, 16, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(0, 8, 13, 0, 7); ctx.fill();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(7, 8); ctx.lineTo(0, 17); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
 };

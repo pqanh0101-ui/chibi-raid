@@ -15,6 +15,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
+import heroes as H  # noqa: E402
 import br_config as B  # noqa: E402
 from br_game import BRGame  # noqa: E402
 from game import Game  # noqa: E402
@@ -39,6 +40,7 @@ class Client:
         next_pid[0] += 1
         self.acc = None
         self.char = "sword"
+        self.hero_id = None
         self.hair = None   # None = the character's own hair colour
         self.closed = False
 
@@ -107,7 +109,7 @@ def lobby_info():
 
 
 def send_profile(c):
-    c.send(dict(t="profile", profile=Store.profile(c.acc), char=c.char, hair=c.hair))
+    c.send(dict(t="profile", profile=Store.profile(c.acc), char=c.char, hero=c.hero_id, hair=c.hair))
 
 
 def handle(c, msg):
@@ -157,9 +159,14 @@ def handle(c, msg):
             game.pick_upgrade(p, msg.get("i"))
     elif t == "setchar":
         if c.pid not in game.players:
-            if msg.get("char") in C.CHARACTERS:
+            hid = msg.get("hero")
+            if hid and hid in H.GACHA_HEROES and hid in c.acc.get("heroes", {}):
+                c.hero_id = hid
+                c.char = H.GACHA_HEROES[hid]["cls"]
+            elif msg.get("char") in C.CHARACTERS:
+                c.hero_id = None
                 c.char = msg["char"]
-            if msg.get("hair") in HAIR_COLORS or msg.get("hair") is None:
+            if "hair" in msg and (msg.get("hair") in HAIR_COLORS or msg.get("hair") is None):
                 c.hair = msg.get("hair")
             send_profile(c)
     elif t == "join":
@@ -177,7 +184,8 @@ def handle(c, msg):
             level = max(0, min(level, c.acc.get("unlock", 1) - 1, len(C.BOSSES) - 1))
         inv = {it["uid"]: it for it in c.acc["inv"]}
         look = [inv[c.acc["eq"][s]]["r"] if c.acc["eq"].get(s) in inv else -1 for s in ("weapon", "armor")]
-        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level)
+        hm = Store.hero_mult(c.acc, c.hero_id)
+        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level, c.hero_id, hm)
         c.send(dict(t="joined"))
         broadcast_lobby()
     elif t == "br_join":
@@ -230,6 +238,13 @@ def handle(c, msg):
             c.send(dict(t="err", msg=err))
         else:
             c.send(dict(t="gacha", items=items))
+            send_profile(c)
+    elif t == "gacha_hero":
+        pulls, err = store.gacha_hero(c.acc, msg.get("n"), bool(msg.get("ticket")))
+        if err:
+            c.send(dict(t="err", msg=err))
+        else:
+            c.send(dict(t="gacha_hero", pulls=pulls))
             send_profile(c)
     elif t == "lb":
         c.send(dict(t="lb", allTime=store.lb["allTime"], lastMatch=store.lb["lastMatch"]))

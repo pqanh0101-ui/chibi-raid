@@ -8,7 +8,7 @@ const TOUCH = Q.has('touch') || matchMedia('(pointer: coarse)').matches || 'onto
 
 const st = {
   ws: null, connected: false, id: null, cfg: null, brcfg: null, hairs: [],
-  profile: null, char: localStorage.getItem('cr_char') || 'sword', hair: localStorage.getItem('cr_hair') || null,
+  profile: null, char: localStorage.getItem('cr_char') || 'sword', hero: null, hair: localStorage.getItem('cr_hair') || null,
   bossLv: +localStorage.getItem('cr_boss') || 1, mode: localStorage.getItem('cr_mode') || 'raid',
   lobby: null, lobbyRecv: 0, screen: 'login', lb: null, selItem: null,
 };
@@ -49,7 +49,7 @@ function onMsg(m) {
     }
     case 'profile': {
       const first = !st.profile;
-      st.profile = m.profile; st.char = m.char; st.hair = m.hair;
+      st.profile = m.profile; st.char = m.char; st.hero = m.hero || null; st.hair = m.hair;
       const tk = tokens(); tk[m.profile.name.toLowerCase()] = st.token;
       localStorage.setItem('cr_tokens', JSON.stringify(tk));
       localStorage.setItem('cr_name', m.profile.name);
@@ -67,6 +67,7 @@ function onMsg(m) {
     case 'br_results': showBRResults(m.res); break;
     case 'back': if (st.screen === 'game' || st.screen === 'br') showScreen('lobby'); if (BOT) setTimeout(() => send({ t: 'join' }), 1500); break;
     case 'gacha': showGacha(m.items); break;
+    case 'gacha_hero': showHeroGacha(m.pulls); break;
     case 'lb': st.lb = m; renderLB(); break;
     case 'toast': toast(m.msg); break;
     case 'err':
@@ -112,22 +113,29 @@ function drawLoginArt(t) {
 const fmt = n => Math.round(n).toLocaleString('vi-VN');
 function gearStats(p) {
   const s = { atk: 0, hp: 0, crit: 0, spd: 0, cdr: 0, gold: 0 };
-  if (!p) return s;
-  for (const slot of ['weapon', 'armor']) {
+  const C = st.cfg;
+  if (!p || !C) return s;
+  for (const slot in C.gearSlots) {
     const it = p.inv.find(i => i.uid === p.eq[slot]);
     if (!it) continue;
-    s[slot === 'weapon' ? 'atk' : 'hp'] += it.main;
+    s[C.gearSlots[slot].stat] += it.main;
     for (const k in it.subs) s[k] += it.subs[k];
   }
   return s;
+}
+function heroMult(p, hid) {
+  const C = st.cfg;
+  if (!hid || !C || !C.heroes[hid]) return 1;
+  const stars = (p && p.heroes && p.heroes[hid]) || 1;
+  return C.heroes[hid].mult * (1 + 0.1 * Math.max(0, stars - 1));
 }
 function eqRarity(slot) {
   const p = st.profile; if (!p) return -1;
   const it = p.inv.find(i => i.uid === p.eq[slot]); return it ? it.r : -1;
 }
 function itemStatText(it) {
-  const C = st.cfg;
-  let s = `+${it.main}% ${it.slot === 'weapon' ? 'Công' : 'Máu'}`;
+  const C = st.cfg, sd = C.gearSlots[it.slot] || { statName: 'Chỉ số' };
+  let s = `+${it.main}% ${sd.statName}`;
   for (const k in it.subs) s += ` · +${it.subs[k]}% ${C.substats[k].name}`;
   return s;
 }
@@ -152,10 +160,35 @@ function renderLobby() {
     }
   }
   for (const d of grid.children) {
-    d.classList.toggle('sel', d.dataset.k === st.char);
+    d.classList.toggle('sel', !st.hero && d.dataset.k === st.char);
     const ctx = d.querySelector('canvas').getContext('2d');
     ctx.clearRect(0, 0, 192, 192);
-    ART.drawChibi(ctx, 96, 170, 2.3, { char: d.dataset.k, hair: d.dataset.k === st.char ? st.hair : null, t: 0.3, a: 0.4 });
+    ART.drawChibi(ctx, 96, 170, 2.3, { char: d.dataset.k, hair: (!st.hero && d.dataset.k === st.char) ? st.hair : null, t: 0.3, a: 0.4 });
+  }
+  // 50 gacha heroes collection
+  const owned = p.heroes || {};
+  $('myHeroesTab').textContent = `🌟 Tướng Gacha (${Object.keys(owned).length}/50)`;
+  const hg = $('heroGrid');
+  if (!hg.children.length) {
+    const list = Object.values(C.heroes).sort((a, b) => b.rankIdx - a.rankIdx || a.id.localeCompare(b.id));
+    for (const h of list) {
+      const d = document.createElement('div');
+      d.className = 'char-card'; d.dataset.h = h.id;
+      d.innerHTML = `<span class="rank-badge" style="background:${h.color}">${h.rank}</span><span class="star-badge"></span><canvas width="192" height="192"></canvas><b>${h.name}</b><small>${C.characters[h.cls].name}</small>`;
+      d.onclick = () => {
+        if (!(st.profile.heroes && st.profile.heroes[h.id])) return toast('Chưa sở hữu tướng này — hãy vào Triệu Hồi Tướng!');
+        send({ t: 'setchar', hero: h.id, hair: null });
+      };
+      const ctx = d.querySelector('canvas').getContext('2d');
+      ART.drawChibi(ctx, 96, 170, 2.3, { char: h.cls, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.4 });
+      hg.appendChild(d);
+    }
+  }
+  for (const d of hg.children) {
+    const stars = owned[d.dataset.h] || 0;
+    d.classList.toggle('locked', !stars);
+    d.classList.toggle('sel', st.hero === d.dataset.h);
+    d.querySelector('.star-badge').textContent = stars ? '★' + stars : '🔒';
   }
   // hair swatches
   const hr = $('hairRow');
@@ -164,32 +197,38 @@ function renderLobby() {
       const s = document.createElement('div');
       s.className = 'hair'; s.style.background = h || 'conic-gradient(#ff7a59,#ffd166,#8ce99a,#7bdff2,#b388ff,#ff8fab,#ff7a59)'; s.dataset.h = h;
       s.title = h ? '' : 'Màu gốc của nhân vật';
-      s.onclick = () => { send({ t: 'setchar', char: st.char, hair: h || null }); localStorage.setItem('cr_hair', h); };
+      s.onclick = () => { send({ t: 'setchar', char: st.char, hero: st.hero, hair: h || null }); localStorage.setItem('cr_hair', h); };
       hr.appendChild(s);
     }
   }
   for (const s of hr.children) s.classList.toggle('sel', s.dataset.h === (st.hair || ''));
   // hero info
-  const ch = C.characters[st.char], g = gearStats(p);
-  $('heroName').textContent = ch.name; $('heroHero').textContent = '· ' + ch.hero;
-  $('heroRole').textContent = ch.role; $('heroDesc').textContent = ch.desc;
-  const hp = ch.hp * (1 + g.hp / 100), atk = ch.atk * (1 + g.atk / 100), spd = ch.speed * (1 + g.spd / 100), crit = ch.crit * 100 + g.crit;
+  const ch = C.characters[st.char], g = gearStats(p), gh = st.hero ? C.heroes[st.hero] : null;
+  const hm = heroMult(p, st.hero);
+  $('heroName').textContent = gh ? gh.name : ch.name;
+  $('heroHero').textContent = gh ? `· Hạng ${gh.rank} ★${owned[gh.id] || 1} (x${hm.toFixed(2)})` : '· ' + ch.hero;
+  $('heroRole').textContent = gh ? `${ch.name} · ${ch.role}` : ch.role;
+  $('heroDesc').textContent = ch.desc;
+  const hp = ch.hp * hm * (1 + g.hp / 100), atk = ch.atk * hm * (1 + g.atk / 100), spd = ch.speed * (1 + g.spd / 100), crit = ch.crit * 100 + g.crit;
   const row = (n, v, max, txt) => `<span>${n}</span><div class="bar"><div style="width:${Math.min(100, v / max * 100)}%"></div></div><span>${txt}</span>`;
-  $('heroStats').innerHTML = row('Máu', hp, 400, fmt(hp)) + row('Công', atk, 45, atk.toFixed(1)) + row('Tốc chạy', spd, 320, fmt(spd)) +
-    row('Chí mạng', crit, 60, crit.toFixed(0) + '%') + (g.cdr ? row('Giảm hồi', g.cdr, 40, g.cdr + '%') : '') + (g.gold ? row('Nhặt vàng', g.gold, 60, '+' + g.gold + '%') : '');
+  $('heroStats').innerHTML = row('Máu', hp, 800, fmt(hp)) + row('Công', atk, 110, atk.toFixed(1)) + row('Tốc chạy', spd, 340, fmt(spd)) +
+    row('Chí mạng', crit, 75, crit.toFixed(0) + '%') + (g.cdr ? row('Giảm hồi', g.cdr, 55, g.cdr + '%') : '') + (g.gold ? row('Nhặt vàng', g.gold, 60, '+' + g.gold + '%') : '');
   $('heroAtk').textContent = ch.attack.name;
   $('heroSkill').innerHTML = `<b style="color:#ff4f8b">${ch.skill.name}</b> (${ch.skill.cd}s) — ${ch.skill.desc}`;
   $('heroSkill2').innerHTML = `<b style="color:#5c7cfa">${ch.skill2.name}</b> (${ch.skill2.cd}s) — ${ch.skill2.desc}`;
-  // equipment slots
-  for (const [slot, el, label] of [['weapon', 'slotWeapon', 'Vũ khí'], ['armor', 'slotArmor', 'Giáp']]) {
-    const it = p.inv.find(i => i.uid === p.eq[slot]);
-    const box = $(el);
+  // 6 equipment slots
+  const eqBox = $('equipGrid');
+  eqBox.innerHTML = '';
+  for (const slot in C.gearSlots) {
+    const sd = C.gearSlots[slot], it = p.inv.find(i => i.uid === p.eq[slot]);
+    const cell = document.createElement('div'); cell.className = 'equip-slot';
     if (it) {
-      box.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${C.rarities[it.r].color}">${it.name}</b><br>${itemStatText(it)}</div>`;
-      ART.drawItemIcon(box.querySelector('canvas').getContext('2d'), slot, it.r, 96);
-    } else box.innerHTML = `<div class="muted">${label}: chưa trang bị<br><small>Quay gacha để nhận đồ!</small></div>`;
+      cell.innerHTML = `<canvas width="76" height="76"></canvas><div><b style="color:${C.rarities[it.r].color}">${it.name}</b><br>+${it.main}% ${sd.statName}</div>`;
+      ART.drawItemIcon(cell.querySelector('canvas').getContext('2d'), slot, it.r, 76);
+    } else cell.innerHTML = `<div class="muted"><b>${sd.name}</b><br>Trống</div>`;
+    eqBox.appendChild(cell);
   }
-  // gacha
+  // gear gacha
   $('rates').innerHTML = C.rarities.map(r => {
     const tot = C.rarities.reduce((a, b) => a + b.weight, 0);
     return `<div style="background:${r.color}">${r.name}<br>${(r.weight / tot * 100).toFixed(1)}%</div>`;
@@ -198,6 +237,13 @@ function renderLobby() {
   $('g1c').textContent = `${C.gachaCost1} vàng`; $('g10c').textContent = `${C.gachaCost10} vàng`;
   $('g1').disabled = p.gold < C.gachaCost1; $('g10').disabled = p.gold < C.gachaCost10;
   $('t1').disabled = p.tickets < 1; $('t10').disabled = p.tickets < 10;
+  // hero gacha (E..SSS)
+  const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
+  $('heroRates').innerHTML = C.heroRanks.map(r => `<div style="background:${r.color}">${r.rank}<br>${(r.weight / htot * 100).toFixed(1)}%</div>`).join('');
+  $('heroPityTxt').textContent = `Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
+  $('hg1c').textContent = `${C.heroCost1} vàng`; $('hg10c').textContent = `${C.heroCost10} vàng`;
+  $('hg1').disabled = p.gold < C.heroCost1; $('hg10').disabled = p.gold < C.heroCost10;
+  $('ht1').disabled = p.tickets < 1; $('ht10').disabled = p.tickets < 10;
   renderInventory();
   renderBossSel();
   updateMatchState();
@@ -283,7 +329,7 @@ function renderInventory() {
   const det = $('invDetail');
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
-  det.innerHTML = `<b style="color:${C.rarities[it.r].color};font-size:16px">${it.name}</b> <small>(${C.rarities[it.r].name} · ${it.slot === 'weapon' ? 'Vũ khí' : 'Giáp'})</small><br>${itemStatText(it)}<br>
+  det.innerHTML = `<b style="color:${C.rarities[it.r].color};font-size:16px">${it.name}</b> <small>(${C.rarities[it.r].name} · ${(C.gearSlots[it.slot] || {}).name || it.slot})</small><br>${itemStatText(it)}<br>
     <button class="btn tiny" id="eqBtn">${isEq ? 'Tháo ra' : 'Trang bị'}</button>
     ${isEq ? '' : `<button class="btn tiny gold" id="salBtn">Phân giải (+${C.rarities[it.r].salvage} vàng)</button>`}`;
   $('eqBtn').onclick = () => send({ t: 'equip', uid: it.uid });
@@ -332,6 +378,20 @@ $('g1').onclick = () => send({ t: 'gacha', n: 1 });
 $('g10').onclick = () => send({ t: 'gacha', n: 10 });
 $('t1').onclick = () => send({ t: 'gacha', n: 1, ticket: 1 });
 $('t10').onclick = () => send({ t: 'gacha', n: 10, ticket: 1 });
+$('hg1').onclick = () => send({ t: 'gacha_hero', n: 1 });
+$('hg10').onclick = () => send({ t: 'gacha_hero', n: 10 });
+$('ht1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: 1 });
+$('ht10').onclick = () => send({ t: 'gacha_hero', n: 10, ticket: 1 });
+document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-ctab]').forEach(x => x.classList.toggle('active', x === b));
+  $('charGrid').classList.toggle('hidden', b.dataset.ctab !== 'base');
+  $('heroGrid').classList.toggle('hidden', b.dataset.ctab !== 'gacha');
+});
+document.querySelectorAll('[data-gtab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-gtab]').forEach(x => x.classList.toggle('active', x === b));
+  $('gachaGear').classList.toggle('hidden', b.dataset.gtab !== 'gear');
+  $('gachaHero').classList.toggle('hidden', b.dataset.gtab !== 'hero');
+});
 
 // animated lobby canvases
 function lobbyAnim(t) {
@@ -340,7 +400,8 @@ function lobbyAnim(t) {
     const c = $('heroCanvas'), ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
     const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
-    ART.drawChibi(ctx, 115, 184, 2.75, { char: st.char, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
+    const gh = st.hero ? st.cfg.heroes[st.hero] : null;
+    ART.drawChibi(ctx, 115, 184, 2.75, { char: st.char, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
     const g = $('gachaArt'), gx = g.getContext('2d');
     const grd = gx.createLinearGradient(0, 0, g.width, g.height);
     grd.addColorStop(0, '#5f3dc4'); grd.addColorStop(0.5, '#d6336c'); grd.addColorStop(1, '#f59f00');
@@ -349,6 +410,18 @@ function lobbyAnim(t) {
     for (let i = 0; i < 12; i++) { gx.save(); gx.translate(280, 65); gx.rotate(t * 0.3 + i * Math.PI / 6); gx.beginPath(); gx.moveTo(0, 0); gx.lineTo(-10, -200); gx.lineTo(10, -200); gx.fill(); gx.restore(); }
     gx.restore();
     drawBannerIcons(gx, t);
+    // hero gacha banner (showcasing the 3 SSS heroes!)
+    const hg = $('heroGachaArt'), hgx = hg.getContext('2d');
+    const hgrd = hgx.createLinearGradient(0, 0, hg.width, hg.height);
+    hgrd.addColorStop(0, '#1a1426'); hgrd.addColorStop(0.5, '#7048e8'); hgrd.addColorStop(1, '#ff4f8b');
+    hgx.fillStyle = hgrd; hgx.fillRect(0, 0, hg.width, hg.height);
+    hgx.save(); hgx.globalAlpha = 0.22; hgx.fillStyle = '#ffe066';
+    for (let i = 0; i < 10; i++) { hgx.save(); hgx.translate(250, 60); hgx.rotate(-t * 0.35 + i * Math.PI / 5); hgx.beginPath(); hgx.moveTo(0, 0); hgx.lineTo(-12, -200); hgx.lineTo(12, -200); hgx.fill(); hgx.restore(); }
+    hgx.restore();
+    ['h48', 'h49', 'h50'].forEach((hid, i) => {
+      const hh = st.cfg.heroes[hid];
+      if (hh) ART.drawChibi(hgx, 180 + i * 72, 108, 1.3, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
+    });
     updateMatchState();
   }
   requestAnimationFrame(ts => lobbyAnim(ts / 1000));
@@ -360,8 +433,8 @@ function icon(slot, r) {
   return iconCache[k];
 }
 function drawBannerIcons(gx, t) {
-  const list = [['weapon', 4], ['armor', 3], ['weapon', 3], ['armor', 4], ['weapon', 2]];
-  list.forEach(([s, r], i) => gx.drawImage(icon(s, r), 170 + i * 37, 22 + Math.sin(t * 2 + i) * 6, 48, 48));
+  const list = [['weapon', 4], ['armor', 3], ['helmet', 4], ['boots', 3], ['ring', 4], ['amulet', 3]];
+  list.forEach(([s, r], i) => gx.drawImage(icon(s, r), 130 + i * 37, 20 + Math.sin(t * 2 + i) * 6, 44, 44));
 }
 
 // ======================================================================= gacha overlay
@@ -385,6 +458,29 @@ function showGacha(items) {
     const f = document.createElement('div'); f.className = 'flash'; f.style.background = C.rarities[best].color;
     document.body.appendChild(f); setTimeout(() => f.remove(), 900);
   }, 300 + items.length * 170);
+  $('gachaOverlay').classList.remove('hidden');
+}
+function showHeroGacha(pulls) {
+  const C = st.cfg, box = $('gachaCards');
+  box.innerHTML = '';
+  $('gachaTitle').textContent = pulls.length > 1 ? '🌟 Kết quả Triệu Hồi x10' : '🌟 Kết quả Triệu Hồi Tướng';
+  pulls.forEach((pl, i) => {
+    const h = C.heroes[pl.id];
+    const d = document.createElement('div');
+    d.className = 'gcard r' + (h.rankIdx >= 6 ? 4 : h.rankIdx >= 5 ? 3 : 2);
+    d.style.setProperty('--rc', h.color);
+    const sub = pl.isNew ? '✨ MỚI!' : pl.dupGold ? `Trùng (+${pl.dupGold} vàng)` : `Nâng lên ★${pl.stars}!`;
+    d.innerHTML = `<div class="back">★</div><div class="front"><canvas width="144" height="144"></canvas><div class="rname">Hạng ${h.rank} · x${h.mult}</div><div class="iname">${h.name}</div><div class="istat">${C.characters[h.cls].name} · ${sub}</div></div>`;
+    const ctx = d.querySelector('canvas').getContext('2d');
+    ART.drawChibi(ctx, 72, 130, 1.75, { char: h.cls, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.35 });
+    box.appendChild(d);
+    setTimeout(() => d.classList.add('flip'), 300 + i * 170);
+  });
+  const best = Math.max(...pulls.map(pl => C.heroes[pl.id].rankIdx));
+  if (best >= 5) setTimeout(() => {
+    const f = document.createElement('div'); f.className = 'flash'; f.style.background = C.heroRanks[best].color;
+    document.body.appendChild(f); setTimeout(() => f.remove(), 900);
+  }, 300 + pulls.length * 170);
   $('gachaOverlay').classList.remove('hidden');
 }
 $('gachaClose').onclick = () => $('gachaOverlay').classList.add('hidden');
@@ -830,8 +926,9 @@ const G = (() => {
       }
     };
     drawOrbs(false);
+    const gh = p.hid ? C.heroes[p.hid] : null;
     ART.drawChibi(ctx, d.x, d.y, 1, {
-      char: p.c, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
+      char: p.c, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
       hurt: p.f & 16, alpha: blink ? 0.45 : 1, seed: p.i,
     });
     drawOrbs(true);

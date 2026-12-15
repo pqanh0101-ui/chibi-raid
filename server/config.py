@@ -263,6 +263,14 @@ SUBSTATS = {  # (min, max) percent per roll
     "cdr":  dict(name="Giảm hồi chiêu", range=(4, 9)),
     "gold": dict(name="Nhặt vàng", range=(8, 20)),
 }
+GEAR_SLOTS = {
+    "weapon": dict(name="Vũ Khí",     stat="atk",  statName="Công",           scale=1.0),
+    "armor":  dict(name="Giáp",       stat="hp",   statName="Máu",            scale=1.0),
+    "helmet": dict(name="Mũ",         stat="hp",   statName="Máu",            scale=0.65),
+    "boots":  dict(name="Giày",       stat="spd",  statName="Tốc chạy",       scale=0.22),
+    "ring":   dict(name="Nhẫn",       stat="crit", statName="Chí mạng",       scale=0.22),
+    "amulet": dict(name="Dây Chuyền", stat="cdr",  statName="Giảm hồi chiêu", scale=0.18),
+}
 ITEM_NAMES = {
     "weapon": [
         ["Gậy Gỗ", "Dao Đồng", "Cành Liễu"],
@@ -272,21 +280,52 @@ ITEM_NAMES = {
         ["Hỗn Mang Thần Khí", "Tinh Hà Vĩnh Cửu", "Nhật Nguyệt Thần Binh"],
     ],
     "armor": [
-        ["Áo Vải", "Mũ Rơm", "Giáp Da"],
+        ["Áo Vải", "Áo Bông", "Giáp Da"],
         ["Giáp Xích", "Áo Choàng Lam", "Giáp Gỗ Sồi"],
         ["Giáp Hồng Ngọc", "Áo Choàng Sao", "Giáp Lôi Vân"],
         ["Long Lân Giáp", "Hộ Phù Phượng", "Băng Tâm Giáp"],
         ["Hỗn Mang Thần Giáp", "Áo Choàng Tinh Hà", "Thánh Y Nhật Nguyệt"],
     ],
+    "helmet": [
+        ["Mũ Rơm", "Khăn Vải", "Mũ Da"],
+        ["Mũ Sắt", "Mũ Thợ Săn", "Vòng Bạc"],
+        ["Mũ Hồng Ngọc", "Mũ Lôi Điện", "Vương Miện Sao"],
+        ["Mũ Long Lân", "Vương Miện Phượng", "Mũ Băng Tinh"],
+        ["Thần Miện Hỗn Mang", "Mũ Tinh Hà", "Thánh Miện Thái Dương"],
+    ],
+    "boots": [
+        ["Dép Cỏ", "Giày Vải", "Ủng Da"],
+        ["Giày Gió", "Ủng Sắt", "Giày Rừng Xanh"],
+        ["Giày Lôi Phong", "Hài Ánh Trăng", "Giày Hồng Ngọc"],
+        ["Giày Long Tốc", "Hài Phượng Vũ", "Ủng Băng Phong"],
+        ["Thần Hài Tinh Hà", "Giày Hỗn Mang", "Hài Nhật Nguyệt"],
+    ],
+    "ring": [
+        ["Nhẫn Đồng", "Nhẫn Gỗ", "Nhẫn Đá"],
+        ["Nhẫn Bạc", "Nhẫn Mắt Mèo", "Nhẫn Sói"],
+        ["Nhẫn Hồng Ngọc", "Nhẫn Lôi Quang", "Nhẫn Trăng Non"],
+        ["Long Nhẫn", "Nhẫn Phượng Hoàng", "Nhẫn Băng Tâm"],
+        ["Thần Nhẫn Hỗn Mang", "Nhẫn Tinh Hà", "Nhẫn Vĩnh Hằng"],
+    ],
+    "amulet": [
+        ["Bùa Gỗ", "Vòng Hạt", "Mặt Đá"],
+        ["Mặt Bạc", "Bùa Gió", "Dây Ngọc Lam"],
+        ["Dây Hồng Ngọc", "Mặt Lôi Vân", "Ngọc Bội Sao"],
+        ["Long Ngọc Bội", "Hộ Mệnh Phượng", "Trái Tim Băng"],
+        ["Thần Bội Hỗn Mang", "Dây Chuyền Tinh Hà", "Thánh Ấn Thái Dương"],
+    ],
 }
-MAX_CDR = 0.4
-MAX_INVENTORY = 200
+MAX_CDR = 0.55
+MAX_INVENTORY = 250
 
 
 def client_config():
+    import heroes as H
     return dict(
-        characters=CHARACTERS, rarities=RARITIES, substats=SUBSTATS,
+        characters=CHARACTERS, rarities=RARITIES, substats=SUBSTATS, gearSlots=GEAR_SLOTS,
         gachaCost1=GACHA_COST_1, gachaCost10=GACHA_COST_10, pity=PITY_LEGEND,
+        heroes=H.GACHA_HEROES, heroRanks=H.HERO_RANKS,
+        heroCost1=H.HERO_GACHA_COST_1, heroCost10=H.HERO_GACHA_COST_10, heroPity=H.HERO_PITY_S,
         matchTime=0, arena=[ARENA_W, ARENA_H], dash=DASH,
         mobs=list(MOBS.keys()), bosses=BOSSES, pickTimeout=PICK_TIMEOUT,
         placeRewards=PLACE_REWARDS, respawn=RESPAWN_TIME, upgrades=UPGRADES, orbit=ORBIT,

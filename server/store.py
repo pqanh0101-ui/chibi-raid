@@ -6,6 +6,7 @@ import secrets
 import time
 
 import config as C
+import heroes as H
 
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 ACC_FILE = os.path.join(DATA_DIR, "accounts.json")
@@ -54,7 +55,8 @@ class Store:
         acc = self.accounts.get(key)
         if acc is None:
             acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
-                       inv=[], eq={"weapon": None, "armor": None}, pity=0, best=0, matches=0, nextUid=1, unlock=1)
+                       inv=[], eq={k: None for k in C.GEAR_SLOTS}, pity=0, heroPity=0, heroes={},
+                       best=0, matches=0, nextUid=1, unlock=1)
             self.accounts[key] = acc
             self.mark()
         elif acc["token"] != token:
@@ -64,20 +66,31 @@ class Store:
     @staticmethod
     def profile(acc):
         acc.setdefault("unlock", 1)
-        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "best", "matches", "unlock")}
+        acc.setdefault("heroes", {})
+        acc.setdefault("heroPity", 0)
+        for sl in C.GEAR_SLOTS:
+            acc["eq"].setdefault(sl, None)
+        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes", "best", "matches", "unlock")}
 
     @staticmethod
     def gear_stats(acc):
         s = dict(atk=0.0, hp=0.0, crit=0.0, spd=0.0, cdr=0.0, gold=0.0)
         inv = {it["uid"]: it for it in acc["inv"]}
-        for slot in ("weapon", "armor"):
+        for slot, sdef in C.GEAR_SLOTS.items():
             it = inv.get(acc["eq"].get(slot))
             if not it:
                 continue
-            s["atk" if slot == "weapon" else "hp"] += it["main"]
+            s[sdef["stat"]] += it["main"]
             for k, v in it["subs"].items():
                 s[k] += v
         return s
+
+    @staticmethod
+    def hero_mult(acc, hero_id):
+        if not hero_id or hero_id not in H.GACHA_HEROES:
+            return 1.0
+        stars = acc.get("heroes", {}).get(hero_id, 1)
+        return H.GACHA_HEROES[hero_id]["mult"] * (1 + 0.1 * max(0, stars - 1))
 
     def equip(self, acc, uid):
         for it in acc["inv"]:
@@ -114,14 +127,17 @@ class Store:
         return r
 
     def _make_item(self, acc, r):
-        slot = random.choice(("weapon", "armor"))
+        slot = random.choice(list(C.GEAR_SLOTS))
+        sdef = C.GEAR_SLOTS[slot]
         rar = C.RARITIES[r]
         subs = {}
         for k in random.sample(list(C.SUBSTATS), rar["subs"]):
             lo, hi = C.SUBSTATS[k]["range"]
             subs[k] = random.randint(lo, hi)
+        lo, hi = rar["main"]
+        main = max(1, round(random.randint(lo, hi) * sdef["scale"]))
         item = dict(uid=acc["nextUid"], slot=slot, r=r, name=random.choice(C.ITEM_NAMES[slot][r]),
-                    main=random.randint(*rar["main"]), subs=subs)
+                    main=main, subs=subs)
         acc["nextUid"] += 1
         return item
 
@@ -146,6 +162,52 @@ class Store:
         acc["inv"].extend(items)
         self.mark()
         return items, None
+
+    # ---------- hero gacha (50 heroes E..SSS) ----------
+    def _roll_hero_rank(self, acc, floor=0):
+        acc["heroPity"] = acc.get("heroPity", 0) + 1
+        if acc["heroPity"] >= H.HERO_PITY_S:
+            floor = max(floor, 5)   # S or better
+        weights = [r["weight"] if i >= floor else 0 for i, r in enumerate(H.HERO_RANKS)]
+        ri = random.choices(range(len(H.HERO_RANKS)), weights=weights)[0]
+        if ri >= 5:
+            acc["heroPity"] = 0
+        return ri
+
+    def gacha_hero(self, acc, n, use_tickets):
+        """Returns (pulls, error). Each pull: dict(id, isNew, stars, dupGold)."""
+        n = 10 if n == 10 else 1
+        acc.setdefault("heroes", {})
+        if use_tickets:
+            if acc["tickets"] < n:
+                return None, "Không đủ vé gacha."
+            acc["tickets"] -= n
+        else:
+            cost = H.HERO_GACHA_COST_10 if n == 10 else H.HERO_GACHA_COST_1
+            if acc["gold"] < cost:
+                return None, "Không đủ vàng."
+            acc["gold"] -= cost
+        ranks = [self._roll_hero_rank(acc) for _ in range(n)]
+        if n == 10 and max(ranks) < H.HERO_TEN_MIN_RANK:
+            ranks[random.randrange(n)] = H.HERO_TEN_MIN_RANK
+        pulls = []
+        for ri in ranks:
+            hid = random.choice(H.HERO_IDS_BY_RANK[ri])
+            cur = acc["heroes"].get(hid, 0)
+            dup_gold = 0
+            if cur == 0:
+                acc["heroes"][hid] = 1
+                is_new, stars = True, 1
+            elif cur < 5:
+                acc["heroes"][hid] = cur + 1
+                is_new, stars = False, cur + 1
+            else:
+                dup_gold = H.HERO_RANKS[ri]["dup_gold"]
+                acc["gold"] += dup_gold
+                is_new, stars = False, 5
+            pulls.append(dict(id=hid, isNew=is_new, stars=stars, dupGold=dup_gold))
+        self.mark()
+        return pulls, None
 
     # ---------- match results ----------
     def settle_match(self, outcome):

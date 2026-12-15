@@ -39,8 +39,12 @@
   <main class="lobby-grid">
     <!-- characters -->
     <section class="panel">
-      <h2>Chọn nhân vật</h2>
+      <div class="subtabs">
+        <button class="subtab active" data-ctab="base">Cơ bản (9)</button>
+        <button class="subtab" data-ctab="gacha" id="myHeroesTab">🌟 Tướng Gacha (0/50)</button>
+      </div>
       <div id="charGrid" class="char-grid"></div>
+      <div id="heroGrid" class="char-grid hidden"></div>
       <h3>Màu tóc</h3>
       <div id="hairRow" class="hair-row"></div>
       <div class="controls">
@@ -64,10 +68,7 @@
         <div class="skill-box"><b>Chiêu 1 (L):</b> <span id="heroSkill"></span></div>
         <div class="skill-box"><b>Chiêu 2 (Q):</b> <span id="heroSkill2"></span></div>
       </div>
-      <div class="equip-row">
-        <div class="equip-slot" id="slotWeapon"></div>
-        <div class="equip-slot" id="slotArmor"></div>
-      </div>
+      <div id="equipGrid" class="equip-grid"></div>
       <div class="join-box">
         <div class="mode-tabs">
           <button class="mode-btn active" data-mode="raid">⚔ Săn Boss</button>
@@ -93,24 +94,53 @@
         <button class="tab" data-tab="lb">🏆 Xếp hạng</button>
       </div>
       <div class="tab-body" id="tab-gacha">
-        <div class="gacha-banner">
-          <canvas id="gachaArt" width="360" height="130"></canvas>
-          <div class="banner-title">Rương Thần Khí</div>
+        <div class="subtabs">
+          <button class="subtab active" data-gtab="gear">🎁 Rương Trang Bị (6 loại)</button>
+          <button class="subtab" data-gtab="hero">🌟 Triệu Hồi Tướng (E–SSS)</button>
         </div>
-        <div id="rates" class="rates"></div>
-        <div class="pity muted" id="pityTxt"></div>
-        <div class="gacha-btns">
-          <button class="btn" id="g1">Quay x1<small id="g1c"></small></button>
-          <button class="btn gold" id="g10">Quay x10<small id="g10c"></small></button>
-          <button class="btn alt" id="t1">Dùng vé x1<small>1 vé</small></button>
-          <button class="btn alt" id="t10">Dùng vé x10<small>10 vé</small></button>
+        <div id="gachaGear">
+          <div class="gacha-banner">
+            <canvas id="gachaArt" width="360" height="120"></canvas>
+            <div class="banner-title">Rương Thần Khí</div>
+          </div>
+          <div id="rates" class="rates"></div>
+          <div class="pity muted" id="pityTxt"></div>
+          <div class="gacha-btns">
+            <button class="btn" id="g1">Quay x1<small id="g1c"></small></button>
+            <button class="btn gold" id="g10">Quay x10<small id="g10c"></small></button>
+            <button class="btn alt" id="t1">Dùng vé x1<small>1 vé</small></button>
+            <button class="btn alt" id="t10">Dùng vé x10<small>10 vé</small></button>
+          </div>
+          <p class="muted small">6 loại đồ: Vũ Khí, Giáp, Mũ, Giày, Nhẫn, Dây Chuyền. Quay x10 chắc chắn có ít nhất 1 món <b style="color:#b46bff">Sử Thi</b>.</p>
         </div>
-        <p class="muted small">Quay x10 chắc chắn có ít nhất 1 món <b style="color:#b46bff">Sử Thi</b>. Đồ dùng chung cho mọi nhân vật.</p>
+        <div id="gachaHero" class="hidden">
+          <div class="gacha-banner hero-banner">
+            <canvas id="heroGachaArt" width="360" height="120"></canvas>
+            <div class="banner-title">Triệu Hồi 50 Tướng (E → SSS)</div>
+          </div>
+          <div id="heroRates" class="rates rates8"></div>
+          <div class="pity muted" id="heroPityTxt"></div>
+          <div class="gacha-btns">
+            <button class="btn" id="hg1">Triệu hồi x1<small id="hg1c"></small></button>
+            <button class="btn gold" id="hg10">Triệu hồi x10<small id="hg10c"></small></button>
+            <button class="btn alt" id="ht1">Dùng vé x1<small>1 vé</small></button>
+            <button class="btn alt" id="ht10">Dùng vé x10<small>10 vé</small></button>
+          </div>
+          <p class="muted small">50 tướng từ hạng <b>E</b> đến <b style="color:#ff4f8b">SSS</b> (sức mạnh tới x3.5). Quay trùng tướng sẽ tăng <b>★ Sao</b> (+10% sức mạnh mỗi sao, tối đa ★5). Quay x10 chắc chắn ra hạng <b>B+</b>.</p>
+        </div>
       </div>
       <div class="tab-body hidden" id="tab-inv">
         <div class="inv-tools">
-          <select id="invFilter"><option value="all">Tất cả</option><option value="weapon">Vũ khí</option><option value="armor">Giáp</option></select>
-          <button class="btn tiny" id="salvageLow">Phân giải đồ Thường & Hiếm</button>
+          <select id="invFilter">
+            <option value="all">Tất cả (6 loại)</option>
+            <option value="weapon">Vũ Khí</option>
+            <option value="armor">Giáp</option>
+            <option value="helmet">Mũ</option>
+            <option value="boots">Giày</option>
+            <option value="ring">Nhẫn</option>
+            <option value="amulet">Dây Chuyền</option>
+          </select>
+          <button class="btn tiny" id="salvageLow">Phân giải Thường &amp; Hiếm</button>
         </div>
         <div id="invGrid" class="inv-grid"></div>
         <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>

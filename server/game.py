@@ -30,13 +30,14 @@ def seg_dist(px, py, x1, y1, x2, y2):
 
 
 class Player:
-    def __init__(self, pid, key, name, char, hair, gear, look):
+    def __init__(self, pid, key, name, char, hair, gear, look, hero_id=None, hero_mult=1.0):
         self.id, self.key, self.name, self.char, self.hair, self.look = pid, key, name, char, hair, look
+        self.hero_id = hero_id
         d = C.CHARACTERS[char]
         self.d = d
         self.mhp = 1.0
-        self.base_mhp = d["hp"] * (1 + gear["hp"] / 100)
-        self.base_atk = d["atk"] * (1 + gear["atk"] / 100)
+        self.base_mhp = d["hp"] * hero_mult * (1 + gear["hp"] / 100)
+        self.base_atk = d["atk"] * hero_mult * (1 + gear["atk"] / 100)
         self.base_crit = min(0.95, d["crit"] + gear["crit"] / 100)
         self.base_speed = d["speed"] * (1 + gear["spd"] / 100)
         self.base_cdr = 1 - min(C.MAX_CDR, gear["cdr"] / 100)
@@ -187,8 +188,8 @@ class Game:
     def can_join(self):
         return self.phase in ("idle", "countdown", "playing")
 
-    def add_player(self, pid, key, name, char, hair, gear, look, level=0):
-        p = Player(pid, key, name, char, hair, gear, look)
+    def add_player(self, pid, key, name, char, hair, gear, look, level=0, hero_id=None, hero_mult=1.0):
+        p = Player(pid, key, name, char, hair, gear, look, hero_id, hero_mult)
         if self.phase == "playing":
             alive = [q for q in self.players.values() if not q.dead]
             if alive:
@@ -1341,7 +1342,7 @@ class Game:
             flags = (1 if p.dash_t > 0 else 0) | (2 if p.invuln > 0 else 0) | (4 if p.whirl_t > 0 else 0) \
                 | (8 if p.fort_t > 0 else 0) | (16 if p.hurt_t > 0 else 0) \
                 | (32 if p.shield_up else 0) | (64 if p.rage_t > 0 else 0)
-            players.append(dict(i=p.id, n=p.name, c=p.char, h=p.hair, x=int(p.x), y=int(p.y), hp=int(math.ceil(p.hp)),
+            players.append(dict(i=p.id, n=p.name, c=p.char, hid=p.hero_id, h=p.hair, x=int(p.x), y=int(p.y), hp=int(math.ceil(p.hp)),
                                 mhp=int(p.mhp), a=round(p.a, 2), d=1 if p.dead else 0, rt=round(p.dead_t, 1),
                                 f=flags, s=int(p.score), g=int(p.gold), w=p.look[0], ar=p.look[1],
                                 lv=p.lvl, xp=round(p.xp / p.xp_next, 2), up=p.pending[0] if p.pending else None,
