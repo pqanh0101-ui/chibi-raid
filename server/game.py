@@ -649,7 +649,7 @@ class Game:
         while p.xp >= p.xp_next:
             p.xp -= p.xp_next
             p.lvl += 1
-            p.xp_next = min(54, C.XP_FIRST + 3 * (p.lvl - 1))
+            p.xp_next = int(C.XP_FIRST + 5 * (p.lvl - 1) + 0.35 * (p.lvl - 1) ** 2)
             p.pending.append(self.roll_upgrades(p))
             if not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * C.LEVEL_HEAL)
