@@ -88,13 +88,15 @@ class Player:
         self.revive_used = False
         self.zap_t, self.nova_t, self.thorn_cd = 1.0, C.NOVA["every"], 0.0
         self.blade_t, self.boom_t, self.star_t, self.poison_t = 1.2, 1.5, 1.8, 0.2
+        self.bh_t, self.beam_t, self.drone_t, self.vamp_t = 1.6, 1.4, 1.0, 1.8
+        self.spear_t, self.shock_t, self.ccrit_t, self.tstop_t = 1.5, 1.7, 1.9, 2.0
         self.shield_t, self.shield_up = 0.0, False
         self.orbit_hits = {}
         self.recompute()
 
     def recompute(self):
         u = self.ups.get
-        self.mhp = self.base_mhp * (1 + 0.2 * u("hp", 0))
+        self.mhp = self.base_mhp * (1 + 0.14 * u("hp", 0))
         self.hp = min(self.hp, self.mhp)
         self.atk = self.base_atk * (1 + 0.15 * u("dmg", 0))
         self.aspd = 1 + 0.15 * u("aspd", 0)
@@ -573,7 +575,7 @@ class Game:
 
     def roll_upgrades(self, p):
         pool = [k for k, u in C.UPGRADES.items() if not u.get("filler") and p.ups.get(k, 0) < u["max"]]
-        weights = [1.0 if C.UPGRADES[k]["kind"] == "stat" else 0.8 for k in pool]
+        weights = [1.0 if C.UPGRADES[k]["kind"] == "stat" else 1.15 for k in pool]
         picks = []
         while pool and len(picks) < 3:
             k = random.choices(pool, weights=weights)[0]
@@ -596,7 +598,7 @@ class Game:
             p.ups[k] = p.ups.get(k, 0) + 1
             p.recompute()
             if k == "hp" and not p.dead:
-                p.hp = min(p.mhp, p.hp + p.mhp * 0.3)
+                p.hp = min(p.mhp, p.hp + p.mhp * 0.20)
             if k == "shield":
                 p.shield_up = True
                 p.shield_t = 0.0
@@ -696,6 +698,112 @@ class Game:
             p.shield_t -= dt
             if p.shield_t <= 0:
                 p.shield_up = True
+        # ---- 8 new core upgrade skills ----
+        lv = u.get("blackhole", 0)
+        if lv:
+            p.bh_t -= dt
+            if p.bh_t <= 0:
+                p.bh_t = C.UP_BLACKHOLE["every"][lv - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 480]
+                if near:
+                    m = random.choice(near)
+                    self.zones.append(dict(k=5, x=m.x, y=m.y, r=C.UP_BLACKHOLE["radius"][lv - 1],
+                                           t=C.UP_BLACKHOLE["dur"][lv - 1], T=C.UP_BLACKHOLE["dur"][lv - 1],
+                                           acc=0.0, tick=0.22, pull=C.UP_BLACKHOLE["pull"],
+                                           dmg=p.atk * C.UP_BLACKHOLE["mult"][lv - 1], owner=p))
+        lv = u.get("autobeam", 0)
+        if lv:
+            p.beam_t -= dt
+            if p.beam_t <= 0:
+                p.beam_t = C.UP_AUTOBEAM["every"][lv - 1]
+                tgt = min((m for m in self.mobs if not m.dead), key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
+                base_a = math.atan2(tgt.y - p.y, tgt.x - p.x) if tgt else p.a
+                n = C.UP_AUTOBEAM["beams"][lv - 1]
+                for i in range(n):
+                    a = base_a + (i - (n - 1) / 2) * 0.35 if n > 1 else base_a
+                    x2, y2 = p.x + math.cos(a) * C.UP_AUTOBEAM["len"], p.y + math.sin(a) * C.UP_AUTOBEAM["len"]
+                    for m in self.mobs:
+                        if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < C.UP_AUTOBEAM["width"] / 2 + m.r:
+                            self.hurt_mob(m, p.atk * C.UP_AUTOBEAM["mult"][lv - 1], p)
+                    self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=C.UP_AUTOBEAM["width"]))
+        lv = u.get("drone", 0)
+        if lv:
+            p.drone_t -= dt
+            if p.drone_t <= 0:
+                p.drone_t = C.UP_DRONE["every"][lv - 1]
+                tx = clamp(p.x + random.uniform(-45, 45), 40, C.ARENA_W - 40)
+                ty = clamp(p.y + random.uniform(-45, 45), 40, C.ARENA_H - 40)
+                self.zones.append(dict(k=6, x=tx, y=ty, r=26, t=C.UP_DRONE["dur"][lv - 1], T=C.UP_DRONE["dur"][lv - 1],
+                                       acc=C.UP_DRONE["fire_cd"][lv - 1], tick=C.UP_DRONE["fire_cd"][lv - 1],
+                                       range=C.UP_DRONE["range"], proj="orb", dmg=p.atk * C.UP_DRONE["mult"][lv - 1], owner=p))
+        lv = u.get("vamp", 0)
+        if lv:
+            p.vamp_t -= dt
+            if p.vamp_t <= 0:
+                p.vamp_t = C.UP_VAMP["every"][lv - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < C.UP_VAMP["radius"] + m.r]
+                if near:
+                    near.sort(key=lambda m: math.hypot(m.x - p.x, m.y - p.y))
+                    picked = near[:C.UP_VAMP["targets"][lv - 1]]
+                    tot, pts = 0.0, []
+                    for m in picked:
+                        dmg = p.atk * C.UP_VAMP["mult"][lv - 1]
+                        self.hurt_mob(m, dmg, p)
+                        tot += dmg
+                        pts.append([int(m.x), int(m.y)])
+                    amt = min(p.mhp - p.hp, max(p.mhp * 0.04, tot * C.UP_VAMP["heal_ratio"]))
+                    p.hp += amt
+                    if amt > 0:
+                        self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                    self.fx.append(dict(k="drain_fx", x=int(p.x), y=int(p.y), pts=pts, r=C.UP_VAMP["radius"]))
+        lv = u.get("skyspear", 0)
+        if lv:
+            p.spear_t -= dt
+            if p.spear_t <= 0:
+                p.spear_t = C.UP_SKYSPEAR["every"][lv - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 500]
+                for i, m in enumerate(random.sample(near, min(len(near), C.UP_SKYSPEAR["count"][lv - 1]))):
+                    delay = 0.25 + i * 0.1
+                    self.zones.append(dict(k=8, x=m.x, y=m.y, r=68, t=delay, T=delay,
+                                           dmg=p.atk * C.UP_SKYSPEAR["mult"][lv - 1], stun=C.UP_SKYSPEAR["stun"], owner=p))
+        lv = u.get("shockwave", 0)
+        if lv:
+            p.shock_t -= dt
+            if p.shock_t <= 0:
+                p.shock_t = C.UP_SHOCKWAVE["every"][lv - 1]
+                r = C.UP_SHOCKWAVE["radius"][lv - 1]
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < r + m.r:
+                        dx, dy = norm(m.x - p.x, m.y - p.y)
+                        self.hurt_mob(m, p.atk * C.UP_SHOCKWAVE["mult"][lv - 1], p, knock=(dx * C.UP_SHOCKWAVE["knock"], dy * C.UP_SHOCKWAVE["knock"]))
+                self.fx.append(dict(k="slam", x=int(p.x), y=int(p.y), r=r))
+        lv = u.get("chain_crit", 0)
+        if lv:
+            p.ccrit_t -= dt
+            if p.ccrit_t <= 0:
+                p.ccrit_t = C.UP_CHAINCRIT["every"][lv - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < C.UP_CHAINCRIT["radius"] + m.r]
+                if near:
+                    near.sort(key=lambda m: math.hypot(m.x - p.x, m.y - p.y))
+                    pts = [[int(p.x), int(p.y)]]
+                    hits = C.UP_CHAINCRIT["hits"][lv - 1]
+                    for i in range(hits):
+                        alive_near = [m for m in near if not m.dead]
+                        if not alive_near:
+                            break
+                        m = alive_near[i % len(alive_near)]
+                        self.hurt_mob(m, p.atk * C.UP_CHAINCRIT["mult"][lv - 1], p, crit=(i == hits - 1))
+                        pts.append([int(m.x), int(m.y)])
+                    self.fx.append(dict(k="slash_chain", pts=pts))
+        lv = u.get("timestop", 0)
+        if lv:
+            p.tstop_t -= dt
+            if p.tstop_t <= 0:
+                p.tstop_t = C.UP_TIMESTOP["every"][lv - 1]
+                self.zones.append(dict(k=7, x=p.x, y=p.y, r=C.UP_TIMESTOP["radius"][lv - 1],
+                                       t=C.UP_TIMESTOP["dur"][lv - 1], T=C.UP_TIMESTOP["dur"][lv - 1],
+                                       acc=0.0, tick=0.25, dmg=p.atk * C.UP_TIMESTOP["mult"][lv - 1], owner=p))
+                self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=C.UP_TIMESTOP["radius"][lv - 1]))
 
     def aim_point(self, p, reach):
         dx, dy = p.ax - p.x, p.ay - p.y

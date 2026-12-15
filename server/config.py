@@ -33,7 +33,7 @@ DASH = dict(time=0.16, mult=3.4, cd=2.2)
 CHARACTERS = {
     "sword": dict(
         name="Kiếm Sĩ", hero="Mika", role="Cân bằng · Kiếm vũ",
-        hp=150, speed=218, atk=19, crit=0.10, dash_cd=2.1,
+        hp=120, speed=218, atk=19, crit=0.10, dash_cd=2.1,
         attack=dict(type="melee", name="Chém Vòng Cung", range=84, arc=125, cd=0.33, mult=1.0, knock=70),
         skill=dict(type="whirl", name="Lốc Kiếm", cd=7.5, dur=2.0, tick=0.2, radius=130, mult=0.9,
                    desc="Xoay tròn 2 giây, chém liên tục mọi kẻ địch xung quanh."),
@@ -42,16 +42,16 @@ CHARACTERS = {
         desc="Chiến binh toàn diện, dễ chơi, kết hợp xoay kiếm và loạn trảm cực mãn nhãn."),
     "knight": dict(
         name="Hiệp Sĩ", hero="Bun", role="Đỡ đòn · Khống chế",
-        hp=240, speed=188, atk=19, crit=0.06, dash_cd=2.4,
+        hp=195, speed=188, atk=19, crit=0.06, dash_cd=2.4,
         attack=dict(type="melee", name="Đập Khiên", range=72, arc=110, cd=0.42, mult=1.1, knock=165),
-        skill=dict(type="fortress", name="Thành Trì", cd=11, dur=3.5, reduce=0.72, taunt=480, mult=2.2, radius=120,
-                   desc="Giảm 72% sát thương nhận 3.5s, khiêu khích quái & boss quanh mình."),
+        skill=dict(type="fortress", name="Thành Trì", cd=11, dur=3.5, reduce=0.55, taunt=480, mult=2.2, radius=120,
+                   desc="Giảm 55% sát thương nhận 3.5s, khiêu khích quái & boss quanh mình."),
         skill2=dict(type="quake", name="Chấn Động", cd=8.5, radius=200, stun=2.0, mult=2.8, knock=260,
                     desc="Dậm đất cực mạnh, làm choáng 2s và hất văng quái quanh mình."),
         desc="Lá chắn thép của đội: trâu bò, hút quái và hất văng cực mạnh."),
     "archer": dict(
         name="Cung Thủ", hero="Lyn", role="Tầm xa · Thiên tiễn",
-        hp=115, speed=234, atk=15, crit=0.14, dash_cd=1.9,
+        hp=92, speed=234, atk=15, crit=0.14, dash_cd=1.9,
         attack=dict(type="proj", proj="arrow", name="Bắn Tên", cd=0.28, mult=1.0, speed=780, life=0.88, radius=8, pierce=1),
         skill=dict(type="spear_rain", name="Thiên Tiễn Trận", cd=8.5, count=7, radius=160, reach=480, mult=1.55, stun=0.8,
                    desc="Gọi 7 mũi thần tiễn khổng lồ rơi liên tiếp từ trời xuống vùng chỉ định."),
@@ -60,7 +60,7 @@ CHARACTERS = {
         desc="Thả diều linh hoạt từ xa, dọn quái diện rộng bằng mưa thần tiễn."),
     "mage": dict(
         name="Pháp Sư", hero="Momo", role="Hố đen · Phép nổ",
-        hp=105, speed=202, atk=25, crit=0.10, dash_cd=2.1,
+        hp=85, speed=202, atk=25, crit=0.10, dash_cd=2.1,
         attack=dict(type="proj", proj="fire", name="Cầu Lửa", cd=0.48, mult=1.0, speed=500, life=1.05, radius=10, pierce=0, splash=72),
         skill=dict(type="vortex", name="Hố Đen Hư Không", cd=9, dur=2.6, tick=0.22, radius=185, pull=260, mult=0.75, reach=460,
                    desc="Tạo hố đen hút toàn bộ quái vào tâm và nghiền nát liên tục trong 2.6s."),
@@ -69,7 +69,7 @@ CHARACTERS = {
         desc="Gom quái bằng Hố Đen rồi thả Thiên Thạch quét sạch chiến trường."),
     "assassin": dict(
         name="Sát Thủ", hero="Kuro", role="Chí mạng · Thuấn bộ",
-        hp=110, speed=250, atk=10, crit=0.28, dash_cd=1.5,
+        hp=88, speed=250, atk=10, crit=0.28, dash_cd=1.5,
         attack=dict(type="melee", name="Đâm Liên Hoàn", range=64, arc=85, cd=0.19, mult=1.0, knock=25),
         skill=dict(type="shadow", name="Ảnh Bộ", cd=5.5, dist=290, width=48, mult=3.2,
                    desc="Dịch chuyển xuyên qua quái, chí mạng toàn bộ kẻ trên đường."),
@@ -78,7 +78,7 @@ CHARACTERS = {
         desc="Cực kỳ cơ động với 2 chiêu dịch chuyển, chí mạng cao, né đòn siêu đỉnh."),
     "priest": dict(
         name="Mục Sư", hero="Hana", role="Hỗ trợ · Hồi máu",
-        hp=135, speed=212, atk=16, crit=0.08, dash_cd=2.1,
+        hp=110, speed=212, atk=16, crit=0.08, dash_cd=2.1,
         attack=dict(type="proj", proj="orb", name="Hạt Sáng", cd=0.34, mult=1.0, speed=630, life=0.92, radius=9, pierce=0),
         skill=dict(type="holy", name="Ánh Thánh", cd=10, radius=250, heal=0.35, stun=1.6, mult=2.4,
                    desc="Hồi 35% máu đồng đội gần, gây choáng & sát thương quái."),
@@ -87,7 +87,7 @@ CHARACTERS = {
         desc="Giữ cả đội sống sót, hồi máu và tạo khiên bất tử cực khỏe."),
     "gunner": dict(
         name="Xạ Thủ", hero="Rex", role="Bắn nhanh · Tháp pháo",
-        hp=120, speed=222, atk=11, crit=0.14, dash_cd=2.0,
+        hp=96, speed=222, atk=11, crit=0.14, dash_cd=2.0,
         attack=dict(type="proj", proj="bullet", name="Súng Đôi", cd=0.20, mult=1.0, speed=840, life=0.78, radius=6, pierce=0),
         skill=dict(type="gatling", name="Bão Đạn", cd=7.5, dur=1.4, tick=0.09, speed=880, mult=1.1,
                    desc="Xả liên thanh mưa đạn về hướng nhắm trong 1.4 giây."),
@@ -96,7 +96,7 @@ CHARACTERS = {
         desc="Tốc độ bắn cực cao, đặt tháp pháo giữ vị trí và xả đạn áp đảo."),
     "berserker": dict(
         name="Chiến Binh Rìu", hero="Toro", role="Cận chiến · Hút huyết",
-        hp=195, speed=206, atk=25, crit=0.12, dash_cd=2.2,
+        hp=155, speed=206, atk=25, crit=0.12, dash_cd=2.2,
         attack=dict(type="melee", name="Chém Rìu Lớn", range=94, arc=150, cd=0.48, mult=1.15, knock=120),
         skill=dict(type="leap", name="Nhảy Đập Đất", cd=7.5, dist=250, radius=160, mult=3.2, stun=1.2,
                    desc="Lao tới đập rìu cực mạnh, gây chấn động & choáng quái."),
@@ -105,7 +105,7 @@ CHARACTERS = {
         desc="Sát thương rìu cực rộng, vừa lao vào giao tranh vừa hút máu trụ cực lâu."),
     "cryo": dict(
         name="Pháp Sư Băng", hero="Yuki", role="Khống chế · Thời gian",
-        hp=115, speed=210, atk=18, crit=0.10, dash_cd=2.1,
+        hp=92, speed=210, atk=18, crit=0.10, dash_cd=2.1,
         attack=dict(type="proj", proj="ice_p", name="Thương Băng", cd=0.34, mult=1.0, speed=680, life=0.95, radius=8, pierce=1, slow=1.2),
         skill=dict(type="blizzard", name="Bão Tuyết", cd=8.5, dur=2.2, tick=0.2, radius=165, mult=0.68, reach=460,
                    desc="Gọi vùng bão tuyết làm chậm và đóng băng dần kẻ địch."),
@@ -162,37 +162,53 @@ BOSS = dict(
 # The five boss levels. Beat level N to unlock level N+1.
 # Each boss has its own distinct attack kit.
 BOSSES = [
-    dict(key="slime",   name="Vua Slime",         diff="Dễ",       color="#51cf66", r=62, speed=70,  dmg=11, hp=1800,
+    dict(key="slime",   name="Vua Slime",         diff="Dễ",       color="#51cf66", r=62, speed=70,  dmg=16, hp=1800,
          spawn_at=120, attack_every=2.8, attacks=dict(bounce=3, puddle=2.2, summon=1.5), summon="slime",
-         mob_hp=0.75, mob_dmg=0.65, spawn=0.8, reward=(150, 1)),
-    dict(key="goblin",  name="Tù Trưởng Goblin",  diff="Thường",   color="#94d82d", r=58, speed=98,  dmg=15, hp=3400,
+         mob_hp=0.75, mob_dmg=0.70, spawn=0.8, reward=(150, 1)),
+    dict(key="goblin",  name="Tù Trưởng Goblin",  diff="Thường",   color="#94d82d", r=58, speed=98,  dmg=22, hp=3400,
          spawn_at=120, attack_every=2.4, attacks=dict(charge=3, axe=2.8, summon=1.5), summon="goblin",
-         mob_hp=0.95, mob_dmg=0.85, spawn=1.0, reward=(250, 1)),
-    dict(key="pumpkin", name="Quỷ Vương Bí Ngô",   diff="Khó",      color="#ff922b", r=68, speed=80,  dmg=19, hp=5400,
+         mob_hp=0.95, mob_dmg=0.90, spawn=1.0, reward=(250, 1)),
+    dict(key="pumpkin", name="Quỷ Vương Bí Ngô",   diff="Khó",      color="#ff922b", r=68, speed=80,  dmg=28, hp=5400,
          spawn_at=120, attack_every=2.2, attacks=dict(bomb=3, ring=2.2, charge=1.6), summon="goblin",
-         mob_hp=1.20, mob_dmg=1.05, spawn=1.1, reward=(400, 2)),
-    dict(key="dragon",  name="Rồng Băng",         diff="Ác Mộng",  color="#74c0fc", r=72, speed=90,  dmg=23, hp=8200,
+         mob_hp=1.20, mob_dmg=1.10, spawn=1.1, reward=(400, 2)),
+    dict(key="dragon",  name="Rồng Băng",         diff="Ác Mộng",  color="#74c0fc", r=72, speed=90,  dmg=34, hp=8200,
          spawn_at=120, attack_every=2.0, attacks=dict(breath=3, barrage=2.5, spiral=1.5), summon="bat",
-         mob_hp=1.50, mob_dmg=1.25, spawn=1.2, reward=(650, 3)),
-    dict(key="demon",   name="Ma Vương Hỗn Mang",  diff="Địa Ngục", color="#be4bdb", r=74, speed=98,  dmg=27, hp=12000,
+         mob_hp=1.50, mob_dmg=1.30, spawn=1.2, reward=(650, 3)),
+    dict(key="demon",   name="Ma Vương Hỗn Mang",  diff="Địa Ngục", color="#be4bdb", r=74, speed=98,  dmg=42, hp=12000,
          spawn_at=120, attack_every=1.85, attacks=dict(laser=3, barrage=2.2, spiral=2.2, summon=1.2), summon="orc",
-         mob_hp=1.85, mob_dmg=1.45, spawn=1.3, reward=(1000, 5)),
+         mob_hp=1.85, mob_dmg=1.55, spawn=1.3, reward=(1000, 5)),
     # ---- 5 màn Boss Siêu Khó (Cấp 6 -> 10) ----
-    dict(key="lava",    name="Cự Thần Dung Nham",  diff="Siêu Khó", color="#ff5d1f", r=78, speed=94,  dmg=32, hp=18000,
+    dict(key="lava",    name="Cự Thần Dung Nham",  diff="Siêu Khó", color="#ff5d1f", r=78, speed=94,  dmg=50, hp=18000,
          spawn_at=120, attack_every=1.75, attacks=dict(bomb=3, puddle=2.4, bounce=2.4, barrage=2), summon="orc",
-         mob_hp=2.30, mob_dmg=1.70, spawn=1.4, reward=(1500, 6)),
-    dict(key="thunder", name="Lôi Đế Thiên Lôi",   diff="Tận Thế",  color="#339af0", r=76, speed=112, dmg=37, hp=26000,
+         mob_hp=2.30, mob_dmg=1.80, spawn=1.4, reward=(1500, 6)),
+    dict(key="thunder", name="Lôi Đế Thiên Lôi",   diff="Tận Thế",  color="#339af0", r=76, speed=112, dmg=58, hp=26000,
          spawn_at=120, attack_every=1.60, attacks=dict(laser=3.2, charge=2.8, ring=2.5, spiral=2), summon="bat",
-         mob_hp=2.80, mob_dmg=1.95, spawn=1.5, reward=(2200, 8)),
-    dict(key="void",    name="Hư Không Nuốt Chửng", diff="Huyền Thoại", color="#7048e8", r=82, speed=104, dmg=43, hp=38000,
+         mob_hp=2.80, mob_dmg=2.05, spawn=1.5, reward=(2200, 8)),
+    dict(key="void",    name="Hư Không Nuốt Chửng", diff="Huyền Thoại", color="#7048e8", r=82, speed=104, dmg=68, hp=38000,
          spawn_at=120, attack_every=1.50, attacks=dict(spiral=3, bomb=2.5, laser=2.5, summon=1.8), summon="orc",
-         mob_hp=3.40, mob_dmg=2.20, spawn=1.6, reward=(3200, 10)),
-    dict(key="seraph",  name="Thiên Sứ Sa Ngã",    diff="Thần Thoại", color="#ffd43b", r=80, speed=116, dmg=50, hp=54000,
+         mob_hp=3.40, mob_dmg=2.30, spawn=1.6, reward=(3200, 10)),
+    dict(key="seraph",  name="Thiên Sứ Sa Ngã",    diff="Thần Thoại", color="#ffd43b", r=80, speed=116, dmg=78, hp=54000,
          spawn_at=120, attack_every=1.40, attacks=dict(laser=3.5, barrage=3, ring=2.5, breath=2.2), summon="orc",
-         mob_hp=4.10, mob_dmg=2.50, spawn=1.7, reward=(4800, 14)),
-    dict(key="cosmos",  name="Chúa Tể Vũ Trụ",     diff="VÔ CỰC",   color="#ff4f8b", r=88, speed=120, dmg=58, hp=78000,
+         mob_hp=4.10, mob_dmg=2.60, spawn=1.7, reward=(4800, 14)),
+    dict(key="cosmos",  name="Chúa Tể Vũ Trụ",     diff="VÔ CỰC",   color="#ff4f8b", r=88, speed=120, dmg=90, hp=78000,
          spawn_at=120, attack_every=1.30, attacks=dict(laser=3.5, spiral=3, barrage=2.8, bomb=2.5, charge=2, summon=1.5), summon="orc",
-         mob_hp=5.00, mob_dmg=2.80, spawn=1.8, reward=(8000, 20)),
+         mob_hp=5.00, mob_dmg=2.95, spawn=1.8, reward=(8000, 20)),
+    # ---- 5 màn Boss Siêu Khó Mới (Cấp 11 -> 15) ----
+    dict(key="eclipse", name="Ác Long Nhật Thực",  diff="Siêu Việt", color="#e03131", r=90, speed=124, dmg=105, hp=115000,
+         spawn_at=120, attack_every=1.22, attacks=dict(breath=3.2, laser=3.2, spiral=2.8, charge=2.5, summon=1.6), summon="orc",
+         mob_hp=6.20, mob_dmg=3.30, spawn=1.9, reward=(11000, 24)),
+    dict(key="kronos",  name="Thần Thời Gian",     diff="Vĩnh Hằng", color="#3bc9db", r=86, speed=128, dmg=122, hp=165000,
+         spawn_at=120, attack_every=1.15, attacks=dict(laser=3.6, ring=3.0, barrage=3.0, spiral=2.8, summon=1.4), summon="bat",
+         mob_hp=7.60, mob_dmg=3.70, spawn=2.0, reward=(15000, 30)),
+    dict(key="abyss",   name="Bá Chủ Vực Thẳm",    diff="Tuyệt Diệt", color="#862e9c", r=92, speed=122, dmg=142, hp=235000,
+         spawn_at=120, attack_every=1.10, attacks=dict(bomb=3.4, puddle=2.8, spiral=3.2, laser=3.2, summon=1.8), summon="orc",
+         mob_hp=9.20, mob_dmg=4.15, spawn=2.1, reward=(20000, 38)),
+    dict(key="nemesis", name="Chiến Thần Phán Quyết", diff="Chí Tôn", color="#fcc419", r=88, speed=134, dmg=165, hp=330000,
+         spawn_at=120, attack_every=1.05, attacks=dict(charge=3.4, axe=3.2, laser=3.6, barrage=3.2, bounce=2.6), summon="orc",
+         mob_hp=11.0, mob_dmg=4.60, spawn=2.2, reward=(28000, 48)),
+    dict(key="omega",   name="Thực Thể Omega",     diff="SÁNG THẾ", color="#00f5d4", r=96, speed=138, dmg=195, hp=460000,
+         spawn_at=120, attack_every=0.98, attacks=dict(laser=3.8, spiral=3.5, barrage=3.2, bomb=3.0, breath=2.8, charge=2.4, summon=1.8), summon="orc",
+         mob_hp=13.5, mob_dmg=5.20, spawn=2.3, reward=(45000, 65)),
 ]
 
 import os as _os
@@ -215,7 +231,7 @@ LEVEL_HEAL = 0.2          # heal this share of max HP on level up
 UPGRADES = {
     "dmg":    dict(kind="stat",  name="Sức Mạnh",     max=5, color="#ff6b6b", desc="+15% sát thương"),
     "aspd":   dict(kind="stat",  name="Cuồng Nộ",      max=5, color="#ff922b", desc="+15% tốc đánh"),
-    "hp":     dict(kind="stat",  name="Thân Thép",     max=5, color="#51cf66", desc="+20% máu tối đa, hồi 30% máu"),
+    "hp":     dict(kind="stat",  name="Thân Thép",     max=5, color="#51cf66", desc="+14% máu tối đa, hồi 20% máu"),
     "spd":    dict(kind="stat",  name="Gió Lốc",       max=3, color="#63e6be", desc="+10% tốc chạy"),
     "crit":   dict(kind="stat",  name="Mắt Ưng",       max=4, color="#ffd43b", desc="+8% chí mạng"),
     "cdr":    dict(kind="stat",  name="Thiền Định",    max=3, color="#74c0fc", desc="-12% hồi chiêu & lướt"),
@@ -233,6 +249,14 @@ UPGRADES = {
     "poison": dict(kind="skill", name="Khí Độc",       max=3, color="#40c057", desc="Để lại vệt khí độc sau lưng khi di chuyển, đốt & làm chậm quái"),
     "shield": dict(kind="skill", name="Khiên Ánh Sáng", max=3, color="#ffd43b", desc="Tự tạo khiên chặn 1 đòn hoàn toàn (hồi mỗi 12/9/6 giây)"),
     "revive": dict(kind="skill", name="Phượng Hoàng",   max=1, color="#ffa94d", desc="Khi gục, hồi sinh ngay tại chỗ với 50% máu (1 lần)"),
+    "blackhole":  dict(kind="skill", name="Hố Đen Mini",    max=3, color="#7048e8", desc="Định kỳ mở hố đen hút quái gần vào tâm và nghiền nát"),
+    "autobeam":   dict(kind="skill", name="Tia Laser",      max=3, color="#be4bdb", desc="Tự động bắn 1/2/3 tia laser xuyên thấu về phía quái gần nhất"),
+    "drone":      dict(kind="skill", name="Tinh Tháp",      max=3, color="#3bc9db", desc="Định kỳ triệu hồi tháp pháo tự động xả đạn hỗ trợ chiến đấu"),
+    "vamp":       dict(kind="skill", name="Xiềng Huyết",    max=3, color="#e64980", desc="Tự động bắn xiềng hút máu 2/3/4 quái xung quanh và hồi máu"),
+    "skyspear":   dict(kind="skill", name="Thiên Thương",   max=3, color="#ffd43b", desc="Định kỳ giáng 2/3/4 cột thần thương từ trời xuống gây choáng"),
+    "shockwave":  dict(kind="skill", name="Sóng Xung Kích", max=3, color="#ff6b6b", desc="Định kỳ phát nổ sóng xung kích đẩy lùi & thiêu đốt quái gần"),
+    "chain_crit": dict(kind="skill", name="Ảnh Trảm",       max=3, color="#f59f00", desc="Tự động phóng chuỗi kiếm chớp 3/4/5 nhát chí mạng liên hoàn"),
+    "timestop":   dict(kind="skill", name="Ngưng Đọng",     max=3, color="#4dabf7", desc="Định kỳ tạo kết giới đóng băng quái quanh bạn rồi phát nổ"),
     "gold":   dict(kind="stat",  name="Túi Vàng",      max=99, color="#fab005", desc="+25 vàng ngay lập tức", filler=True),
 }
 ORBIT = dict(radius=80, speed=3.2, hit_r=20, mult=0.7, hit_cd=0.45)
@@ -245,6 +269,14 @@ BOOMERANG = dict(every=[2.8, 2.3, 1.8], count=[1, 2, 3], speed=520, mult=1.4, li
 STAR = dict(every=[3.2, 2.5, 1.9], count=[1, 2, 3], radius=95, delay=0.55, mult=2.4)
 POISON = dict(every=0.55, dur=[3.2, 4.0, 4.8], radius=[58, 70, 82], tick=0.4, mult=[0.55, 0.85, 1.2])
 SHIELD_CD = [12.0, 9.0, 6.0]
+UP_BLACKHOLE = dict(every=[6.5, 5.2, 4.0], dur=[2.0, 2.4, 2.8], radius=[125, 150, 175], pull=210, mult=[0.55, 0.72, 0.90])
+UP_AUTOBEAM = dict(every=[4.0, 3.2, 2.4], beams=[1, 2, 3], len=520, width=42, mult=[2.6, 3.0, 3.4])
+UP_DRONE = dict(every=[10.0, 8.5, 7.0], dur=[5.5, 6.5, 7.5], fire_cd=[0.42, 0.34, 0.26], range=400, mult=[0.85, 1.0, 1.15])
+UP_VAMP = dict(every=[5.0, 4.0, 3.2], radius=240, targets=[2, 3, 4], mult=[1.8, 2.2, 2.6], heal_ratio=0.25)
+UP_SKYSPEAR = dict(every=[4.2, 3.4, 2.6], count=[2, 3, 4], radius=145, mult=[1.6, 1.9, 2.2], stun=0.65)
+UP_SHOCKWAVE = dict(every=[4.5, 3.6, 2.8], radius=[140, 170, 200], mult=[1.8, 2.3, 2.8], knock=220)
+UP_CHAINCRIT = dict(every=[5.5, 4.4, 3.4], hits=[3, 4, 5], radius=300, mult=[1.4, 1.6, 1.85])
+UP_TIMESTOP = dict(every=[9.5, 8.0, 6.5], dur=[1.8, 2.2, 2.6], radius=[165, 195, 225], mult=[2.0, 2.5, 3.0])
 
 # ---------------- Cinematics ----------------
 BOSS_INTRO_TIME = 3.2     # the match freezes while the camera shows the boss arriving
@@ -281,8 +313,8 @@ SUBSTATS = {  # (min, max) percent per roll
 }
 GEAR_SLOTS = {
     "weapon": dict(name="Vũ Khí",     stat="atk",  statName="Công",           scale=1.0),
-    "armor":  dict(name="Giáp",       stat="hp",   statName="Máu",            scale=1.0),
-    "helmet": dict(name="Mũ",         stat="hp",   statName="Máu",            scale=0.65),
+    "armor":  dict(name="Giáp",       stat="hp",   statName="Máu",            scale=0.55),
+    "helmet": dict(name="Mũ",         stat="hp",   statName="Máu",            scale=0.40),
     "boots":  dict(name="Giày",       stat="spd",  statName="Tốc chạy",       scale=0.22),
     "ring":   dict(name="Nhẫn",       stat="crit", statName="Chí mạng",       scale=0.22),
     "amulet": dict(name="Dây Chuyền", stat="cdr",  statName="Giảm hồi chiêu", scale=0.18),

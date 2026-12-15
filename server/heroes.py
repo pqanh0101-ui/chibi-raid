@@ -9,7 +9,7 @@ HERO_RANKS = [
     dict(rank="A",   color="#cc5de8", weight=3.3,    mult=1.62, dup_gold=350),
     dict(rank="S",   color="#ffd43b", weight=1.0,    mult=1.88, dup_gold=600),
     dict(rank="SS",  color="#ff6b6b", weight=0.189,  mult=2.20, dup_gold=1000),
-    dict(rank="SSS", color="#ff4f8b", weight=0.01,   mult=2.60, dup_gold=2000),
+    dict(rank="SSS", color="#ff4f8b", weight=0.01,   mult=2.38, dup_gold=2000),
     dict(rank="UR",  color="#00f5d4", weight=0.001,  mult=3.60, dup_gold=5000),
 ]
 
@@ -371,19 +371,19 @@ _RAW = [
 
     # ========================================================================= SSS (3)
     ("h48", "Thần Kiếm Thái Dương", 7, "sword", ("#ff4f8b", "#f59f00", "#ffffff", "#ffe066", "#ff2d55"),
-     _atk_melee("Thái Dương Thần Kiếm", 118, 180, 0.27, 1.2, 130),
-     _nova_slash("Thái Dương Thập Nhị Trảm", 6.2, 10, 420, 1.75),
-     _spear_rain("Thần Kiếm Trời Giáng", 7.2, 12, 210, 2.0, stun=1.1)),
+     _atk_melee("Thái Dương Thần Kiếm", 114, 175, 0.28, 1.12, 120),
+     _nova_slash("Thái Dương Thập Nhị Trảm", 6.8, 9, 400, 1.55),
+     _spear_rain("Thần Kiếm Trời Giáng", 7.8, 10, 200, 1.8, stun=1.0)),
 
     ("h49", "Nữ Hoàng Tinh Hà", 7, "mage", ("#4c6ef5", "#be4bdb", "#ffe066", "#ff8fab", "#74c0fc"),
-     _atk_proj("Sao Băng Tinh Hà", "fire", 0.46, 0.52, 700, 1.1, 11, splash=80, count=3, spread=0.26),
-     _vortex("Hố Đen Ngân Hà", 7.5, 3.2, 240, 340, 1.05),
-     _spiral("Vũ Điệu Siêu Tân Tinh", 7.0, 2.0, 8, 1.25, proj="fire", speed=560, pierce=2)),
+     _atk_proj("Sao Băng Tinh Hà", "fire", 0.48, 0.48, 700, 1.1, 11, splash=76, count=3, spread=0.26),
+     _vortex("Hố Đen Ngân Hà", 8.0, 3.0, 225, 320, 0.95),
+     _spiral("Vũ Điệu Siêu Tân Tinh", 7.6, 1.9, 7, 1.12, proj="fire", speed=550, pierce=2)),
 
     ("h50", "Ma Đế Vĩnh Hằng", 7, "assassin", ("#1a1426", "#5f3dc4", "#ffd43b", "#ff4f8b", "#ffe066"),
-     _atk_melee("Vĩnh Hằng Ma Trảm", 86, 135, 0.16, 1.08, 50),
-     _blink_nova("Không Gian Đoạn Tuyệt", 5.2, 400, 175, 3.8),
-     _chrono("Vĩnh Hằng Ngưng Đọng", 9.0, 3.8, 290, 3.5)),
+     _atk_melee("Vĩnh Hằng Ma Trảm", 84, 130, 0.17, 1.02, 50),
+     _blink_nova("Không Gian Đoạn Tuyệt", 5.8, 380, 165, 3.4),
+     _chrono("Vĩnh Hằng Ngưng Đọng", 9.6, 3.5, 275, 3.2)),
 
     # ========================================================================= UR (1 — 0.001%)
     ("h51", "Đấng Sáng Thế", 8, "sword", ("#ffffff", "#120826", "#00f5d4", "#ffd43b", "#00f5d4"),
