@@ -15,6 +15,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as C  # noqa: E402
+import br_config as B  # noqa: E402
+from br_game import BRGame  # noqa: E402
 from game import Game  # noqa: E402
 from store import Store  # noqa: E402
 
@@ -24,6 +26,7 @@ HAIR_COLORS = ["#ff7a59", "#ffd166", "#7bdff2", "#b388ff", "#ff8fab", "#8ce99a",
 
 store = Store()
 game = Game()
+br_game = BRGame()
 clients = {}     # pid -> Client
 next_pid = [1]
 
@@ -98,6 +101,8 @@ async def ws_read(reader):
 def lobby_info():
     return dict(t="lobby", ph=game.phase, tm=round(game.timer, 1), canJoin=game.can_join(), lv=game.level,
                 inMatch=[dict(n=p.name, c=p.char) for p in game.players.values()],
+                br=dict(ph=br_game.phase, tm=round(br_game.timer, 1), canJoin=br_game.can_join(),
+                        humans=len(br_game.humans), alive=sum(1 for p in br_game.players.values() if not p.dead)),
                 online=sum(1 for c in clients.values() if c.acc))
 
 
@@ -127,7 +132,7 @@ def handle(c, msg):
             c.char = msg["char"]
         if msg.get("hair") in HAIR_COLORS or msg.get("hair") is None:
             c.hair = msg.get("hair")
-        c.send(dict(t="welcome", id=c.pid, token=tok, cfg=C.client_config(), hairs=HAIR_COLORS))
+        c.send(dict(t="welcome", id=c.pid, token=tok, cfg=C.client_config(), brcfg=B.br_client_config(), hairs=HAIR_COLORS))
         send_profile(c)
         c.send(lobby_info())
         return
@@ -175,6 +180,38 @@ def handle(c, msg):
         game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level)
         c.send(dict(t="joined"))
         broadcast_lobby()
+    elif t == "br_join":
+        if c.pid in game.players or c.pid in br_game.humans:
+            return
+        if not br_game.can_join():
+            c.send(dict(t="err", msg="Trận Sinh Tồn đang diễn ra, chờ trận kết thúc nhé!"))
+            return
+        br_game.add_human(c.pid, c.key, c.acc["name"], c.hair)
+        c.send(dict(t="br_joined"))
+        broadcast_lobby()
+    elif t == "br_in":
+        p = br_game.players.get(c.pid)
+        if p and not p.dead:
+            try:
+                p.mx, p.my = float(msg.get("mx", 0)), float(msg.get("my", 0))
+                p.a = float(msg.get("a", 0))
+                p.firing = bool(msg.get("f"))
+            except (TypeError, ValueError):
+                pass
+    elif t == "br_act":
+        p = br_game.players.get(c.pid)
+        if p and not p.dead:
+            a = msg.get("a")
+            if a == "reload":
+                br_game.start_reload(p)
+            elif a == "pick":
+                br_game.manual_pickup(p)
+            elif a == "heal":
+                br_game.start_use(p, "heal")
+            elif a == "soda":
+                br_game.start_use(p, "soda")
+            elif a == "slot":
+                br_game.switch_slot(p, msg.get("i"))
     elif t == "leave":
         leave_match(c)
         broadcast_lobby()
@@ -203,6 +240,7 @@ def leave_match(c):
     if p and c.acc and game.phase == "playing":
         c.acc["gold"] += int(p.gold)   # keep the gold picked up so far
         store.mark()
+    br_game.remove_human(c.pid)
 
 
 def broadcast_lobby():
@@ -306,6 +344,7 @@ async def game_loop():
     last = time.perf_counter()
     lobby_t = 0.0
     prev_phase = game.phase
+    prev_br = br_game.phase
     while True:
         now = time.perf_counter()
         elapsed = min(0.1, now - last)
@@ -333,13 +372,37 @@ async def game_loop():
                 if c:
                     c.send(dict(t="back"))
                     send_profile(c)
-        if game.phase != prev_phase:
+        # ---- Battle Royale loop ----
+        br_humans = list(br_game.humans)
+        br_settled = br_game.update(elapsed)
+        if br_settled:
+            for s in br_settled:
+                store.settle_br(s)
+                c = clients.get(s["id"])
+                if c:
+                    c.send(dict(t="br_results", res=s))
+                    send_profile(c)
+            store.flush()
+        if br_game.humans or br_game.phase != "idle":
+            bsnap = json.dumps(br_game.snapshot(), ensure_ascii=False, separators=(",", ":")).encode()
+            for pid in list(br_game.humans):
+                c = clients.get(pid)
+                if c:
+                    c.send_raw(bsnap, droppable=True)
+        if br_game.phase == "idle" and prev_br == "results":
+            for pid in br_humans:
+                c = clients.get(pid)
+                if c:
+                    c.send(dict(t="back"))
+                    send_profile(c)
+        if game.phase != prev_phase or br_game.phase != prev_br:
             broadcast_lobby()
             prev_phase = game.phase
+            prev_br = br_game.phase
         lobby_t += elapsed
         if lobby_t >= 0.5:
             lobby_t = 0
-            if game.phase == "countdown":
+            if game.phase == "countdown" or br_game.phase == "countdown":
                 broadcast_lobby()
         await asyncio.sleep(max(0.0, dt - (time.perf_counter() - now)))
 

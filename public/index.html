@@ -69,8 +69,18 @@
         <div class="equip-slot" id="slotArmor"></div>
       </div>
       <div class="join-box">
-        <div class="boss-sel-title">Chọn boss để khiêu chiến</div>
-        <div id="bossSel" class="boss-sel"></div>
+        <div class="mode-tabs">
+          <button class="mode-btn active" data-mode="raid">⚔ Săn Boss</button>
+          <button class="mode-btn" data-mode="br">🔫 Sinh Tồn (Surviv.io)</button>
+        </div>
+        <div id="raidBox">
+          <div class="boss-sel-title">Chọn boss để khiêu chiến</div>
+          <div id="bossSel" class="boss-sel"></div>
+        </div>
+        <div id="brBox" class="br-box hidden">
+          <b>Đấu trường 16 người (tự thêm Bot AI)</b>
+          <div class="muted small">Đập thùng nhặt súng (M9, MP5, Shotgun, AK-47, AWM), giáp &amp; thuốc · Tránh vòng bo · Phím: WASD, Chuột bắn, R nạp đạn, F đổi súng, 1/2 đổi ô, 3 hồi máu, 4 tăng lực.</div>
+        </div>
         <div id="matchState" class="match-state"></div>
         <button id="joinBtn" class="btn huge">⚔ VÀO TRẬN</button>
       </div>
@@ -126,6 +136,12 @@
   <button id="leaveBtn" class="btn tiny leave">Rời trận</button>
 </div>
 
+<!-- ============ BATTLE ROYALE ============ -->
+<div id="br" class="screen hidden">
+  <canvas id="brCv"></canvas>
+  <button id="brLeaveBtn" class="btn tiny leave">Rời trận</button>
+</div>
+
 <!-- ============ OVERLAYS ============ -->
 <div id="gachaOverlay" class="overlay hidden">
   <div class="gacha-result">
@@ -155,5 +171,6 @@
 
 <script src="js/art.js"></script>
 <script src="js/main.js"></script>
+<script src="js/br.js"></script>
 </body>
 </html>

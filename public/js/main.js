@@ -7,9 +7,9 @@ const BOT = Q.get('bot');
 const TOUCH = Q.has('touch') || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;            // ?bot=Name  -> auto login, join and play (used for testing)
 
 const st = {
-  ws: null, connected: false, id: null, cfg: null, hairs: [],
+  ws: null, connected: false, id: null, cfg: null, brcfg: null, hairs: [],
   profile: null, char: localStorage.getItem('cr_char') || 'sword', hair: localStorage.getItem('cr_hair') || null,
-  bossLv: +localStorage.getItem('cr_boss') || 1,
+  bossLv: +localStorage.getItem('cr_boss') || 1, mode: localStorage.getItem('cr_mode') || 'raid',
   lobby: null, lobbyRecv: 0, screen: 'login', lb: null, selItem: null,
 };
 
@@ -44,7 +44,7 @@ function doLogin(name) {
 function onMsg(m) {
   switch (m.t) {
     case 'welcome': {
-      st.id = m.id; st.cfg = m.cfg; st.hairs = m.hairs; st.token = m.token;
+      st.id = m.id; st.cfg = m.cfg; st.brcfg = m.brcfg; st.hairs = m.hairs; st.token = m.token;
       break;
     }
     case 'profile': {
@@ -60,9 +60,12 @@ function onMsg(m) {
     }
     case 'lobby': st.lobby = m; st.lobbyRecv = performance.now(); $('onlineTxt').textContent = m.online + ' online'; renderBossSel(); break;
     case 'joined': G.reset(); showScreen('game'); $('resultsOverlay').classList.add('hidden'); break;
+    case 'br_joined': BR.reset(); showScreen('br'); $('resultsOverlay').classList.add('hidden'); break;
     case 's': G.onSnap(m); break;
+    case 'brs': BR.onSnap(m); break;
     case 'results': showResults(m); break;
-    case 'back': if (st.screen === 'game') showScreen('lobby'); if (BOT) setTimeout(() => send({ t: 'join' }), 1500); break;
+    case 'br_results': showBRResults(m.res); break;
+    case 'back': if (st.screen === 'game' || st.screen === 'br') showScreen('lobby'); if (BOT) setTimeout(() => send({ t: 'join' }), 1500); break;
     case 'gacha': showGacha(m.items); break;
     case 'lb': st.lb = m; renderLB(); break;
     case 'toast': toast(m.msg); break;
@@ -75,9 +78,10 @@ function onMsg(m) {
 
 function showScreen(name) {
   st.screen = name;
-  for (const s of ['login', 'lobby', 'game']) $(s).classList.toggle('hidden', s !== name);
+  for (const s of ['login', 'lobby', 'game', 'br']) $(s).classList.toggle('hidden', s !== name);
   if (name === 'lobby') { send({ t: 'lb' }); renderLobby(); }
   if (name === 'game') G.resize();
+  if (name === 'br') BR.resize();
 }
 
 let toastT = 0;
@@ -236,6 +240,18 @@ function updateMatchState() {
   const L = st.lobby, el = $('matchState'), btn = $('joinBtn'), C = st.cfg;
   if (!L || !C) return;
   const left = Math.max(0, L.tm - (performance.now() - st.lobbyRecv) / 1000);
+  if (st.mode === 'br') {
+    const B = L.br || { ph: 'idle', tm: 0, canJoin: true, humans: 0, alive: 0 };
+    const bleft = Math.max(0, B.tm - (performance.now() - st.lobbyRecv) / 1000);
+    btn.disabled = !B.canJoin;
+    btn.textContent = '🔫 VÀO SINH TỒN';
+    if (B.ph === 'idle') el.textContent = 'Top 1 nhận +400 vàng & +2 vé gacha · Mỗi mạng +40 vàng';
+    else if (B.ph === 'countdown') el.textContent = `Nhảy dù sau ${Math.ceil(bleft)}s — ${B.humans} người chơi (+ Bot đủ 16)`;
+    else if (B.ph === 'playing') el.textContent = `Trận Sinh Tồn đang diễn ra (còn ${B.alive} người sống)…`;
+    else el.textContent = 'Đang tổng kết trận Sinh Tồn…';
+    return;
+  }
+  btn.textContent = '⚔ VÀO TRẬN';
   const who = L.inMatch.length ? ` (${L.inMatch.map(x => x.n).join(', ')})` : '';
   const rb = C.bosses[L.lv] || C.bosses[0], mine = C.bosses[st.bossLv - 1];
   btn.disabled = !L.canJoin;
@@ -300,8 +316,18 @@ $('joinBtn').onclick = () => {
     try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
-  send({ t: 'join', lv: st.bossLv });
+  send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv });
 };
+function setMode(m) {
+  st.mode = m === 'br' ? 'br' : 'raid';
+  localStorage.setItem('cr_mode', st.mode);
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === st.mode));
+  $('raidBox').classList.toggle('hidden', st.mode !== 'raid');
+  $('brBox').classList.toggle('hidden', st.mode !== 'br');
+  updateMatchState();
+}
+document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+setMode(st.mode);
 $('g1').onclick = () => send({ t: 'gacha', n: 1 });
 $('g10').onclick = () => send({ t: 'gacha', n: 10 });
 $('t1').onclick = () => send({ t: 'gacha', n: 1, ticket: 1 });
@@ -377,12 +403,23 @@ function showResults(m) {
     <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
   $('resultsOverlay').classList.remove('hidden');
 }
+function showBRResults(r) {
+  $('resTitle').textContent = r.place === 1 ? '🏆 CHIẾN THẮNG SINH TỒN!' : `💀 BỊ HẠ — Hạng #${r.place}/${r.total}`;
+  $('resPlace').textContent = (r.place === 1 ? '🥇 TOP 1' : `Hạng #${r.place}`) + ` · ☠ ${r.kills} mạng · ⏱ ${mmss(r.time)}`;
+  $('resBody').innerHTML = `<tr class="me"><td>#${r.place}</td><td>${esc(r.name)} <small class="muted">Sinh Tồn</small></td><td><b>${r.kills} mạng</b></td><td>${r.kills}</td><td>${fmt(r.dmg)}</td><td>—</td><td>${r.place === 1 ? 0 : 1}</td></tr>`;
+  $('resReward').innerHTML = `<div>Hạ địch: +${fmt(r.killGold)} vàng</div>${r.placeGold ? `<div class="rec">Thưởng hạng #${r.place}: +${fmt(r.placeGold)} vàng</div>` : ''}
+    <div><b>Tổng: +${fmt(r.gold)} vàng</b></div>${r.tickets ? `<div><i class="ticket"></i> +${r.tickets} vé gacha</div>` : ''}`;
+  $('resultsOverlay').classList.remove('hidden');
+}
 $('resBack').onclick = () => {
   $('resultsOverlay').classList.add('hidden');
-  if (st.screen === 'game') { send({ t: 'leave' }); showScreen('lobby'); }
+  if (st.screen === 'game' || st.screen === 'br') { send({ t: 'leave' }); showScreen('lobby'); }
 };
 $('leaveBtn').onclick = () => {
   if (confirm('Rời trận? Vàng đã nhặt được giữ lại, nhưng bạn không nhận thưởng xếp hạng.')) { send({ t: 'leave' }); showScreen('lobby'); }
+};
+$('brLeaveBtn').onclick = () => {
+  if (confirm('Rời trận Sinh Tồn?')) { send({ t: 'leave' }); showScreen('lobby'); }
 };
 
 // ======================================================================= GAME

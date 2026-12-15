@@ -199,3 +199,12 @@ class Store:
         self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]
         self.mark()
         return rewards
+
+    def settle_br(self, s):
+        acc = self.accounts.get(s["key"])
+        if not acc:
+            return
+        acc["gold"] += s["gold"]
+        acc["tickets"] += s["tickets"]
+        acc["matches"] += 1
+        self.mark()
