@@ -236,22 +236,29 @@ ART.drawChibi = function (ctx, x, y, s, o) {
     ctx.strokeStyle = ac; ctx.lineWidth = isUR ? 4 : 3; ctx.shadowColor = ac; ctx.shadowBlur = isUR ? 20 : 12;
     ctx.beginPath(); ctx.ellipse(0, 1, isUR ? 28 : 24, isUR ? 11 : 9, 0, 0, 7); ctx.stroke();
     if (isUR) {
-      // Celestial twin wings + floating prismatic halo + orbiting stars
+      // Celestial twin wings + floating prismatic halo + orbiting stars (extra epic for UUR / UUUR!)
+      const isUUR = o.rankIdx >= 9, isUUUR = o.rankIdx >= 10;
       const wingFlap = Math.sin(t * 5) * 3;
-      ctx.fillStyle = 'rgba(0,245,212,0.35)'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2;
+      ctx.fillStyle = isUUUR ? 'rgba(255,45,85,0.42)' : isUUR ? 'rgba(255,224,102,0.4)' : 'rgba(0,245,212,0.35)';
+      ctx.strokeStyle = isUUUR ? '#00f5d4' : '#ffd43b'; ctx.lineWidth = isUUUR ? 2.5 : 2;
       for (const side of [-1, 1]) {
         ctx.beginPath();
         ctx.moveTo(side * 8, -22);
-        ctx.quadraticCurveTo(side * 34, -44 + wingFlap, side * 38, -18 + wingFlap);
-        ctx.quadraticCurveTo(side * 24, -12, side * 8, -16);
+        ctx.quadraticCurveTo(side * (isUUUR ? 44 : 34), -48 + wingFlap, side * (isUUUR ? 48 : 38), -18 + wingFlap);
+        ctx.quadraticCurveTo(side * 26, -10, side * 8, -16);
         ctx.closePath(); ctx.fill(); ctx.stroke();
       }
-      ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(0, -64 + Math.sin(t * 4) * 2, 14, 4, 0, 0, 7); ctx.stroke();
-      for (let i = 0; i < 3; i++) {
-        const oa = t * 3.5 + i * Math.PI * 2 / 3;
-        ctx.fillStyle = i === 0 ? '#00f5d4' : i === 1 ? '#ffd43b' : '#ff4f8b';
-        ctx.beginPath(); ctx.arc(Math.cos(oa) * 26, -26 + Math.sin(oa) * 10, 3.2, 0, 7); ctx.fill();
+      ctx.strokeStyle = isUUUR ? ac : '#ffd43b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, -64 + Math.sin(t * 4) * 2, isUUUR ? 18 : 14, 4.5, 0, 0, 7); ctx.stroke();
+      if (isUUR) {
+        ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, -70 - Math.sin(t * 4) * 2, 11, 3, 0, 0, 7); ctx.stroke();
+      }
+      const nOrbs = isUUUR ? 6 : isUUR ? 4 : 3;
+      for (let i = 0; i < nOrbs; i++) {
+        const oa = t * 3.8 + i * Math.PI * 2 / nOrbs;
+        ctx.fillStyle = i % 3 === 0 ? '#00f5d4' : i % 3 === 1 ? '#ffd43b' : '#ff4f8b';
+        ctx.beginPath(); ctx.arc(Math.cos(oa) * (isUUUR ? 32 : 26), -26 + Math.sin(oa) * 11, isUUUR ? 3.8 : 3.2, 0, 7); ctx.fill();
       }
     }
     ctx.restore();
@@ -428,15 +435,74 @@ function drawStars(ctx, x, y, t) {
 }
 ART.drawStars = drawStars;
 
-// ---------------------------------------------------------------- bosses (15 levels)
+// ---------------------------------------------------------------- bosses (20 levels + 5 special)
 ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind) {
   const f = {
     slime: drawSlimeKing, goblin: drawGoblinChief, pumpkin: drawPumpkin, dragon: drawIceDragon, demon: drawDemonLord,
     lava: drawLavaTitan, thunder: drawThunderEmp, void: drawVoidEater, seraph: drawFallenSeraph, cosmos: drawCosmosLord,
     eclipse: drawEclipseDragon, kronos: drawKronos, abyss: drawAbyssLord, nemesis: drawNemesis, omega: drawOmegaEntity,
+    astral: drawAstralDragon, valkyrie: drawValkyrieBoss, titan_x: drawTitanX, null: drawNullBoss, eternity: drawEternityBoss,
   }[kind] || drawPumpkin;
   f(ctx, x, y, t, flags, rage, state);
 };
+
+function drawAstralDragon(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 76, 86, 20, 'rgba(0,0,0,.35)');
+  const fl = Math.sin(t * 5) * 7;
+  ctx.fillStyle = '#0b1e45'; ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 3.5;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 22, -10); ctx.lineTo(s * 98, -58 + fl); ctx.lineTo(s * 88, 22 + fl); ctx.lineTo(s * 28, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#183a7a'; ctx.strokeStyle = rage ? '#ff4f8b' : '#74c0fc'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, -4, 60, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 16;
+  ctx.beginPath(); ctx.arc(-18, -10, 9, 0, 7); ctx.arc(18, -10, 9, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawValkyrieBoss(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 74, 82, 18, 'rgba(0,0,0,.32)');
+  ctx.fillStyle = 'rgba(255,107,107,.45)'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 16, -24); ctx.quadraticCurveTo(s * 92, -74, s * 96, -10); ctx.quadraticCurveTo(s * 56, 12, s * 16, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#4a0d1d'; ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, -4, 56, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = rage ? '#00f5d4' : '#ffe066'; ctx.fillRect(-26, -14, 52, 10);
+  ctx.restore();
+}
+function drawTitanX(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 82, 92, 22, 'rgba(0,0,0,.38)');
+  ctx.fillStyle = '#2d2416'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const px = Math.cos(a) * 72, py = Math.sin(a) * 72 - 4; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = rage ? '#ff2d55' : '#00f5d4'; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 20;
+  ctx.beginPath(); ctx.arc(0, -4, 24 + Math.sin(t * 6) * 4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawNullBoss(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 80, 90, 20, 'rgba(0,0,0,.4)');
+  ctx.strokeStyle = '#be4bdb'; ctx.lineWidth = 5; ctx.shadowColor = '#e599f7'; ctx.shadowBlur = 24;
+  ctx.beginPath(); ctx.arc(0, -4, 76, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#07030d'; ctx.beginPath(); ctx.arc(0, -4, 62, 0, 7); ctx.fill();
+  ctx.fillStyle = rage ? '#ff2d55' : '#fff'; ctx.beginPath(); ctx.arc(0, -4, 14, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawEternityBoss(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 86, 98, 24, 'rgba(0,0,0,.42)');
+  const c1 = `hsl(${(t * 140) % 360}, 95%, 62%)`, c2 = `hsl(${(t * 140 + 180) % 360}, 95%, 62%)`;
+  ctx.save(); ctx.strokeStyle = c1; ctx.lineWidth = 5; ctx.shadowColor = c1; ctx.shadowBlur = 26;
+  ctx.rotate(t * 1.4); ctx.beginPath(); ctx.ellipse(0, 0, 96, 34, 0, 0, 7); ctx.stroke();
+  ctx.rotate(-t * 2.8 + 1.2); ctx.strokeStyle = c2; ctx.beginPath(); ctx.ellipse(0, 0, 92, 32, 0, 0, 7); ctx.stroke();
+  ctx.restore();
+  const g = ctx.createRadialGradient(0, -4, 10, 0, -4, 68);
+  g.addColorStop(0, '#fff'); g.addColorStop(0.3, '#00f5d4'); g.addColorStop(0.65, '#ff2d55'); g.addColorStop(1, '#120826');
+  ctx.fillStyle = g; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, -4, 68, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -4, 14, 0, 7); ctx.fill();
+  ctx.restore();
+}
 
 function drawEclipseDragon(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y);

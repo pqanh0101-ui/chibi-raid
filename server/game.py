@@ -90,20 +90,25 @@ class Player:
         self.blade_t, self.boom_t, self.star_t, self.poison_t = 1.2, 1.5, 1.8, 0.2
         self.bh_t, self.beam_t, self.drone_t, self.vamp_t = 1.6, 1.4, 1.0, 1.8
         self.spear_t, self.shock_t, self.ccrit_t, self.tstop_t = 1.5, 1.7, 1.9, 2.0
+        self.evolved = None
+        self.evo_t = 2.0
+        self.combo = 0
+        self.combo_t = 0.0
         self.shield_t, self.shield_up = 0.0, False
         self.orbit_hits = {}
         self.recompute()
 
-    def recompute(self):
+    def recompute(self, special=None):
         u = self.ups.get
-        self.mhp = self.base_mhp * (1 + 0.14 * u("hp", 0))
+        evo_m = 1.25 if self.evolved else 1.0
+        self.mhp = self.base_mhp * (1 + 0.14 * u("hp", 0)) * evo_m * (0.40 if special == "glass" else 1.0)
         self.hp = min(self.hp, self.mhp)
-        self.atk = self.base_atk * (1 + 0.15 * u("dmg", 0))
-        self.aspd = 1 + 0.15 * u("aspd", 0)
-        self.crit = min(0.95, self.base_crit + 0.08 * u("crit", 0))
-        self.speed = self.base_speed * (1 + 0.1 * u("spd", 0))
-        self.cdr = max(0.35, self.base_cdr * (1 - 0.12 * u("cdr", 0)))
-        self.goldf = self.base_goldf * (1 + 0.15 * u("magnet", 0))
+        self.atk = self.base_atk * (1 + 0.15 * u("dmg", 0)) * evo_m * (3.0 if special == "glass" else 1.0)
+        self.aspd = (1 + 0.15 * u("aspd", 0)) * (1.40 if special == "turbo" else 1.0) * (1.15 if self.evolved else 1.0)
+        self.crit = min(0.95, self.base_crit + 0.08 * u("crit", 0) + (0.12 if self.evolved else 0.0))
+        self.speed = self.base_speed * (1 + 0.1 * u("spd", 0)) * (1.35 if special == "turbo" else 1.0)
+        self.cdr = max(0.25, self.base_cdr * (1 - 0.12 * u("cdr", 0)) * (0.50 if special == "turbo" else 1.0))
+        self.goldf = self.base_goldf * (1 + 0.15 * u("magnet", 0)) * (4.0 if special == "goldrush" else 1.0)
         self.magnet = C.MAGNET_RADIUS * (1 + 0.6 * u("magnet", 0))
         self.xp_magnet = C.XP_MAGNET * (1 + 0.6 * u("magnet", 0))
 
@@ -122,7 +127,7 @@ class Player:
 
 class Mob:
     __slots__ = ("id", "k", "ki", "x", "y", "hp", "mhp", "r", "speed", "dmg", "gold", "score", "atk_cd",
-                 "stun", "kx", "ky", "hit", "taunt", "taunt_t", "wob", "target", "retarget", "dead", "boss", "slow")
+                 "stun", "kx", "ky", "hit", "taunt", "taunt_t", "wob", "target", "retarget", "dead", "boss", "slow", "elite")
 
     def __init__(self, mid, kind, x, y, hp_mult, dmg_mult):
         d = C.MOBS[kind]
@@ -137,6 +142,7 @@ class Mob:
         self.retarget = 0.0
         self.dead = False
         self.boss = None
+        self.elite = False
 
 
 class Boss:
@@ -156,6 +162,7 @@ class Game:
         self.timer = 0.0
         self.elapsed = 0.0
         self.level = 0
+        self.mode = "raid"        # raid | endless | bossrush | defense
         self.reset_world()
 
     # ------------------------------------------------------------ lifecycle
@@ -178,6 +185,12 @@ class Game:
         self.chest = None
         self.gem_count = 0
         self.shake = 0.0
+        self.sp_meteor_t = 2.0
+        self.sp_lucky_t = 1.0
+        self.elite_t = 28.0
+        self.wave = 1
+        self.crystal_hp = 1500.0
+        self.crystal_mhp = 1500.0
 
     def drop_gem(self, x, y, v):
         if self.gem_count >= C.MAX_GEMS:
@@ -199,7 +212,7 @@ class Game:
     def can_join(self):
         return self.phase in ("idle", "countdown", "playing")
 
-    def add_player(self, pid, key, name, char, hair, gear, look, level=0, hero_id=None, hero_mult=1.0):
+    def add_player(self, pid, key, name, char, hair, gear, look, level=0, hero_id=None, hero_mult=1.0, mode="raid"):
         p = Player(pid, key, name, char, hair, gear, look, hero_id, hero_mult)
         if self.phase == "playing":
             alive = [q for q in self.players.values() if not q.dead]
@@ -207,9 +220,12 @@ class Game:
                 q = random.choice(alive)
                 p.x, p.y = q.x + random.uniform(-60, 60), q.y + random.uniform(-60, 60)
             p.invuln = C.RESPAWN_INVULN
+            p.recompute(self.bdef.get("special"))
+            p.hp = p.mhp
         self.players[pid] = p
         if self.phase == "idle":
             self.level = max(0, min(len(C.BOSSES) - 1, level))
+            self.mode = mode if mode in ("raid", "endless", "bossrush", "defense") else "raid"
             self.phase = "countdown"
             self.timer = C.COUNTDOWN
         self.fx.append(dict(k="banner", text=f"{name} đã vào trận!", small=1))
@@ -239,7 +255,10 @@ class Game:
                 self.reset_world()
                 for p in self.players.values():
                     p.full_reset()
-                self.fx.append(dict(k="banner", text=f"BẮT ĐẦU! Hạ {self.bdef['name']} để chiến thắng!"))
+                    p.recompute(self.bdef.get("special"))
+                    p.hp = p.mhp
+                sp_desc = self.bdef.get("specialDesc")
+                self.fx.append(dict(k="banner", text=sp_desc or f"BẮT ĐẦU! Hạ {self.bdef['name']} để chiến thắng!"))
         elif self.phase == "playing":
             # level-up choices no longer pause the match — players pick in real time
             self.paused = False
@@ -265,10 +284,13 @@ class Game:
                 self.victory_t -= dt
                 if self.victory_t <= 0:
                     self.won = True
-            lost = self.victory_t is None and all(p.dead for p in self.players.values())
+            lost = self.victory_t is None and (all(p.dead for p in self.players.values()) or (self.mode == "defense" and self.crystal_hp <= 0))
             if self.won or lost:
+                if lost and self.mode == "endless" and self.wave >= 2:
+                    self.won = True  # Endless rewards survival milestones!
                 self.phase, self.timer = "results", float(C.RESULTS_TIME)
-                self.fx.append(dict(k="banner", text="CHIẾN THẮNG!" if self.won else "Cả đội đã gục..."))
+                msg = "CHIẾN THẮNG!" if self.won else ("Thánh Tinh đã vỡ..." if self.mode == "defense" and self.crystal_hp <= 0 else "Cả đội đã gục...")
+                self.fx.append(dict(k="banner", text=msg))
                 return self.results()
         elif self.phase == "results":
             self.timer -= dt
@@ -289,10 +311,45 @@ class Game:
     # ------------------------------------------------------------ main step
     def step(self, dt):
         self.shake = max(0.0, self.shake - dt)
-        if not self.boss_spawned and self.elapsed >= self.bdef["spawn_at"]:
+        sp = self.bdef.get("special")
+        if sp == "meteor" and self.victory_t is None:
+            self.sp_meteor_t -= dt
+            if self.sp_meteor_t <= 0:
+                self.sp_meteor_t = 1.6
+                alive = [p for p in self.players.values() if not p.dead]
+                if alive:
+                    t = random.choice(alive)
+                    mx = clamp(t.x + random.uniform(-260, 260), 80, C.ARENA_W - 80)
+                    my = clamp(t.y + random.uniform(-220, 220), 80, C.ARENA_H - 80)
+                    self.zones.append(dict(k=11, x=mx, y=my, r=135, t=1.15, T=1.15, dmg=self.bdef["dmg"], owner=None))
+        elif sp == "goldrush" and self.victory_t is None:
+            self.sp_lucky_t -= dt
+            if self.sp_lucky_t <= 0:
+                self.sp_lucky_t = 12.0
+                lx, ly = random.uniform(300, C.ARENA_W - 300), random.uniform(250, C.ARENA_H - 250)
+                self.zones.append(dict(k=12, x=lx, y=ly, r=190, t=11.5, T=11.5, acc=0.0, tick=0.8, dmg=0, owner=None))
+        if self.mode == "bossrush":
+            if not self.boss_spawned and self.elapsed >= 3.0:
+                self.spawn_boss()
+        elif self.mode == "endless":
+            if not self.boss_alive and self.elapsed >= self.wave * 45.0:
+                self.spawn_boss()
+        elif not self.boss_spawned and self.elapsed >= self.bdef["spawn_at"]:
             self.spawn_boss()
-        if self.victory_t is None:
+        if self.victory_t is None and self.mode != "bossrush":
             self.spawn_mobs(dt)
+            self.elite_t -= dt
+            if self.elite_t <= 0:
+                self.elite_t = 28.0
+                self.spawn_elite()
+        if self.mode == "defense" and self.victory_t is None:
+            cx, cy = C.ARENA_W / 2, C.ARENA_H / 2
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - cx, m.y - cy) < m.r + 48:
+                    if m.atk_cd <= 0:
+                        m.atk_cd = C.MOB_ATTACK_CD
+                        self.crystal_hp = max(0.0, self.crystal_hp - m.dmg)
+                        self.fx.append(dict(k="ph", id=-1, v=int(m.dmg)))
         for p in self.players.values():
             self.update_player(p, dt)
         self.update_proj(dt)
@@ -307,7 +364,7 @@ class Game:
         n = max(1, len(self.players))
         bd = self.bdef
         hp = (1 + self.elapsed / 60 * C.HP_TIME_SCALE) * (1 + C.HP_PLAYER_SCALE * (n - 1)) * bd["mob_hp"]
-        dmg = (1 + self.elapsed / 60 * C.DMG_TIME_SCALE) * bd["mob_dmg"]
+        dmg = (1 + self.elapsed / 60 * C.DMG_TIME_SCALE) * bd["mob_dmg"] * (2.0 if bd.get("special") == "glass" else 1.0)
         return hp, dmg
 
     def spawn_point(self, near=None, dmin=520, dmax=760):
@@ -348,22 +405,43 @@ class Game:
             if kind == "orc":
                 group = 1
             for _ in range(group):
-                self.mobs.append(Mob(self.new_id(), kind, x + random.uniform(-40, 40), y + random.uniform(-40, 40), hp, dmg))
+                m = Mob(self.new_id(), kind, x + random.uniform(-40, 40), y + random.uniform(-40, 40), hp, dmg)
+                if self.bdef.get("special") == "turbo":
+                    m.speed *= 1.45
+                self.mobs.append(m)
+
+    def spawn_elite(self):
+        if len(self.mobs) >= C.MAX_MOBS:
+            return
+        hp, dmg = self.scale()
+        x, y = self.spawn_point(dmin=480, dmax=680)
+        kind = "orc" if self.elapsed > 45 else "goblin"
+        m = Mob(self.new_id(), kind, x, y, hp * 3.5, dmg * 1.35)
+        m.elite = True
+        m.r = int(m.r * 1.45)
+        m.gold = 35
+        m.score = 220
+        self.mobs.append(m)
+        self.fx.append(dict(k="banner", text="⚡ Quái Tinh Anh xuất hiện! Hạ để nhận Nam Châm & XP lớn!", small=1))
 
     def spawn_boss(self):
         B, bd = C.BOSS, self.bdef
         n = max(1, len(self.players))
+        sp = bd.get("special")
+        count = 2 if sp == "twin" else 1
         x, y = self.spawn_point(dmin=450, dmax=600)
-        m = Mob(self.new_id(), "orc", x, y, 1, 1)
-        m.k, m.ki = "boss", 9
-        m.mhp = m.hp = bd["hp"] * (1 + B["player_scale"] * (n - 1))
-        m.r, m.speed, m.dmg = bd["r"], bd["speed"], bd["dmg"]
-        m.gold, m.score = B["gold"], B["score"]
-        m.boss = Boss(self.level)
-        self.mobs.append(m)
+        for i in range(count):
+            bx = clamp(x + (i - 0.5) * 180 if count == 2 else x, 100, C.ARENA_W - 100)
+            m = Mob(self.new_id(), "orc", bx, y, 1, 1)
+            m.k, m.ki = "boss", 9
+            m.mhp = m.hp = bd["hp"] * (1 + B["player_scale"] * (n - 1))
+            m.r, m.speed, m.dmg = bd["r"], bd["speed"] * (1.35 if sp == "turbo" else 1.0), bd["dmg"] * (2.0 if sp == "glass" else 1.0)
+            m.gold, m.score = B["gold"] * (4 if sp == "goldrush" else 1), B["score"]
+            m.boss = Boss(self.level)
+            self.mobs.append(m)
         self.boss_spawned = self.boss_alive = True
-        self.cine = dict(k="in", t=0.0, T=C.BOSS_INTRO_TIME, x=m.x, y=m.y)
-        self.fx.append(dict(k="banner", text=f"⚠ {bd['name']} xuất hiện!", boss=1))
+        self.cine = dict(k="in", t=0.0, T=C.BOSS_INTRO_TIME, x=x, y=y)
+        self.fx.append(dict(k="banner", text=f"⚠ {'SONG TRÙM ' if count == 2 else ''}{bd['name']} xuất hiện!", boss=1))
         self.shake = 0.6
 
     # ------------------------------------------------------------ players
@@ -383,6 +461,10 @@ class Game:
     def update_player(self, p, dt):
         for t in ("atk_cd", "dash_cd", "sk_cd", "sk2_cd", "invuln", "fort_t", "hurt_t", "rage_t", "haste_t", "slow_t"):
             setattr(p, t, max(0.0, getattr(p, t) - dt))
+        if p.combo_t > 0:
+            p.combo_t -= dt
+            if p.combo_t <= 0:
+                p.combo = 0
         if p.dead:
             p.dead_t -= dt
             if p.dead_t <= 0:
@@ -567,14 +649,42 @@ class Game:
         while p.xp >= p.xp_next:
             p.xp -= p.xp_next
             p.lvl += 1
-            p.xp_next = C.XP_FIRST + C.XP_STEP * (p.lvl - 1)
+            p.xp_next = min(54, C.XP_FIRST + 3 * (p.lvl - 1))
             p.pending.append(self.roll_upgrades(p))
             if not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * C.LEVEL_HEAL)
             self.fx.append(dict(k="lvl", id=p.id, lv=p.lvl))
+            if p.lvl >= 40 and not p.evolved:
+                self.evolve_hero(p)
+
+    def evolve_hero(self, p):
+        sks = {k for k, v in p.ups.items() if v > 0 and C.UPGRADES.get(k, {}).get("kind") == "skill"}
+        if sks & {"blackhole", "timestop"} and sks & {"zap", "autobeam", "chain_crit"}:
+            evo = ("vortex_storm", "Bão Lôi Hố Đen")
+        elif sks & {"blade", "skyspear", "chain_crit", "boom"} and len(sks & {"blade", "skyspear", "chain_crit", "boom"}) >= 2:
+            evo = ("eternal_blades", "Thiên Kiếm Vĩnh Hằng")
+        elif sks & {"orbit", "star", "shockwave"} and sks & {"nova", "poison"}:
+            evo = ("elemental_cataclysm", "Địa Ngục Hỏa Băng")
+        elif sks & {"drone", "shield", "revive", "thorns"} and len(sks & {"drone", "shield", "revive", "thorns"}) >= 2:
+            evo = ("divine_fortress", "Pháo Đài Thần Thánh")
+        elif sks & {"vamp", "double"}:
+            evo = ("crimson_emperor", "Huyết Đế Bất Diệt")
+        else:
+            evo = ("chaos_supernova", "Hỗn Mang Vô Cực")
+        p.evolved = evo
+        p.recompute(self.bdef.get("special"))
+        p.hp = p.mhp
+        p.invuln = max(p.invuln, 3.0)
+        self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=380, pts=[[int(p.x), int(p.y)]]))
+        self.fx.append(dict(k="banner", text=f"🌟 {p.name} TIẾN HÓA CẤP 40 — HỢP NHẤT: {evo[1]}!", boss=1))
+        self.shake = max(self.shake, 0.5)
 
     def roll_upgrades(self, p):
-        pool = [k for k, u in C.UPGRADES.items() if not u.get("filler") and p.ups.get(k, 0) < u["max"]]
+        owned_skills = [k for k, v in p.ups.items() if v > 0 and C.UPGRADES.get(k, {}).get("kind") == "skill"]
+        full_skills = len(owned_skills) >= 4
+        pool = [k for k, u in C.UPGRADES.items()
+                if not u.get("filler") and p.ups.get(k, 0) < u["max"]
+                and (u["kind"] != "skill" or not full_skills or k in owned_skills)]
         weights = [1.0 if C.UPGRADES[k]["kind"] == "stat" else 1.15 for k in pool]
         picks = []
         while pool and len(picks) < 3:
@@ -596,7 +706,7 @@ class Game:
             p.gold += 25
         else:
             p.ups[k] = p.ups.get(k, 0) + 1
-            p.recompute()
+            p.recompute(self.bdef.get("special"))
             if k == "hp" and not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * 0.20)
             if k == "shield":
@@ -804,6 +914,64 @@ class Game:
                                        t=C.UP_TIMESTOP["dur"][lv - 1], T=C.UP_TIMESTOP["dur"][lv - 1],
                                        acc=0.0, tick=0.25, dmg=p.atk * C.UP_TIMESTOP["mult"][lv - 1], owner=p))
                 self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=C.UP_TIMESTOP["radius"][lv - 1]))
+        # ---- Level 40 Evolved Fusion Ultimate ----
+        if p.evolved:
+            p.evo_t -= dt
+            if p.evo_t <= 0:
+                p.evo_t = 3.8
+                ek = p.evolved[0]
+                if ek == "vortex_storm":
+                    near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 520]
+                    if near:
+                        t = random.choice(near)
+                        self.zones.append(dict(k=5, x=t.x, y=t.y, r=210, t=2.4, T=2.4, acc=0.0, tick=0.2, pull=320, dmg=p.atk * 1.2, owner=p))
+                        for m in random.sample(near, min(len(near), 6)):
+                            self.fx.append(dict(k="zap", x=int(m.x), y=int(m.y)))
+                            self.hurt_mob(m, p.atk * 3.4, p, crit=True)
+                elif ek == "eternal_blades":
+                    for i in range(8):
+                        a = p.a + i * TAU / 8
+                        self.proj.append(dict(id=self.new_id(), k="blade", x=p.x, y=p.y, vx=math.cos(a) * 760, vy=math.sin(a) * 760,
+                                              life=1.0, r=18, dmg=p.atk * 2.8, owner=p, pierce=10, hit=set(), splash=0, crit=True, a=a))
+                    near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 480]
+                    for i, m in enumerate(random.sample(near, min(len(near), 5))):
+                        self.zones.append(dict(k=8, x=m.x, y=m.y, r=85, t=0.2 + i * 0.08, T=0.2 + i * 0.08, dmg=p.atk * 3.2, stun=1.0, owner=p))
+                elif ek == "elemental_cataclysm":
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 280 + m.r:
+                            m.slow = max(m.slow, 3.0)
+                            self.hurt_mob(m, p.atk * 3.0, p, crit=True)
+                    self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=280))
+                    for i in range(5):
+                        a = i * TAU / 5 + self.elapsed
+                        self.zones.append(dict(k=1, x=clamp(p.x + math.cos(a) * 160, 40, C.ARENA_W - 40),
+                                               y=clamp(p.y + math.sin(a) * 160, 40, C.ARENA_H - 40),
+                                               r=115, t=0.4, T=0.4, dmg=p.atk * 3.8, owner=p))
+                elif ek == "divine_fortress":
+                    p.shield_up = True
+                    for side in (-1, 1):
+                        self.zones.append(dict(k=6, x=clamp(p.x + side * 65, 40, C.ARENA_W - 40), y=p.y,
+                                               r=28, t=3.6, T=3.6, acc=0.22, tick=0.22, range=480, proj="orb", dmg=p.atk * 1.5, owner=p))
+                    self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=180))
+                elif ek == "crimson_emperor":
+                    near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 360 + m.r][:8]
+                    pts = []
+                    for m in near:
+                        self.hurt_mob(m, p.atk * 3.6, p, crit=True)
+                        pts.append([int(m.x), int(m.y)])
+                    amt = min(p.mhp - p.hp, p.mhp * 0.18)
+                    p.hp += amt
+                    if amt > 0:
+                        self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                    self.fx.append(dict(k="drain_fx", x=int(p.x), y=int(p.y), pts=pts, r=360))
+                else:
+                    for i in range(4):
+                        a = p.a + i * TAU / 4
+                        x2, y2 = p.x + math.cos(a) * 560, p.y + math.sin(a) * 560
+                        for m in self.mobs:
+                            if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < 48 + m.r:
+                                self.hurt_mob(m, p.atk * 3.8, p, crit=True)
+                        self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=48, col="#00f5d4"))
 
     def aim_point(self, p, reach):
         dx, dy = p.ax - p.x, p.ay - p.y
@@ -1126,6 +1294,295 @@ class Game:
             self.fx.append(dict(k="nova", x=int(cx), y=int(cy), r=sk["radius"]))
             self.shake = max(self.shake, 0.35)
             ev.update(x=int(cx), y=int(cy))
+        elif t == "homing":
+            n = sk["count"]
+            for i in range(n):
+                a = p.a + (i - (n - 1) / 2) * 0.45
+                self.proj.append(dict(id=self.new_id(), k=sk.get("proj", "orb"), x=p.x, y=p.y,
+                                      vx=math.cos(a) * sk["speed"], vy=math.sin(a) * sk["speed"], life=sk.get("life", 1.8),
+                                      r=10, dmg=p.atk * sk["mult"], owner=p, pierce=0, hit=set(),
+                                      splash=sk.get("splash", 40), homing=True, a=a))
+        elif t == "orbit_burst":
+            self.zones.append(dict(k=9, x=p.x, y=p.y, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=0.22, dmg=p.atk * sk["mult"], owner=p))
+        elif t == "fire_trail":
+            x1, y1 = p.x, p.y
+            ca, sa = math.cos(p.a), math.sin(p.a)
+            x2 = clamp(p.x + ca * sk["dist"], C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+            y2 = clamp(p.y + sa * sk["dist"], C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            p.x, p.y = x2, y2
+            p.invuln = max(p.invuln, 0.35)
+            cnt = sk.get("count", 5)
+            for i in range(cnt):
+                frac = i / max(1, cnt - 1)
+                fx, fy = x1 + (x2 - x1) * frac, y1 + (y2 - y1) * frac
+                self.zones.append(dict(k=1, x=fx, y=fy, r=sk["radius"], t=0.25 + i * 0.1, T=0.25 + i * 0.1,
+                                       dmg=p.atk * sk["mult"], owner=p))
+            self.fx.append(dict(k="blink_fx", x1=int(x1), y1=int(y1), x2=int(x2), y2=int(y2), r=sk["radius"]))
+        elif t == "pull_slam":
+            px, py = p.x + math.cos(p.a) * 65, p.y + math.sin(p.a) * 65
+            pts = []
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    if not m.boss:
+                        m.x = clamp(px + random.uniform(-30, 30), 25, C.ARENA_W - 25)
+                        m.y = clamp(py + random.uniform(-30, 30), 25, C.ARENA_H - 25)
+                    m.stun = max(m.stun, sk.get("stun", 1.5) * (0.3 if m.boss else 1))
+                    self.hurt_mob(m, p.atk * sk["mult"], p)
+                    pts.append([int(m.x), int(m.y)])
+            self.fx.append(dict(k="drain_fx", x=int(px), y=int(py), pts=pts[:8], r=sk["radius"]))
+            self.fx.append(dict(k="slam", x=int(px), y=int(py), r=120))
+            self.shake = max(self.shake, 0.25)
+        elif t == "ricochet":
+            n = sk.get("count", 2)
+            for i in range(n):
+                a = p.a + (i - (n - 1) / 2) * 0.25
+                self.proj.append(dict(id=self.new_id(), k=sk.get("proj", "bullet"), x=p.x, y=p.y,
+                                      vx=math.cos(a) * sk["speed"], vy=math.sin(a) * sk["speed"], life=1.4,
+                                      r=9, dmg=p.atk * sk["mult"], owner=p, pierce=0, bounce=sk.get("bounces", 5),
+                                      hit=set(), splash=0, crit=True, a=a))
+        elif t == "cross_slash":
+            cx, cy = self.aim_point(p, sk.get("reach", 420))
+            r = sk["radius"]
+            for ang in (0.785, 2.356):
+                x1, y1 = cx - math.cos(ang) * r, cy - math.sin(ang) * r
+                x2, y2 = cx + math.cos(ang) * r, cy + math.sin(ang) * r
+                for m in self.mobs:
+                    if not m.dead and seg_dist(m.x, m.y, x1, y1, x2, y2) < 42 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+                self.fx.append(dict(k="laser", x1=int(x1), y1=int(y1 - 14), x2=int(x2), y2=int(y2 - 14), w=36, col="#ffd43b"))
+            self.fx.append(dict(k="boom", x=int(cx), y=int(cy), r=int(r * 0.6)))
+            self.shake = max(self.shake, 0.24)
+        elif t == "sniper":
+            x2, y2 = p.x + math.cos(p.a) * 900, p.y + math.sin(p.a) * 900
+            for m in self.mobs:
+                if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < 34 + m.r:
+                    mult = sk["mult"] * (1.35 if m.boss else 1.0)
+                    self.hurt_mob(m, p.atk * mult, p, crit=True)
+            self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=26, col="#00f5d4"))
+            self.shake = max(self.shake, 0.22)
+        elif t == "clone_barrage":
+            perp = p.a + math.pi / 2
+            for side in (-1, 0, 1):
+                ox, oy = p.x + math.cos(perp) * side * 62, p.y + math.sin(perp) * side * 62
+                for j in range(sk.get("per_clone", 3)):
+                    a = p.a + (j - 1) * 0.16
+                    self.proj.append(dict(id=self.new_id(), k=sk.get("proj", "arrow"), x=ox, y=oy,
+                                          vx=math.cos(a) * 820, vy=math.sin(a) * 820, life=0.95, r=9,
+                                          dmg=p.atk * sk["mult"], owner=p, pierce=2, hit=set(), splash=0, a=a))
+                self.fx.append(dict(k="nova", x=int(ox), y=int(oy), r=46))
+        elif t == "frost_wall":
+            cx, cy = self.aim_point(p, sk.get("reach", 380))
+            perp = p.a + math.pi / 2
+            cnt = sk.get("count", 5)
+            for i in range(cnt):
+                off = (i - (cnt - 1) / 2) * 58
+                fx = clamp(cx + math.cos(perp) * off, 40, C.ARENA_W - 40)
+                fy = clamp(cy + math.sin(perp) * off, 40, C.ARENA_H - 40)
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - fx, m.y - fy) < 72 + m.r:
+                        m.stun = max(m.stun, sk.get("stun", 1.8) * (0.3 if m.boss else 1))
+                        m.slow = max(m.slow, 3.5)
+                        dx, dy = norm(m.x - p.x, m.y - p.y)
+                        self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * 190, dy * 190))
+                self.fx.append(dict(k="nova", x=int(fx), y=int(fy), r=68))
+        elif t == "holy_pillar":
+            cx, cy = self.aim_point(p, sk.get("reach", 440))
+            self.zones.append(dict(k=10, x=cx, y=cy, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=0.35, heal=sk.get("heal", 0.06), dmg=p.atk * sk["mult"], owner=p))
+            self.fx.append(dict(k="spear_hit", x=int(cx), y=int(cy), r=sk["radius"]))
+        elif t == "execute":
+            ca, sa = math.cos(p.a), math.sin(p.a)
+            p.x = clamp(p.x + ca * 150, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+            p.y = clamp(p.y + sa * 150, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            p.invuln = max(p.invuln, 0.35)
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    low = (m.hp / max(1, m.mhp)) < 0.5
+                    self.hurt_mob(m, p.atk * sk["mult"] * (1.8 if low else 1.0), p, crit=low)
+            self.fx.append(dict(k="boom", x=int(p.x), y=int(p.y), r=sk["radius"], big=1))
+            self.shake = max(self.shake, 0.25)
+        elif t == "sawblade":
+            n = sk.get("count", 3)
+            for i in range(n):
+                a = p.a + (i - (n - 1) / 2) * 0.42
+                self.proj.append(dict(id=self.new_id(), k="boom", x=p.x, y=p.y,
+                                      vx=math.cos(a) * 340, vy=math.sin(a) * 340, life=2.2, T=2.2,
+                                      r=18, dmg=p.atk * sk["mult"], owner=p, pierce=30, hit=set(), splash=0, a=a))
+        elif t == "earthquake_line":
+            ca, sa = math.cos(p.a), math.sin(p.a)
+            for i in range(1, sk.get("count", 5) + 1):
+                fx = clamp(p.x + ca * i * 85, 40, C.ARENA_W - 40)
+                fy = clamp(p.y + sa * i * 85, 40, C.ARENA_H - 40)
+                self.zones.append(dict(k=8, x=fx, y=fy, r=sk["radius"], t=0.12 * i, T=0.12 * i,
+                                       dmg=p.atk * sk["mult"], stun=sk.get("stun", 1.2), owner=p))
+        elif t == "starfall_ring":
+            n = sk.get("count", 6)
+            for i in range(n):
+                a = p.a + i * TAU / n
+                fx = clamp(p.x + math.cos(a) * sk["dist"], 40, C.ARENA_W - 40)
+                fy = clamp(p.y + math.sin(a) * sk["dist"], 40, C.ARENA_H - 40)
+                self.zones.append(dict(k=1, x=fx, y=fy, r=sk["radius"], t=0.45 + i * 0.08, T=0.45 + i * 0.08,
+                                       dmg=p.atk * sk["mult"], owner=p))
+        elif t == "blood_nova":
+            p.hp = max(1.0, p.hp - p.mhp * 0.10)
+            p.rage_t = max(p.rage_t, sk.get("dur", 3.5))
+            p.haste_t = max(p.haste_t, sk.get("dur", 3.5))
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    dx, dy = norm(m.x - p.x, m.y - p.y)
+                    self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * 220, dy * 220), crit=True)
+            self.fx.append(dict(k="boom", x=int(p.x), y=int(p.y), r=sk["radius"], big=1))
+            self.fx.append(dict(k="roar", x=int(p.x), y=int(p.y)))
+            self.shake = max(self.shake, 0.3)
+        elif t == "void_singularity":
+            cx, cy = self.aim_point(p, 480)
+            for i in range(3):
+                a = p.a + i * TAU / 3
+                vx = clamp(cx + math.cos(a) * 140, 60, C.ARENA_W - 60)
+                vy = clamp(cy + math.sin(a) * 140, 60, C.ARENA_H - 60)
+                self.zones.append(dict(k=5, x=vx, y=vy, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                       acc=0.0, tick=0.2, pull=sk["pull"], dmg=p.atk * sk["mult"],
+                                       boom_dmg=p.atk * sk["boom_mult"], owner=p))
+            self.shake = max(self.shake, 0.35)
+        elif t == "dimension_rift":
+            p.invuln = max(p.invuln, 1.5)
+            for i in range(sk["cuts"]):
+                a = p.a + i * TAU / sk["cuts"]
+                x2, y2 = p.x + math.cos(a) * sk["len"], p.y + math.sin(a) * sk["len"]
+                for m in self.mobs:
+                    if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < 48 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+                self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=42, col="#00f5d4"))
+            self.shake = max(self.shake, 0.35)
+        elif t == "dragon_ascend":
+            x1, y1 = p.x, p.y
+            ca, sa = math.cos(p.a), math.sin(p.a)
+            x2 = clamp(p.x + ca * sk["dist"], C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+            y2 = clamp(p.y + sa * sk["dist"], C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            p.x, p.y = x2, y2
+            p.invuln = max(p.invuln, 1.2)
+            p.rage_t = max(p.rage_t, sk["dur"])
+            p.haste_t = max(p.haste_t, sk["dur"])
+            for i in range(sk["count"]):
+                frac = i / max(1, sk["count"] - 1)
+                self.zones.append(dict(k=1, x=x1 + (x2 - x1) * frac, y=y1 + (y2 - y1) * frac,
+                                       r=sk["radius"], t=0.2 + i * 0.08, T=0.2 + i * 0.08, dmg=p.atk * sk["mult"], owner=p))
+            self.fx.append(dict(k="blink_fx", x1=int(x1), y1=int(y1), x2=int(x2), y2=int(y2), r=sk["radius"]))
+        elif t == "star_cataclysm":
+            amt = min(p.mhp - p.hp, p.mhp * sk["heal"])
+            p.hp += amt
+            if amt > 0:
+                self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+            for i in range(sk["count"]):
+                a = i * TAU / sk["count"] + random.uniform(-0.2, 0.2)
+                d = random.uniform(90, 320)
+                self.zones.append(dict(k=1, x=clamp(p.x + math.cos(a) * d, 50, C.ARENA_W - 50),
+                                       y=clamp(p.y + math.sin(a) * d, 50, C.ARENA_H - 50),
+                                       r=sk["radius"], t=0.35 + i * 0.09, T=0.35 + i * 0.09, dmg=p.atk * sk["mult"], owner=p))
+        elif t == "chrono_overlord":
+            p.invuln = max(p.invuln, 2.0)
+            amt = min(p.mhp - p.hp, p.mhp * sk["heal"])
+            p.hp += amt
+            if amt > 0:
+                self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+            self.zones.append(dict(k=7, x=p.x, y=p.y, r=sk["radius"], t=sk["dur"], T=sk["dur"], acc=0.0, tick=0.25, dmg=p.atk * sk["mult"], owner=p))
+            for i in range(sk["beams"]):
+                a = i * TAU / sk["beams"]
+                x2, y2 = p.x + math.cos(a) * 640, p.y + math.sin(a) * 640
+                for m in self.mobs:
+                    if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < 42 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+                self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=36, col="#ffe066"))
+            self.shake = max(self.shake, 0.45)
+        elif t == "infinity_prism":
+            for i in range(sk["turrets"]):
+                a = p.a + i * TAU / sk["turrets"]
+                self.zones.append(dict(k=6, x=clamp(p.x + math.cos(a) * 110, 40, C.ARENA_W - 40),
+                                       y=clamp(p.y + math.sin(a) * 110, 40, C.ARENA_H - 40),
+                                       r=28, t=sk["dur"], T=sk["dur"], acc=0.2, tick=0.2, range=540,
+                                       proj="ice_p", dmg=p.atk * sk["mult"], owner=p))
+            p.spiral_sk = dict(dur=2.2, tick=0.12, arms=sk["arms"], speed=620, mult=sk["mult"], proj="ice_p", pierce=3, slow=1.5)
+            p.spiral_t, p.spiral_acc, p.spiral_a = 2.2, 0.12, p.a
+        elif t == "abyss_omnislash":
+            p.invuln = max(p.invuln, 2.0)
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r]
+            pts = [[int(p.x), int(p.y)]]
+            if near:
+                for i in range(sk["hits"]):
+                    alive_n = [m for m in near if not m.dead]
+                    if not alive_n:
+                        break
+                    m = alive_n[i % len(alive_n)]
+                    low = (m.hp / max(1, m.mhp)) < 0.5
+                    self.hurt_mob(m, p.atk * sk["mult"] * (1.7 if low else 1.0), p, crit=True)
+                    pts.append([int(m.x), int(m.y)])
+                    p.x, p.y = clamp(m.x, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS), clamp(m.y, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            self.fx.append(dict(k="slash_chain", pts=pts))
+            self.shake = max(self.shake, 0.4)
+        elif t == "soul_apocalypse":
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r][:sk["targets"]]
+            pts = []
+            for m in near:
+                self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+                pts.append([int(m.x), int(m.y)])
+            amt = min(p.mhp - p.hp, p.mhp * sk["heal"])
+            p.hp += amt
+            if amt > 0:
+                self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+            self.fx.append(dict(k="drain_fx", x=int(p.x), y=int(p.y), pts=pts, r=sk["radius"]))
+            self.fx.append(dict(k="boom", x=int(p.x), y=int(p.y), r=sk["radius"], big=1))
+            self.shake = max(self.shake, 0.4)
+        elif t == "omega_annihilation":
+            dur, r = sk["dur"], sk["radius"]
+            p.invuln = max(p.invuln, dur)
+            p.haste_t = max(p.haste_t, dur + 2.0)
+            near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < r + m.r]
+            for m in near:
+                m.stun = max(m.stun, dur * (0.5 if m.boss else 1.0))
+                m.slow = max(m.slow, dur + 2.0)
+            pts = []
+            for i in range(sk["strikes"]):
+                if near:
+                    m = near[i % len(near)]
+                    sx, sy = m.x + random.uniform(-30, 30), m.y + random.uniform(-30, 30)
+                else:
+                    ang = i * TAU / sk["strikes"]
+                    sx, sy = clamp(p.x + math.cos(ang) * 260, 40, C.ARENA_W - 40), clamp(p.y + math.sin(ang) * 260, 40, C.ARENA_H - 40)
+                pts.append([int(sx), int(sy)])
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - sx, m.y - sy) < 110 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"], p, crit=True)
+            for i in range(sk["beams"]):
+                a = p.a + i * TAU / sk["beams"]
+                x2, y2 = p.x + math.cos(a) * 760, p.y + math.sin(a) * 760
+                for m in self.mobs:
+                    if not m.dead and seg_dist(m.x, m.y, p.x, p.y, x2, y2) < 55 + m.r:
+                        self.hurt_mob(m, p.atk * sk["mult"] * 0.8, p, crit=True)
+                self.fx.append(dict(k="laser", x1=int(p.x), y1=int(p.y - 16), x2=int(x2), y2=int(y2 - 16), w=52, col="#ff2d55"))
+            self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=r, pts=pts))
+            self.shake = max(self.shake, 0.7)
+        elif t == "creation_miracle":
+            for q in self.players.values():
+                if not q.dead:
+                    amt = q.mhp - q.hp
+                    q.hp = q.mhp
+                    q.invuln = max(q.invuln, 3.0)
+                    q.shield_up = True
+                    if amt > 0:
+                        self.fx.append(dict(k="heal", x=int(q.x), y=int(q.y), v=int(amt)))
+            cx, cy = self.aim_point(p, 520)
+            self.zones.append(dict(k=5, x=cx, y=cy, r=sk["radius"], t=sk["dur"], T=sk["dur"],
+                                   acc=0.0, tick=0.18, pull=sk["pull"], dmg=p.atk * sk["mult"],
+                                   boom_dmg=p.atk * sk["boom_mult"], owner=p))
+            for i in range(sk["turrets"]):
+                a = i * TAU / sk["turrets"]
+                self.zones.append(dict(k=6, x=clamp(cx + math.cos(a) * 140, 40, C.ARENA_W - 40),
+                                       y=clamp(cy + math.sin(a) * 140, 40, C.ARENA_H - 40),
+                                       r=30, t=sk["dur"] + 4.5, T=sk["dur"] + 4.5, acc=0.18, tick=0.18,
+                                       range=580, proj="blade", dmg=p.atk * sk["mult"] * 1.2, owner=p))
+            self.fx.append(dict(k="nova", x=int(cx), y=int(cy), r=sk["radius"]))
+            self.shake = max(self.shake, 0.5)
         self.fx.append(ev)
 
     # ------------------------------------------------------------ damage & loot
@@ -1133,7 +1590,8 @@ class Game:
         if m.dead:
             return
         crit = crit or random.random() < p.crit
-        dmg = max(1, int(base * (2.0 if crit else 1.0) * random.uniform(0.9, 1.1)))
+        cb_mult = 1.35 if p.combo >= 100 else (1.20 if p.combo >= 50 else (1.10 if p.combo >= 20 else 1.0))
+        dmg = max(1, int(base * cb_mult * (2.0 if crit else 1.0) * random.uniform(0.9, 1.1)))
         m.hp -= dmg
         m.hit = 0.12
         p.dmg += dmg
@@ -1152,8 +1610,12 @@ class Game:
     def kill_mob(self, m, p):
         m.dead = True
         p.kills += 1
+        p.combo += 1
+        p.combo_t = 3.5
         p.score += m.score
-        xp = C.XP.get(m.k, 1)
+        xp = 18 if m.elite else C.XP.get(m.k, 1)
+        if m.elite:
+            self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=0, h=3, life=C.GEM_LIFE))
         if m.boss:
             for q in self.players.values():
                 self.gain_xp(q, xp)
@@ -1176,12 +1638,35 @@ class Game:
             for _ in range(3):
                 self.coins.append(dict(id=self.new_id(), x=m.x + random.uniform(-50, 50), y=m.y + random.uniform(-50, 50), v=0, h=1, life=20.0))
             self.tele = [t for t in self.tele if t.get("src") is not m]
-            self.proj = [pr for pr in self.proj if pr["owner"] is not None]
-            self.fx.append(dict(k="banner", text=f"{p.name} đã hạ {self.bdef['name']}! +{C.BOSS['kill_bonus']}", boss=1))
             self.fx.append(dict(k="boom", x=int(m.x), y=int(m.y), r=200))
             self.shake = 0.8
-            self.boss_alive = False
-            self.start_victory(m)
+            still_boss = any(o.boss and not o.dead and o is not m for o in self.mobs)
+            if still_boss:
+                self.fx.append(dict(k="banner", text=f"{p.name} đã hạ 1 Song Trùm! Còn 1 Boss nữa!", boss=1))
+            elif self.mode == "endless":
+                self.wave += 1
+                self.level = min(19, (self.level + 1) % 20)
+                self.boss_alive = False
+                self.boss_spawned = False
+                for q in self.players.values():
+                    q.gold += 300 * self.wave
+                self.fx.append(dict(k="banner", text=f"♾️ ĐỢT {self.wave - 1} HOÀN TẤT! (+{300*self.wave} vàng) — Chuẩn bị Đợt {self.wave}!", boss=1))
+            elif self.mode == "bossrush" and self.wave < 10:
+                self.wave += 1
+                self.level = min(19, self.level + 1)
+                self.boss_alive = False
+                self.boss_spawned = False
+                for q in self.players.values():
+                    q.gold += 500 * self.wave
+                    if not q.dead:
+                        q.hp = min(q.mhp, q.hp + q.mhp * 0.4)
+                self.fx.append(dict(k="banner", text=f"👹 BOSS {self.wave - 1}/10 BỊ HẠ! Boss tiếp theo đang tới!", boss=1))
+                self.spawn_boss()
+            else:
+                self.proj = [pr for pr in self.proj if pr["owner"] is not None]
+                self.fx.append(dict(k="banner", text=f"{p.name} đã hạ {self.bdef['name']}! +{C.BOSS['kill_bonus']}", boss=1))
+                self.boss_alive = False
+                self.start_victory(m)
 
     # ------------------------------------------------------------ victory chest
     def start_victory(self, boss):
@@ -1233,6 +1718,15 @@ class Game:
                 if pr.get("half") is None:
                     pr["half"] = True
                     pr["hit"].clear()   # hit again on the way back!
+            elif pr.get("homing") and pr["owner"]:
+                tgt = min((m for m in self.mobs if not m.dead and m.id not in pr["hit"]),
+                          key=lambda m: (m.x - pr["x"]) ** 2 + (m.y - pr["y"]) ** 2, default=None)
+                if tgt:
+                    dx, dy = norm(tgt.x - pr["x"], tgt.y - pr["y"])
+                    sp = math.hypot(pr["vx"], pr["vy"]) or 540
+                    pr["vx"] += (dx * sp - pr["vx"]) * min(1, dt * 7)
+                    pr["vy"] += (dy * sp - pr["vy"]) * min(1, dt * 7)
+                    pr["a"] = math.atan2(pr["vy"], pr["vx"])
             pr["x"] += pr["vx"] * dt
             pr["y"] += pr["vy"] * dt
             pr["life"] -= dt
@@ -1262,6 +1756,19 @@ class Game:
                             self.fx.append(dict(k="boom", x=int(pr["x"]), y=int(pr["y"]), r=pr["splash"]))
                         else:
                             self.hurt_mob(m, pr["dmg"], owner, knock=(pr["vx"] * 0.05, pr["vy"] * 0.05), crit=bool(pr.get("crit")))
+                        if pr.get("bounce", 0) > 0:
+                            pr["bounce"] -= 1
+                            nxt = min((o for o in self.mobs if not o.dead and o.id not in pr["hit"] and math.hypot(o.x - pr["x"], o.y - pr["y"]) < 420),
+                                      key=lambda o: (o.x - pr["x"]) ** 2 + (o.y - pr["y"]) ** 2, default=None)
+                            if nxt:
+                                sp = math.hypot(pr["vx"], pr["vy"]) or 700
+                                dx, dy = norm(nxt.x - pr["x"], nxt.y - pr["y"])
+                                pr["vx"], pr["vy"] = dx * sp, dy * sp
+                                pr["a"] = math.atan2(dy, dx)
+                                pr["life"] = max(pr["life"], 0.6)
+                                break
+                            alive = False
+                            break
                         if pr["pierce"] <= 0:
                             alive = False
                             break
@@ -1359,6 +1866,48 @@ class Game:
                         m.stun = max(m.stun, z.get("stun", 0.7) * (0.25 if m.boss else 1))
                         self.hurt_mob(m, z["dmg"], owner)
                 self.fx.append(dict(k="spear_hit", x=int(z["x"]), y=int(z["y"]), r=z["r"]))
+            elif z["k"] == 9 and owner and not owner.dead:  # orbit_burst spinning blades around owner
+                z["x"], z["y"] = owner.x, owner.y
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - owner.x, m.y - owner.y) < z["r"] + m.r:
+                            self.hurt_mob(m, z["dmg"], owner)
+            elif z["k"] == 10:             # holy_pillar (heals allies + burns enemies)
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for q in self.players.values():
+                        if not q.dead and math.hypot(q.x - z["x"], q.y - z["y"]) < z["r"]:
+                            amt = min(q.mhp - q.hp, q.mhp * z.get("heal", 0.06))
+                            q.hp += amt
+                            if amt > 0:
+                                self.fx.append(dict(k="heal", x=int(q.x), y=int(q.y), v=int(amt)))
+                    for m in self.mobs:
+                        if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                            self.hurt_mob(m, z["dmg"], owner)
+            elif z["k"] == 11 and z["t"] <= 0:  # special: meteor storm (hurts BOTH players & mobs!)
+                for q in self.players.values():
+                    if not q.dead and math.hypot(q.x - z["x"], q.y - z["y"]) < z["r"]:
+                        self.hurt_player(q, z["dmg"] * 1.4)
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                        m.hp -= z["dmg"] * (8.0 if m.boss else 4.0)
+                        if m.hp <= 0:
+                            m.dead = True
+                            self.fx.append(dict(k="die", x=int(m.x), y=int(m.y), m=m.ki))
+                self.fx.append(dict(k="boom", x=int(z["x"]), y=int(z["y"]), r=z["r"], big=1))
+                self.shake = max(self.shake, 0.25)
+            elif z["k"] == 12:             # special: gold rush lucky zone
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for q in self.players.values():
+                        if not q.dead and math.hypot(q.x - z["x"], q.y - z["y"]) < z["r"]:
+                            q.rage_t = max(q.rage_t, 1.2)
+                            self.coins.append(dict(id=self.new_id(), x=z["x"] + random.uniform(-70, 70),
+                                                   y=z["y"] + random.uniform(-70, 70), v=15, h=0, life=16.0))
             elif z["k"] == 1 and z["t"] <= 0:  # k=1 meteor / star / mine
                 for m in self.mobs:
                     if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
@@ -1719,7 +2268,7 @@ class Game:
                                 mhp=int(p.mhp), a=round(p.a, 2), d=1 if p.dead else 0, rt=round(p.dead_t, 1),
                                 f=flags, s=int(p.score), g=int(p.gold), w=p.look[0], ar=p.look[1],
                                 lv=p.lvl, xp=round(p.xp / p.xp_next, 2), xpv=int(p.xp), xpn=int(p.xp_next), up=p.pending[0] if p.pending else None,
-                                np=len(p.pending), u=p.ups,
+                                np=len(p.pending), u=p.ups, ev=p.evolved[1] if p.evolved else "", cb=p.combo,
                                 cd=[round(p.atk_cd * p.aspd / p.d["attack"]["cd"], 2),
                                     round(p.dash_cd / (p.d["dash_cd"] * p.cdr), 2),
                                     round(p.sk_cd / (p.d["skill"]["cd"] * p.cdr), 2), round(p.sk_cd, 1),
@@ -1728,7 +2277,7 @@ class Game:
         for m in self.mobs:
             if m.dead:
                 continue
-            fl = (1 if m.hit > 0 else 0) | (2 if m.stun > 0 else 0) | (4 if m.slow > 0 else 0)
+            fl = (1 if m.hit > 0 else 0) | (2 if m.stun > 0 else 0) | (4 if m.slow > 0 else 0) | (8 if m.elite else 0)
             mobs.append([m.id, m.ki, int(m.x), int(m.y), int(100 * m.hp / m.mhp), fl])
             if m.boss:
                 b = m.boss
@@ -1736,6 +2285,7 @@ class Game:
                             rage=1 if m.hp < m.mhp * C.BOSS["rage_at"] else 0, st=b.state)
         snap = dict(
             t="s", ph=self.phase, tm=round(self.timer, 1), el=round(self.elapsed, 1), sh=round(self.shake, 2),
+            md=self.mode, wv=self.wave, chp=int(self.crystal_hp), cmhp=int(self.crystal_mhp),
             p=players, m=mobs, b=boss, lv=self.level, won=1 if (self.won or self.victory_t is not None) else 0,
             ch=[int(self.chest["x"]), int(self.chest["y"]), 1 if self.chest["open"] else 0, round(self.chest["t"], 2)] if self.chest else None,
             cn=[self.cine["k"], round(self.cine["t"], 2), self.cine["T"], int(self.cine["x"]), int(self.cine["y"])] if self.cine else None,

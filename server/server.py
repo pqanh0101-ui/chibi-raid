@@ -181,11 +181,17 @@ def handle(c, msg):
                 level = int(msg.get("lv", 1)) - 1
             except (TypeError, ValueError):
                 level = 0
-            level = max(0, min(level, c.acc.get("unlock", 1) - 1, len(C.BOSSES) - 1))
+            if not (0 <= level < len(C.BOSSES) and C.BOSSES[level].get("special")):
+                level = max(0, min(level, c.acc.get("unlock", 1) - 1, len(C.BOSSES) - 1))
         inv = {it["uid"]: it for it in c.acc["inv"]}
         look = [inv[c.acc["eq"][s]]["r"] if c.acc["eq"].get(s) in inv else -1 for s in ("weapon", "armor")]
         hm = Store.hero_mult(c.acc, c.hero_id)
-        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level, c.hero_id, hm)
+        mode = msg.get("mode", "raid")
+        if mode not in ("raid", "endless", "bossrush", "defense"):
+            mode = "raid"
+        if mode in ("endless", "bossrush", "defense"):
+            level = 0
+        game.add_player(c.pid, c.key, c.acc["name"], c.char, c.hair, Store.gear_stats(c.acc), look, level, c.hero_id, hm, mode=mode)
         c.send(dict(t="joined"))
         broadcast_lobby()
     elif t == "br_join":
@@ -240,7 +246,7 @@ def handle(c, msg):
             c.send(dict(t="gacha", items=items))
             send_profile(c)
     elif t == "gacha_hero":
-        pulls, err = store.gacha_hero(c.acc, msg.get("n"), bool(msg.get("ticket")))
+        pulls, err = store.gacha_hero(c.acc, msg.get("n"), bool(msg.get("ticket")), vip=bool(msg.get("vip")))
         if err:
             c.send(dict(t="err", msg=err))
         else:

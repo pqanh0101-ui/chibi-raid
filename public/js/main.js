@@ -242,13 +242,25 @@ function renderLobby() {
   const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
   $('heroRates').innerHTML = C.heroRanks.map(r => {
     const pct = r.weight / htot * 100;
-    const txt = pct < 0.01 ? pct.toFixed(3) : pct < 1 ? parseFloat(pct.toFixed(3)) : parseFloat(pct.toFixed(1));
+    const txt = pct < 0.001 ? pct.toFixed(4) : pct < 0.01 ? pct.toFixed(3) : pct < 1 ? parseFloat(pct.toFixed(3)) : parseFloat(pct.toFixed(1));
     return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
   }).join('');
   $('heroPityTxt').textContent = `Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
   $('hg1c').textContent = `${C.heroCost1} vàng`; $('hg10c').textContent = `${C.heroCost10} vàng`;
   $('hg1').disabled = p.gold < C.heroCost1; $('hg10').disabled = p.gold < C.heroCost10;
   $('ht1').disabled = p.tickets < 1; $('ht10').disabled = p.tickets < 10;
+  if (C.vipHeroWeights && $('vipHeroRates')) {
+    const vtot = C.vipHeroWeights.reduce((a, b) => a + b, 0);
+    $('vipHeroRates').innerHTML = C.heroRanks.map((r, i) => {
+      const w = C.vipHeroWeights[i] || 0;
+      if (!w) return '';
+      const pct = w / vtot * 100;
+      const txt = pct < 1 ? parseFloat(pct.toFixed(2)) : parseFloat(pct.toFixed(1));
+      return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
+    }).join('');
+    $('vhg1c').textContent = `${fmt(C.vipHeroCost1)} vàng`; $('vhg10c').textContent = `${fmt(C.vipHeroCost10)} vàng`;
+    $('vhg1').disabled = p.gold < C.vipHeroCost1; $('vhg10').disabled = p.gold < C.vipHeroCost10;
+  }
   renderInventory();
   renderBossSel();
   updateMatchState();
@@ -260,17 +272,19 @@ function renderBossSel() {
   const box = $('bossSel');
   const unlock = p.unlock || 1;
   const busy = !!(L && L.ph !== 'idle');
-  st.bossLv = Math.max(1, Math.min(st.bossLv, unlock));
+  const curB = C.bosses[st.bossLv - 1];
+  if (!curB || (!curB.special && st.bossLv > unlock)) st.bossLv = Math.max(1, Math.min(st.bossLv, unlock));
   const active = busy ? L.lv + 1 : st.bossLv;
   if (!box.children.length) {
     C.bosses.forEach((b, i) => {
       const el = document.createElement('button');
       el.className = 'boss-btn';
-      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${i + 1}. ${b.diff}</small>`;
+      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${b.special ? b.diff : `${i + 1}. ${b.diff}`}</small>`;
       el.onclick = () => {
-        if (i + 1 > (st.profile.unlock || 1)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa boss này!`);
+        if (!b.special && i + 1 > (st.profile.unlock || 1)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa boss này!`);
         if (st.lobby && st.lobby.ph !== 'idle') return;
         st.bossLv = i + 1; localStorage.setItem('cr_boss', i + 1); renderBossSel(); updateMatchState();
+        if (b.specialDesc) toast(b.specialDesc);
       };
       const ctx = el.querySelector('canvas').getContext('2d');
       ctx.translate(64, 74); ctx.scale(0.42, 0.42);
@@ -280,10 +294,11 @@ function renderBossSel() {
   }
   [...box.children].forEach((el, i) => {
     const b = C.bosses[i];
+    const locked = !b.special && i + 1 > unlock;
     el.classList.toggle('sel', i + 1 === active);
-    el.classList.toggle('locked', i + 1 > unlock);
-    el.classList.toggle('done', i + 1 < unlock);
-    el.title = i + 1 > unlock ? `Hạ ${C.bosses[i - 1].name} để mở khóa` : `Thắng: +${b.reward[0]} vàng, +${b.reward[1]} vé`;
+    el.classList.toggle('locked', locked);
+    el.classList.toggle('done', !b.special && i + 1 < unlock);
+    el.title = locked ? `Hạ ${C.bosses[i - 1].name} để mở khóa` : (b.specialDesc ? `${b.specialDesc} | Thắng: +${b.reward[0]}g, +${b.reward[1]} vé` : `Thắng: +${b.reward[0]} vàng, +${b.reward[1]} vé`);
   });
 }
 
@@ -390,14 +405,24 @@ $('joinBtn').onclick = () => {
     try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
-  send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv });
+  send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv, mode: st.mode });
+};
+const EXTRA_MODES = {
+  endless: '<b>♾ Chế độ Vô Tận (Endless)</b><div class="muted small">Quái &amp; Boss ra liên tục không hồi kết (mỗi 45s ra 1 Boss mạnh hơn). Cày cấp 40 Tiến Hóa và kiếm vàng không giới hạn!</div>',
+  bossrush: '<b>👹 Liên Hoàn Boss (Boss Rush)</b><div class="muted small">Không có quái nhỏ — hạ liên tiếp 10 con Boss liên hoàn! Hạ mỗi Boss hồi 40% máu &amp; thưởng vàng cực lớn!</div>',
+  defense: '<b>🏰 Thủ Thành Thánh Tinh (Base Defense)</b><div class="muted small">Bảo vệ Thánh Tinh giữa đấu trường (1500 HP) trước làn sóng quái &amp; Quái Tinh Anh cho đến khi hạ gục Boss cuối!</div>',
 };
 function setMode(m) {
-  st.mode = m === 'br' ? 'br' : 'raid';
+  st.mode = ['raid', 'br', 'endless', 'bossrush', 'defense'].includes(m) ? m : 'raid';
   localStorage.setItem('cr_mode', st.mode);
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === st.mode));
   $('raidBox').classList.toggle('hidden', st.mode !== 'raid');
   $('brBox').classList.toggle('hidden', st.mode !== 'br');
+  const ex = $('extraModeBox');
+  if (ex) {
+    ex.classList.toggle('hidden', !EXTRA_MODES[st.mode]);
+    if (EXTRA_MODES[st.mode]) ex.innerHTML = EXTRA_MODES[st.mode];
+  }
   updateMatchState();
 }
 document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
@@ -410,6 +435,8 @@ $('hg1').onclick = () => send({ t: 'gacha_hero', n: 1 });
 $('hg10').onclick = () => send({ t: 'gacha_hero', n: 10 });
 $('ht1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: 1 });
 $('ht10').onclick = () => send({ t: 'gacha_hero', n: 10, ticket: 1 });
+$('vhg1').onclick = () => send({ t: 'gacha_hero', n: 1, vip: 1 });
+$('vhg10').onclick = () => send({ t: 'gacha_hero', n: 10, vip: 1 });
 document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-ctab]').forEach(x => x.classList.toggle('active', x === b));
   $('charGrid').classList.toggle('hidden', b.dataset.ctab !== 'base');
@@ -446,9 +473,9 @@ function lobbyAnim(t) {
     hgx.save(); hgx.globalAlpha = 0.22; hgx.fillStyle = '#ffe066';
     for (let i = 0; i < 10; i++) { hgx.save(); hgx.translate(250, 60); hgx.rotate(-t * 0.35 + i * Math.PI / 5); hgx.beginPath(); hgx.moveTo(0, 0); hgx.lineTo(-12, -200); hgx.lineTo(12, -200); hgx.fill(); hgx.restore(); }
     hgx.restore();
-    ['h48', 'h51', 'h50'].forEach((hid, i) => {
+    ['h54', 'h56', 'h55'].forEach((hid, i) => {
       const hh = st.cfg.heroes[hid];
-      if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 112 : 108, i === 1 ? 1.45 : 1.25, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
+      if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 114 : 108, i === 1 ? 1.5 : 1.25, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
     });
     updateMatchState();
   }
@@ -784,7 +811,8 @@ const G = (() => {
     if (key === lvlKey || lvlKey === 'picked' + p.lv + ':' + p.np) return;
     lvlKey = key;
     const U = st.cfg.upgrades;
-    $('lvlTitle').textContent = `⭐ LÊN CẤP! Chọn 1 sức mạnh${p.np > 1 ? ` (còn ${p.np} lượt)` : ''}`;
+    const skCnt = Object.keys(p.u || {}).filter(k => U[k] && U[k].kind === 'skill').length;
+    $('lvlTitle').textContent = `⭐ LÊN CẤP! Kỹ năng: ${skCnt}/4${p.ev ? ` · 🌟 ${p.ev}` : ''}${p.np > 1 ? ` (còn ${p.np} lượt)` : ''}`;
     const cards = $('lvlCards');
     cards.innerHTML = '';
     p.up.forEach((k, i) => {
@@ -1166,6 +1194,31 @@ const G = (() => {
         ctx.beginPath(); ctx.moveTo(x, sy - 46); ctx.lineTo(x, sy + 10); ctx.stroke();
         ctx.fillStyle = '#ffd43b';
         ctx.beginPath(); ctx.moveTo(x, sy + 18); ctx.lineTo(x - 8, sy + 2); ctx.lineTo(x + 8, sy + 2); ctx.closePath(); ctx.fill();
+      } else if (k === 9) { // orbit_burst spinning energy blades around owner
+        ctx.strokeStyle = 'rgba(59,201,219,.45)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = now * 6 + i * Math.PI / 3;
+          const bx = x + Math.cos(a) * r, by = y + Math.sin(a) * r;
+          ctx.fillStyle = i % 2 ? '#00f5d4' : '#ffe066'; ctx.shadowColor = '#00f5d4'; ctx.shadowBlur = 10;
+          ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill();
+        }
+      } else if (k === 10) { // holy_pillar golden healing & burning beam
+        const g = ctx.createRadialGradient(x, y, 8, x, y, r);
+        g.addColorStop(0, 'rgba(255,243,191,.55)'); g.addColorStop(0.65, 'rgba(255,212,59,.22)'); g.addColorStop(1, 'rgba(255,212,59,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,243,191,.18)'; ctx.fillRect(x - r * 0.45, y - 360, r * 0.9, 360);
+      } else if (k === 11) { // special stage: danger meteor (hurts both players & mobs)
+        const prog = 1 - tl / T;
+        ctx.fillStyle = 'rgba(255,45,85,.18)'; ctx.strokeStyle = '#ff2d55'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,45,85,.28)'; ctx.beginPath(); ctx.arc(x, y, r * prog, 0, 7); ctx.fill();
+      } else if (k === 12) { // special stage: gold rush lucky zone
+        ctx.fillStyle = 'rgba(255,212,59,.2)'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4;
+        ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#fff3bf'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('💰 VÙNG MAY MẮN (+50% CÔNG)', x, y - r - 10);
       } else {
         const prog = 1 - tl / T;
         ctx.fillStyle = 'rgba(255,146,43,.15)'; ctx.strokeStyle = 'rgba(255,146,43,.9)'; ctx.lineWidth = 3;
@@ -1203,12 +1256,29 @@ const G = (() => {
     for (const m of S.m) { const d = smooth('m' + m[0], m[2], m[3], 16, dt); ents.push([d.y, 0, m, d]); }
     for (const p of S.p) { const d = p.i === st.id ? pd : smooth('p' + p.i, p.x, p.y, 16, dt); ents.push([d.y, 1, p, d]); }
     if (S.ch) ents.push([S.ch[1], 2, S.ch, null]);
+    if (S.md === 'defense') {
+      const cx = AW / 2, cy = AH / 2, bob = Math.sin(now * 3) * 5;
+      ctx.save(); ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(0,245,212,.18)'; ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 52 + Math.sin(now * 5) * 4, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#00f5d4'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.shadowColor = '#00f5d4'; ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.moveTo(0, -48 + bob); ctx.lineTo(24, -10 + bob); ctx.lineTo(0, 26 + bob); ctx.lineTo(-24, -10 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
     ents.sort((a, b) => a[0] - b[0]);
     for (const [, type, e, d] of ents) {
       if (type === 2) { drawChestEnt(e); continue; }
       if (type === 0) {
         if (e[1] === 9) ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st, st.cfg.bosses[S.lv].key);
-        else ART.drawMob(ctx, e[1], d.x, d.y, e[0], now, e[5], e[4]);
+        else {
+          if (e[5] & 8) {
+            ctx.save(); ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 14;
+            ctx.beginPath(); ctx.ellipse(d.x, d.y + 4, 34, 14, 0, 0, 7); ctx.stroke();
+            ctx.translate(d.x, d.y); ctx.scale(1.42, 1.42);
+            ART.drawMob(ctx, e[1], 0, 0, e[0], now, e[5], e[4]);
+            ctx.restore();
+          } else ART.drawMob(ctx, e[1], d.x, d.y, e[0], now, e[5], e[4]);
+        }
       } else drawPlayer(e, d);
     }
     // projectiles (extrapolated)
@@ -1350,9 +1420,26 @@ const G = (() => {
     const tm = Math.max(0, S.tm);
     let topY = 10;
     if (S.ph === 'playing' || S.ph === 'results') {
-      panel(VW / 2 - 80, 10, 160, 50);
-      text('⏱ ' + mmss(tm), VW / 2, 46, 30, '#fff', 'center');
+      panel(VW / 2 - 90, 10, 180, 50);
+      const mdTag = S.md === 'endless' ? `♾ Đợt ${S.wv} · ` : S.md === 'bossrush' ? `👹 ${S.wv}/10 · ` : S.md === 'defense' ? '🏰 ' : '⏱ ';
+      text(mdTag + mmss(tm), VW / 2, 46, 26, '#fff', 'center');
       topY = 66;
+      if (S.md === 'defense') {
+        const cw = 260, cx = VW / 2 - cw / 2;
+        panel(cx - 8, topY, cw + 16, 28, 0.7);
+        ctx.fillStyle = '#1d1530'; ART.rr(ctx, cx, topY + 6, cw, 16, 8); ctx.fill();
+        ctx.fillStyle = '#00f5d4'; ART.rr(ctx, cx, topY + 6, Math.max(8, cw * Math.max(0, S.chp) / Math.max(1, S.cmhp)), 16, 8); ctx.fill();
+        text(`💎 Thánh Tinh: ${S.chp} / ${S.cmhp}`, VW / 2, topY + 19, 12, '#fff', 'center');
+        topY += 34;
+      }
+    }
+    if (p && p.cb >= 10) {
+      const cCol = p.cb >= 100 ? '#ff2d55' : p.cb >= 50 ? '#ffd43b' : p.cb >= 20 ? '#00f5d4' : '#fff';
+      const cTag = p.cb >= 100 ? 'THẦN SÁT +35%' : p.cb >= 50 ? 'CUỒNG SÁT +20%' : p.cb >= 20 ? 'HƯNG PHẤN +10%' : 'COMBO';
+      text(`🔥 ${p.cb}x ${cTag}`, VW - 22, 118, p.cb >= 50 ? 22 : 18, cCol, 'right');
+    }
+    if (p && p.ev) {
+      text(`🌟 TIẾN HÓA: ${p.ev}`, VW / 2, VH - 144, 16, '#00f5d4', 'center');
     }
     // touch: HP bar sits under the timer (bottom of the screen belongs to the thumbs)
     if (TOUCH && p) {

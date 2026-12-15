@@ -70,18 +70,22 @@
       </div>
       <div id="equipGrid" class="equip-grid"></div>
       <div class="join-box">
-        <div class="mode-tabs">
+        <div class="mode-tabs" style="flex-wrap:wrap;gap:6px">
           <button class="mode-btn active" data-mode="raid">⚔ Săn Boss</button>
           <button class="mode-btn" data-mode="br">🔫 Sinh Tồn</button>
+          <button class="mode-btn" data-mode="endless">♾ Vô Tận</button>
+          <button class="mode-btn" data-mode="bossrush">👹 Liên Hoàn Boss</button>
+          <button class="mode-btn" data-mode="defense">🏰 Thủ Thành</button>
         </div>
         <div id="raidBox">
-          <div class="boss-sel-title">Chọn boss để khiêu chiến</div>
+          <div class="boss-sel-title">Chọn boss (20 màn Boss + 5 ★ Màn Đặc Biệt mở sẵn)</div>
           <div id="bossSel" class="boss-sel"></div>
         </div>
         <div id="brBox" class="br-box hidden">
           <b>Đấu trường 30 người (tự thêm Bot AI)</b>
           <div class="muted small">Map rộng · Đập thùng nhặt súng, giáp &amp; thuốc · Giết địch tăng cấp (+Công +Máu +Tốc) · Phím: WASD, Chuột bắn, R nạp đạn, F đổi súng, 1/2 đổi ô, 3 hồi máu, 4 tăng lực.</div>
         </div>
+        <div id="extraModeBox" class="br-box hidden"></div>
         <div id="matchState" class="match-state"></div>
         <button id="joinBtn" class="btn huge">⚔ VÀO TRẬN</button>
       </div>
@@ -96,7 +100,7 @@
       <div class="tab-body" id="tab-gacha">
         <div class="subtabs">
           <button class="subtab active" data-gtab="gear">🎁 Rương Trang Bị (6 loại)</button>
-          <button class="subtab" data-gtab="hero">🌟 Triệu Hồi Tướng (E–UR)</button>
+          <button class="subtab" data-gtab="hero">🌟 Triệu Hồi Tướng (E–UUUR)</button>
         </div>
         <div id="gachaGear">
           <div class="gacha-banner">
@@ -116,7 +120,7 @@
         <div id="gachaHero" class="hidden">
           <div class="gacha-banner hero-banner">
             <canvas id="heroGachaArt" width="360" height="120"></canvas>
-            <div class="banner-title">Triệu Hồi 51 Tướng (E → UR)</div>
+            <div class="banner-title">Triệu Hồi 56 Tướng (E → UUUR)</div>
           </div>
           <div id="heroRates" class="rates rates8"></div>
           <div class="pity muted" id="heroPityTxt"></div>
@@ -126,7 +130,15 @@
             <button class="btn alt" id="ht1">Dùng vé x1<small>1 vé</small></button>
             <button class="btn alt" id="ht10">Dùng vé x10<small>10 vé</small></button>
           </div>
-          <p class="muted small">51 tướng từ hạng <b>E</b> đến <b style="color:#00f5d4;text-shadow:0 0 6px #120826">UR</b> (Đấng Sáng Thế 0.001% — sức mạnh x3.6). Quay trùng tướng tăng <b>★ Sao</b> (+10% mỗi sao, tối đa ★5). Quay x10 chắc chắn ra <b>B+</b>.</p>
+          <div style="margin-top:10px;padding:10px;border-radius:14px;background:linear-gradient(135deg,#241038,#4c1d57);border:2px solid #ffd43b">
+            <div style="font-weight:900;color:#ffe066;margin-bottom:6px">👑 VÒNG QUAY THẦN TƯỚNG (CHỈ RA S → UUUR)</div>
+            <div id="vipHeroRates" class="rates" style="margin-bottom:8px"></div>
+            <div class="gacha-btns">
+              <button class="btn gold" id="vhg1">Quay Thần x1<small id="vhg1c">10,000 vàng</small></button>
+              <button class="btn" id="vhg10" style="background:linear-gradient(135deg,#ff2d55,#f59f00)">Quay Thần x10<small id="vhg10c">90,000 vàng</small></button>
+            </div>
+          </div>
+          <p class="muted small">56 tướng từ <b>E</b> đến <b style="color:#00f5d4">UR</b>, <b style="color:#ffe066">UUR</b> &amp; <b style="color:#ff2d55">UUUR</b> (tối đa x6.0, bộ chiêu độc quyền!). Quay trùng tăng <b>★ Sao</b> (+10%/sao, tối đa ★5). Quay x10 chắc chắn <b>B+</b>.</p>
         </div>
       </div>
       <div class="tab-body hidden" id="tab-inv">

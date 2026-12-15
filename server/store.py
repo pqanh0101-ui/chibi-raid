@@ -195,22 +195,29 @@ class Store:
             acc["heroPity"] = 0
         return ri
 
-    def gacha_hero(self, acc, n, use_tickets):
+    def gacha_hero(self, acc, n, use_tickets, vip=False):
         """Returns (pulls, error). Each pull: dict(id, isNew, stars, dupGold)."""
         n = 10 if n == 10 else 1
         acc.setdefault("heroes", {})
-        if use_tickets:
-            if acc["tickets"] < n:
-                return None, "Không đủ vé gacha."
-            acc["tickets"] -= n
-        else:
-            cost = H.HERO_GACHA_COST_10 if n == 10 else H.HERO_GACHA_COST_1
+        if vip:
+            cost = H.VIP_HERO_COST_10 if n == 10 else H.VIP_HERO_COST_1
             if acc["gold"] < cost:
                 return None, "Không đủ vàng."
             acc["gold"] -= cost
-        ranks = [self._roll_hero_rank(acc) for _ in range(n)]
-        if n == 10 and max(ranks) < H.HERO_TEN_MIN_RANK:
-            ranks[random.randrange(n)] = H.HERO_TEN_MIN_RANK
+            ranks = random.choices(range(len(H.HERO_RANKS)), weights=H.VIP_HERO_WEIGHTS, k=n)
+        else:
+            if use_tickets:
+                if acc["tickets"] < n:
+                    return None, "Không đủ vé gacha."
+                acc["tickets"] -= n
+            else:
+                cost = H.HERO_GACHA_COST_10 if n == 10 else H.HERO_GACHA_COST_1
+                if acc["gold"] < cost:
+                    return None, "Không đủ vàng."
+                acc["gold"] -= cost
+            ranks = [self._roll_hero_rank(acc) for _ in range(n)]
+            if n == 10 and max(ranks) < H.HERO_TEN_MIN_RANK:
+                ranks[random.randrange(n)] = H.HERO_TEN_MIN_RANK
         pulls = []
         for ri in ranks:
             hid = random.choice(H.HERO_IDS_BY_RANK[ri])
@@ -257,7 +264,7 @@ class Store:
             unlocked = None
             if win:
                 acc.setdefault("unlock", 1)
-                if level + 2 > acc["unlock"] and level + 2 <= len(C.BOSSES):
+                if not C.BOSSES[level].get("special") and level + 2 > acc["unlock"] and level + 2 <= len(C.BOSSES) and not C.BOSSES[level + 1].get("special"):
                     acc["unlock"] = level + 2
                     unlocked = level + 2
             record = False
