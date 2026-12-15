@@ -29,11 +29,29 @@ def _save(path, data):
     os.replace(tmp, path)
 
 
+GIFTS = [("gift_20k_v1", 20000)]
+
+
 class Store:
     def __init__(self):
         self.accounts = _load(ACC_FILE, {})
         self.lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
         self.dirty = False
+        for acc in self.accounts.values():
+            if self._apply_gifts(acc):
+                self.dirty = True
+        self.flush()
+
+    @staticmethod
+    def _apply_gifts(acc):
+        got = acc.setdefault("gifts", [])
+        changed = False
+        for gid, gold in GIFTS:
+            if gid not in got:
+                acc["gold"] = acc.get("gold", 0) + gold
+                got.append(gid)
+                changed = True
+        return changed
 
     # ---------- persistence ----------
     def mark(self):
@@ -57,10 +75,13 @@ class Store:
             acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
                        inv=[], eq={k: None for k in C.GEAR_SLOTS}, pity=0, heroPity=0, heroes={},
                        best=0, matches=0, nextUid=1, unlock=1)
+            self._apply_gifts(acc)
             self.accounts[key] = acc
             self.mark()
         elif acc["token"] != token:
             return None, "Tên này đã có người dùng trên server. Hãy chọn tên khác."
+        elif self._apply_gifts(acc):
+            self.mark()
         return acc, acc["token"]
 
     @staticmethod
