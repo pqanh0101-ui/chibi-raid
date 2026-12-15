@@ -407,11 +407,128 @@ function drawStars(ctx, x, y, t) {
 }
 ART.drawStars = drawStars;
 
-// ---------------------------------------------------------------- bosses (5 levels)
+// ---------------------------------------------------------------- bosses (10 levels)
 ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind) {
-  const f = { slime: drawSlimeKing, goblin: drawGoblinChief, pumpkin: drawPumpkin, dragon: drawIceDragon, demon: drawDemonLord }[kind] || drawPumpkin;
+  const f = {
+    slime: drawSlimeKing, goblin: drawGoblinChief, pumpkin: drawPumpkin, dragon: drawIceDragon, demon: drawDemonLord,
+    lava: drawLavaTitan, thunder: drawThunderEmp, void: drawVoidEater, seraph: drawFallenSeraph, cosmos: drawCosmosLord,
+  }[kind] || drawPumpkin;
   f(ctx, x, y, t, flags, rage, state);
 };
+
+function drawLavaTitan(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  ellipse(ctx, 0, 68, 74, 18, 'rgba(0,0,0,.3)');
+  const pulse = Math.sin(t * 5) * 4;
+  // lava cracks aura
+  ctx.fillStyle = rage ? '#ff2d55' : '#ff5d1f'; ctx.shadowColor = '#ff5d1f'; ctx.shadowBlur = 22;
+  ctx.beginPath(); ctx.arc(0, 0, 66 + pulse, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  // obsidian rock body
+  ctx.fillStyle = '#2b2329'; ctx.strokeStyle = '#ff922b'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = 64 + (i % 2 ? 10 : -4); if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // glowing magma core + eyes
+  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ff922b'; ctx.shadowBlur = 16;
+  ctx.beginPath(); ctx.moveTo(-26, -18); ctx.lineTo(-8, -10); ctx.lineTo(-24, -4); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(26, -18); ctx.lineTo(8, -10); ctx.lineTo(24, -4); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-22, 16); ctx.lineTo(-8, 28); ctx.lineTo(0, 18); ctx.lineTo(8, 28); ctx.lineTo(22, 16); ctx.lineTo(0, 38); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawThunderEmp(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 4) * 5);
+  ellipse(ctx, 0, 66, 60, 14, 'rgba(0,0,0,.25)');
+  // crackling electric ring
+  ctx.strokeStyle = rage ? '#ff6b6b' : '#74c0fc'; ctx.lineWidth = 4; ctx.shadowColor = '#339af0'; ctx.shadowBlur = 18;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) { const a = t * 2 + i * Math.PI / 8, r = 74 + (i % 2 ? 12 : -6); if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0;
+  // robe & armor
+  ctx.fillStyle = '#1864ab'; ART.rr(ctx, -38, -8, 76, 68, 18); ctx.fill();
+  ctx.fillStyle = '#ffd43b'; ctx.fillRect(-38, 18, 76, 8);
+  ctx.fillStyle = '#339af0'; ctx.beginPath(); ctx.arc(0, -34, 34, 0, 7); ctx.fill();
+  // lightning crown
+  ctx.fillStyle = '#ffe066';
+  for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(s * 20 - 6, -60); ctx.lineTo(s * 24, -92); ctx.lineTo(s * 20 + 6, -60); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.ellipse(-12, -36, 7, 5, 0.2, 0, 7); ctx.ellipse(12, -36, 7, 5, -0.2, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0;
+  if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawVoidEater(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y);
+  // swirling black hole vortex
+  for (let r = 84; r >= 24; r -= 15) {
+    ctx.save(); ctx.rotate(t * (r % 2 ? 1.5 : -2));
+    ctx.strokeStyle = r > 55 ? 'rgba(112,72,232,.55)' : (rage ? '#ff4f8b' : '#cc5de8');
+    ctx.lineWidth = 6; ctx.setLineDash([20, 14]);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#0c0818'; ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fill();
+  // giant glowing void eye
+  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 24;
+  ctx.beginPath(); ctx.ellipse(0, 0, 30, 18, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0c0818'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 16, 0, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0;
+  if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 56, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawFallenSeraph(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 3) * 6);
+  ellipse(ctx, 0, 70, 62, 14, 'rgba(0,0,0,.24)');
+  // 6 radiant wings
+  const flap = Math.sin(t * 5) * 0.16;
+  for (const s of [-1, 1]) {
+    for (let w = 0; w < 3; w++) {
+      ctx.save(); ctx.scale(s, 1); ctx.rotate(-0.4 + w * 0.42 + flap);
+      ctx.fillStyle = rage ? '#ff8787' : (w === 1 ? '#fff3bf' : '#ffd43b');
+      ctx.beginPath(); ctx.moveTo(16, -6); ctx.quadraticCurveTo(85, -36, 118, -8); ctx.quadraticCurveTo(78, 16, 16, 12); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.fillStyle = '#fff9db'; ART.rr(ctx, -30, -10, 60, 64, 16); ctx.fill();
+  ctx.fillStyle = '#2b2340'; ctx.beginPath(); ctx.arc(0, -34, 30, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 5; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 16;
+  ctx.beginPath(); ctx.ellipse(0, -76, 30, 9, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = rage ? '#ff2d55' : '#ffd43b';
+  ctx.beginPath(); ctx.arc(-11, -34, 6, 0, 7); ctx.arc(11, -34, 6, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0;
+  if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawCosmosLord(ctx, x, y, t, flags, rage) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 2.5) * 6);
+  // galaxy orbit rings + planets
+  for (let i = 0; i < 2; i++) {
+    ctx.save(); ctx.rotate(t * (i ? -0.9 : 0.7) + i * 0.8);
+    ctx.strokeStyle = i ? '#74c0fc' : '#ff4f8b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 0, 98, 42, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(98, 0, 8, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  // cosmic core body
+  const g = ctx.createRadialGradient(-10, -10, 8, 0, 0, 68);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, rage ? '#ff2d55' : '#ff4f8b'); g.addColorStop(0.7, '#5f3dc4'); g.addColorStop(1, '#120826');
+  ctx.fillStyle = g; ctx.shadowColor = '#ff4f8b'; ctx.shadowBlur = 26;
+  ctx.beginPath(); ctx.arc(0, 0, 64, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  // crown + starry eyes
+  drawCrown(ctx, 0, -68, 1.35, '#ff4f8b');
+  ctx.fillStyle = '#ffe066';
+  ctx.beginPath(); ctx.moveTo(-28, -12); ctx.lineTo(-8, -4); ctx.lineTo(-24, 4); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(28, -12); ctx.lineTo(8, -4); ctx.lineTo(24, 4); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 8; i++) { const a = t + i * 0.8, r = 34 + (i % 3) * 8; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.2, 0, 7); ctx.fill(); }
+  if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
 
 function drawCrown(ctx, x, y, s, gem) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);

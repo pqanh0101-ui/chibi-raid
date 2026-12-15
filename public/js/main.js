@@ -213,9 +213,10 @@ function renderLobby() {
   const row = (n, v, max, txt) => `<span>${n}</span><div class="bar"><div style="width:${Math.min(100, v / max * 100)}%"></div></div><span>${txt}</span>`;
   $('heroStats').innerHTML = row('Máu', hp, 800, fmt(hp)) + row('Công', atk, 110, atk.toFixed(1)) + row('Tốc chạy', spd, 340, fmt(spd)) +
     row('Chí mạng', crit, 75, crit.toFixed(0) + '%') + (g.cdr ? row('Giảm hồi', g.cdr, 55, g.cdr + '%') : '') + (g.gold ? row('Nhặt vàng', g.gold, 60, '+' + g.gold + '%') : '');
-  $('heroAtk').textContent = ch.attack.name;
-  $('heroSkill').innerHTML = `<b style="color:#ff4f8b">${ch.skill.name}</b> (${ch.skill.cd}s) — ${ch.skill.desc}`;
-  $('heroSkill2').innerHTML = `<b style="color:#5c7cfa">${ch.skill2.name}</b> (${ch.skill2.cd}s) — ${ch.skill2.desc}`;
+  const ak = gh ? gh.attack : ch.attack, sk1 = gh ? gh.skill : ch.skill, sk2 = gh ? gh.skill2 : ch.skill2;
+  $('heroAtk').textContent = ak.name;
+  $('heroSkill').innerHTML = `<b style="color:#ff4f8b">${sk1.name}</b> (${sk1.cd}s) — ${sk1.desc}`;
+  $('heroSkill2').innerHTML = `<b style="color:#5c7cfa">${sk2.name}</b> (${sk2.cd}s) — ${sk2.desc}`;
   // 6 equipment slots
   const eqBox = $('equipGrid');
   eqBox.innerHTML = '';
@@ -292,7 +293,7 @@ function updateMatchState() {
     btn.disabled = !B.canJoin;
     btn.textContent = '🔫 VÀO SINH TỒN';
     if (B.ph === 'idle') el.textContent = 'Top 1 nhận +400 vàng & +2 vé gacha · Mỗi mạng +40 vàng';
-    else if (B.ph === 'countdown') el.textContent = `Nhảy dù sau ${Math.ceil(bleft)}s — ${B.humans} người chơi (+ Bot đủ 16)`;
+    else if (B.ph === 'countdown') el.textContent = `Nhảy dù sau ${Math.ceil(bleft)}s — ${B.humans} người chơi (+ Bot đủ 30)`;
     else if (B.ph === 'playing') el.textContent = `Trận Sinh Tồn đang diễn ra (còn ${B.alive} người sống)…`;
     else el.textContent = 'Đang tổng kết trận Sinh Tồn…';
     return;
@@ -859,7 +860,8 @@ const G = (() => {
   }
 
   function drawPlayer(p, d) {
-    const C = st.cfg, ch = C.characters[p.c];
+    const C = st.cfg, baseCh = C.characters[p.c], gh = p.hid ? C.heroes[p.hid] : null;
+    const ch = gh ? { ...baseCh, attack: gh.attack, skill: gh.skill, skill2: gh.skill2 } : baseCh;
     const isMe = p.i === st.id;
     if (p.d) { // tombstone
       ctx.save(); ctx.translate(d.x, d.y);
@@ -926,7 +928,6 @@ const G = (() => {
       }
     };
     drawOrbs(false);
-    const gh = p.hid ? C.heroes[p.hid] : null;
     ART.drawChibi(ctx, d.x, d.y, 1, {
       char: p.c, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
       hurt: p.f & 16, alpha: blink ? 0.45 : 1, seed: p.i,
@@ -1273,7 +1274,19 @@ const G = (() => {
     text(`Cấp ${p.lv}`, 190, 62, 15, '#8ce99a', 'right');
     ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, 24, 72, 166, 10, 5); ctx.fill();
     ctx.fillStyle = xpPulse > 0 ? '#d3f9d8' : '#8ce99a'; ART.rr(ctx, 24, 72, Math.max(10, 166 * Math.min(1, p.xp)), 10, 5); ctx.fill();
-    const ch = C.characters[p.c];
+    const baseCh = C.characters[p.c], gh2 = p.hid ? C.heroes[p.hid] : null;
+    const ch = gh2 ? { ...baseCh, attack: gh2.attack, skill: gh2.skill, skill2: gh2.skill2 } : baseCh;
+    // prominent XP progress bar along bottom edge (both PC & mobile)
+    {
+      const xw = Math.min(540, VW - 32), xx = VW / 2 - xw / 2, xy = VH - (TOUCH ? 16 : 114);
+      ctx.fillStyle = 'rgba(20,16,38,.72)'; ART.rr(ctx, xx - 4, xy - 4, xw + 8, 18, 9); ctx.fill();
+      ctx.fillStyle = '#251e3d'; ART.rr(ctx, xx, xy, xw, 10, 5); ctx.fill();
+      const xg = ctx.createLinearGradient(xx, 0, xx + xw, 0);
+      xg.addColorStop(0, '#3bc9db'); xg.addColorStop(1, '#51cf66');
+      ctx.fillStyle = xpPulse > 0 ? '#d3f9d8' : xg;
+      ART.rr(ctx, xx, xy, Math.max(10, xw * Math.min(1, p.xp)), 10, 5); ctx.fill();
+      text(`Cấp ${p.lv}  ·  XP ${p.xpv || 0} / ${p.xpn || 1}`, VW / 2, xy + 9, 10.5, '#fff', 'center');
+    }
     if (!TOUCH) {
       // bottom: hp + skills (attack, dash, skill 1, skill 2)
       const bw = 520, bx = VW / 2 - bw / 2, by = VH - 92;

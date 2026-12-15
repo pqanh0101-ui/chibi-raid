@@ -29,6 +29,9 @@ class BRPlayer:
         self.firing = False
         self.hp = float(B.BASE_HP)
         self.mhp = float(B.BASE_HP)
+        self.lvl = 1
+        self.dmg_mult = 1.0
+        self.spd_mult = 1.0
         self.boost = 0.0             # 0..100 adrenaline (regen + speed)
         self.vest = 0                # 0..3
         # 2 weapon slots: each is dict(k, mag)
@@ -138,13 +141,13 @@ class BRGame:
                                              hp=d["hp"], mhp=d["hp"], solid=d["solid"]))
                         break
         # scatter some loose floor loot
-        for _ in range(36):
+        for _ in range(60):
             k = random.choices(["pistol", "smg", "shotgun", "ammo", "bandage", "soda", "vest1"],
                                weights=[4, 3, 2, 6, 4, 3, 2])[0]
             self.spawn_loot(random.uniform(160, B.BR_W - 160), random.uniform(160, B.BR_H - 160), k)
         # pick final safe center
-        self.nx = random.uniform(600, B.BR_W - 600)
-        self.ny = random.uniform(600, B.BR_H - 600)
+        self.nx = random.uniform(800, B.BR_W - 800)
+        self.ny = random.uniform(800, B.BR_H - 800)
         self.nr = B.ZONE_PHASES[0][2]
 
     def spawn_loot(self, x, y, kind):
@@ -320,7 +323,7 @@ class BRGame:
                     self.fx.append(dict(k="boost", x=int(p.x), y=int(p.y)))
         # movement + obstacle collision
         nx, ny = norm(p.mx, p.my)
-        sp = B.BASE_SPEED * (1.16 if p.boost > 50 else 1.08 if p.boost > 0 else 1.0)
+        sp = B.BASE_SPEED * p.spd_mult * (1.16 if p.boost > 50 else 1.08 if p.boost > 0 else 1.0)
         if p.use_kind:
             sp *= 0.45
         p.x = clamp(p.x + nx * sp * dt, B.PLAYER_R, B.BR_W - B.PLAYER_R)
@@ -448,7 +451,7 @@ class BRGame:
                     self.hurt_obs(o, wd["dmg"])
             for q in list(self.players.values()):
                 if q is not p and not q.dead and math.hypot(q.x - hx, q.y - hy) < B.PLAYER_R + 22:
-                    self.hurt_player(q, wd["dmg"], p)
+                    self.hurt_player(q, wd["dmg"] * p.dmg_mult, p)
             return
         if w["mag"] <= 0:
             self.start_reload(p)
@@ -461,7 +464,7 @@ class BRGame:
             ca, sa = math.cos(a), math.sin(a)
             self.proj.append(dict(id=self.new_id(), x=p.x + ca * 22, y=p.y + sa * 22,
                                   vx=ca * wd["speed"], vy=sa * wd["speed"], life=wd["life"],
-                                  dmg=wd["dmg"], owner=p, col=wd["color"], a=a, sniper=1 if w["k"] == "sniper" else 0))
+                                  dmg=wd["dmg"] * p.dmg_mult, owner=p, col=wd["color"], a=a, sniper=1 if w["k"] == "sniper" else 0))
         if w["mag"] <= 0 and p.ammo > 0:
             self.start_reload(p)
 
@@ -508,6 +511,12 @@ class BRGame:
         p.place = alive_before
         if attacker and attacker is not p:
             attacker.kills += 1
+            attacker.lvl = 1 + attacker.kills
+            attacker.dmg_mult = 1.0 + attacker.kills * B.BR_KILL_DMG
+            attacker.spd_mult = 1.0 + attacker.kills * B.BR_KILL_SPD
+            attacker.mhp = B.BASE_HP + attacker.kills * B.BR_KILL_HP
+            attacker.hp = min(attacker.mhp, attacker.hp + B.BR_KILL_HEAL)
+            self.fx.append(dict(k="lvl", id=attacker.id, x=int(attacker.x), y=int(attacker.y), lv=attacker.lvl))
         # drop loot!
         for sl in p.slots:
             if sl["k"] != "fist":
@@ -625,7 +634,7 @@ class BRGame:
                 continue
             pls.append(dict(
                 i=p.id, n=p.name, h=p.hair, x=int(p.x), y=int(p.y), a=round(p.a, 2),
-                hp=int(math.ceil(p.hp)), bo=int(p.boost), v=p.vest, k=p.kills,
+                hp=int(math.ceil(p.hp)), mhp=int(p.mhp), lv=p.lvl, bo=int(p.boost), v=p.vest, k=p.kills,
                 s=p.slot, s0=p.slots[0]["k"], m0=p.slots[0]["mag"], s1=p.slots[1]["k"], m1=p.slots[1]["mag"],
                 am=p.ammo, ba=p.bandages, me=p.medkits, so=p.sodas,
                 rl=round(p.reload_t / p.reload_T, 2) if p.reload_t > 0 and p.reload_T else 0,

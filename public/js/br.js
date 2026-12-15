@@ -11,7 +11,7 @@ window.BR = (() => {
   };
 
   let W = 0, H = 0, dpr = 1, zoom = 1, S = null, now = 0, cam = { x: 1300, y: 1300 }, bg = null;
-  const disp = new Map(), parts = [], flashes = [], shells = [], banners = [], nums = [], obsHit = new Map();
+  const disp = new Map(), parts = [], flashes = [], shells = [], banners = [], nums = [], obsHit = new Map(), lootBorn = new Map(), rings = [];
   const keys = {};
   let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, aim = 0, hurtFlash = 0, shakeT = 0;
   const touch = { joy: null, ox: 0, oy: 0, x: 0, y: 0, fire: null };
@@ -25,8 +25,8 @@ window.BR = (() => {
   addEventListener('resize', resize);
 
   function reset() {
-    S = null; disp.clear(); obsHit.clear();
-    parts.length = flashes.length = shells.length = banners.length = nums.length = 0;
+    S = null; disp.clear(); obsHit.clear(); lootBorn.clear(); bg = null;
+    parts.length = flashes.length = shells.length = banners.length = nums.length = rings.length = 0;
     hurtFlash = shakeT = 0;
   }
 
@@ -78,6 +78,10 @@ window.BR = (() => {
     } else if (f.k === 'die') {
       burst(f.x, f.y - 12, '#ff4d6d', 28, 240, 5);
       burst(f.x, f.y - 12, '#ffe066', 12, 160, 4);
+    } else if (f.k === 'lvl') {
+      rings.push({ x: f.x, y: f.y - 16, r0: 14, r1: 88, t: 0, T: 0.55, col: '#ffe066' });
+      burst(f.x, f.y - 20, '#ffe066', 18, 170, 4.5);
+      nums.push({ x: f.x, y: f.y - 46, v: `⭐ CẤP ${f.lv}! (+Công +Máu)`, col: '#ffe066', t: 0 });
     } else if (f.k === 'banner') banners.push({ text: f.text, t: 0, T: 3 });
   }
 
@@ -348,9 +352,9 @@ window.BR = (() => {
     ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center';
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,15,35,.85)'; ctx.fillStyle = isMe ? '#ffe066' : '#fff';
     ctx.strokeText(p.n, d.x, d.y - 66); ctx.fillText(p.n, d.x, d.y - 66);
-    if (!isMe && p.hp < 100) {
+    if (!isMe && p.hp < (p.mhp || 100)) {
       ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(d.x - 19, d.y - 61, 38, 4.5);
-      ctx.fillStyle = '#ff6b6b'; ctx.fillRect(d.x - 19, d.y - 61, 38 * p.hp / 100, 4.5);
+      ctx.fillStyle = '#ff6b6b'; ctx.fillRect(d.x - 19, d.y - 61, 38 * p.hp / (p.mhp || 100), 4.5);
     }
   }
 
@@ -425,20 +429,40 @@ window.BR = (() => {
     ctx.restore();
   }
 
-  // ---- drawn floor loot icons with rarity glow
-  function drawLoot(l) {
+  // ---- animated floor loot icons (pop-in bounce, rotating starlight, sheen, sparkle)
+  function drawLoot(l, myPos) {
     const [id, ki, x, y] = l;
     const k = LOOT_KEYS[ki], [lbl, col] = LOOT_LBL[k] || ['?', '#fff'];
-    const bob = Math.sin(now * 4 + id) * 2.5;
-    ctx.save(); ctx.translate(x, y + bob);
-    // pulsing halo
-    const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, 22);
-    rg.addColorStop(0, col + '55'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, 22, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(20,16,38,.72)'; ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+    if (!lootBorn.has(id)) lootBorn.set(id, now);
+    const age = now - lootBorn.get(id);
+    const pop = age < 0.45 ? Math.abs(Math.sin(age / 0.45 * Math.PI)) * 22 * (1 - age / 0.45) : 0;
+    const scIn = age < 0.2 ? 0.4 + 0.6 * (age / 0.2) : 1;
+    const bob = Math.sin(now * 4.2 + id) * 3.2;
+    const nearMe = myPos && Math.hypot(myPos.x - x, myPos.y - y) < 85;
+    const pulse = (nearMe ? 1.12 : 1) + Math.sin(now * 6 + id) * 0.05;
+    const rare = ki === 3 || ki === 4 || k === 'vest3' || k === 'medkit';
+
+    ctx.save(); ctx.translate(x, y);
+    // ground shadow shrinks as item bounces
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(0, 14, 13 - pop * 0.2, 5, 0, 0, 7); ctx.fill();
+    ctx.translate(0, -pop + bob); ctx.scale(scIn * pulse, scIn * pulse);
+    // rotating light rays behind high-tier gear
+    if (rare || ki < 5) {
+      ctx.save(); ctx.rotate(now * (rare ? 1.4 : 0.7) + id);
+      ctx.fillStyle = col + (rare ? '44' : '22');
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -26); ctx.lineTo(4, -26); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, rare ? 28 : 22);
+    rg.addColorStop(0, col + '66'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, rare ? 28 : 22, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(20,16,38,.78)'; ctx.strokeStyle = col; ctx.lineWidth = nearMe ? 3 : 2.2;
     ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill(); ctx.stroke();
-    if (ki < 5) { // gun silhouette!
-      ctx.save(); ctx.translate(-9, 0); ctx.rotate(-0.35); drawGun(k, 0.72); ctx.restore();
+    if (ki < 5) {
+      ctx.save(); ctx.translate(-9, 0); ctx.rotate(-0.35 + Math.sin(now * 3 + id) * 0.08); drawGun(k, 0.74); ctx.restore();
     } else if (k === 'medkit') {
       ctx.fillStyle = '#fff'; ART.rr(ctx, -8, -6, 16, 12, 3); ctx.fill();
       ctx.fillStyle = '#e03131'; ctx.fillRect(-2, -4, 4, 8); ctx.fillRect(-4, -2, 8, 4);
@@ -453,6 +477,13 @@ window.BR = (() => {
       ctx.fillStyle = '#2b2d42'; ctx.fillRect(-7, -2, 14, 3);
     } else if (k.startsWith('vest')) {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(-3, -9); ctx.lineTo(0, -5); ctx.lineTo(3, -9); ctx.lineTo(7, -7); ctx.lineTo(6, 8); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
+    }
+    // twinkling star sparkle
+    const sp = Math.max(0, Math.sin(now * 5 + id * 1.7));
+    if (sp > 0.4) {
+      const sx = 10, sy = -11, ss = sp * 4.5;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(sx, sy - ss); ctx.lineTo(sx + ss * 0.35, sy); ctx.lineTo(sx, sy + ss); ctx.lineTo(sx - ss * 0.35, sy); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx - ss, sy); ctx.lineTo(sx, sy + ss * 0.35); ctx.lineTo(sx + ss, sy); ctx.lineTo(sx, sy - ss * 0.35); ctx.fill();
     }
     ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center';
     ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(15,12,28,.9)'; ctx.fillStyle = '#fff';
@@ -483,7 +514,7 @@ window.BR = (() => {
     // pre-rendered lush map
     ctx.drawImage(bg, 0, 0);
     // floor loot
-    for (const l of S.l) drawLoot(l);
+    for (const l of S.l) drawLoot(l, md);
     // spent brass shells
     for (let i = shells.length - 1; i >= 0; i--) {
       const sh2 = shells[i]; sh2.life -= dt; if (sh2.life <= 0) { shells.splice(i, 1); continue; }
@@ -527,6 +558,12 @@ window.BR = (() => {
     }
     // trees & bushes OVER players
     for (const o of S.o) if (o[1] === 1 || o[1] === 2) drawObstacle(o, md);
+    // level-up rings
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i]; r.t += dt; if (r.t > r.T) { rings.splice(i, 1); continue; }
+      const f = r.t / r.T; ctx.save(); ctx.globalAlpha = 1 - f; ctx.strokeStyle = r.col; ctx.lineWidth = 5 * (1 - f) + 1;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * f, 0, 7); ctx.stroke(); ctx.restore();
+    }
     // particles
     for (let i = parts.length - 1; i >= 0; i--) {
       const q = parts[i]; q.life -= dt; if (q.life <= 0) { parts.splice(i, 1); continue; }
@@ -621,9 +658,10 @@ window.BR = (() => {
     panel(bx - 10, by - 8, bw + 20, TOUCH ? 44 : 88);
     ctx.fillStyle = '#252136'; ART.rr(ctx, bx, by, bw, 7, 4); ctx.fill();
     ctx.fillStyle = '#3bc9db'; ART.rr(ctx, bx, by, bw * m.bo / 100, 7, 4); ctx.fill();
+    const mhp = m.mhp || 100;
     ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, bx, by + 11, bw, 20, 8); ctx.fill();
-    ctx.fillStyle = m.hp > 35 ? '#51cf66' : '#ff6b6b'; ART.rr(ctx, bx, by + 11, Math.max(18, bw * m.hp / 100), 20, 8); ctx.fill();
-    txt(`${m.hp} / 100` + (m.v ? `  ·  🛡 Giáp ${m.v}` : ''), VW / 2, by + 26, 13, '#fff', 'center');
+    ctx.fillStyle = m.hp / mhp > 0.35 ? '#51cf66' : '#ff6b6b'; ART.rr(ctx, bx, by + 11, Math.max(18, bw * m.hp / mhp), 20, 8); ctx.fill();
+    txt(`Cấp ${m.lv || 1} · ${m.hp}/${mhp}` + (m.v ? ` · 🛡${m.v}` : ''), VW / 2, by + 26, 13, '#fff', 'center');
     if (!TOUCH) {
       const drawSlot = (i, k, mag, x) => {
         const wd = C.weapons[k], act = m.s === i;

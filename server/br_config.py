@@ -1,12 +1,17 @@
 """Tuning values for Chibi Raid — Battle Royale (Surviv.io style)."""
 
-BR_W, BR_H = 2600, 2600
-BR_TARGET = 16            # human players + bots
+BR_W, BR_H = 3600, 3600
+BR_TARGET = 30            # human players + bots
 BR_COUNTDOWN = 5          # seconds before drop
 BR_RESULTS_TIME = 8
 PLAYER_R = 18
 BASE_HP = 100
 BASE_SPEED = 215
+# Kill level-up bonuses (per kill)
+BR_KILL_DMG = 0.12        # +12% damage per kill
+BR_KILL_HP = 15           # +15 max HP per kill
+BR_KILL_HEAL = 20         # heal +20 HP on kill
+BR_KILL_SPD = 0.03        # +3% speed per kill
 
 # Weapons: fist + 5 guns
 WEAPONS = {
@@ -46,15 +51,15 @@ SODA_BOOST = dict(amt=45, time=1.2)
 
 # Safe zone phases: (wait_sec, shrink_sec, target_radius, dps)
 ZONE_PHASES = [
-    (18, 22, 1150, 3),
-    (15, 20, 720,  6),
-    (14, 18, 380,  11),
-    (12, 16, 140,  18),
-    (10, 15, 0,    28),
+    (20, 24, 1650, 3),
+    (16, 22, 1050, 6),
+    (15, 20, 560,  11),
+    (12, 18, 200,  18),
+    (10, 16, 0,    28),
 ]
 
 # Obstacles counts on map generation
-OBS_COUNTS = dict(rock=28, tree=42, bush=32, crate=62, goldcrate=10)
+OBS_COUNTS = dict(rock=48, tree=72, bush=52, crate=105, goldcrate=18)
 OBS_DEF = {
     "rock":      dict(r=44, hp=0,   solid=True),
     "tree":      dict(r=34, hp=150, solid=True),
@@ -70,6 +75,8 @@ BR_PLACE_REWARDS = {1: (400, 2), 2: (250, 1), 3: (150, 1), 4: (80, 0), 5: (80, 0
 BOT_NAMES = [
     "MèoMướp", "GàCon", "SóiĐêm", "CáoNhỏ", "BánhBao", "CàRốt", "KhoaiTây", "Mochi",
     "Boba", "KẹoBông", "NấmLùn", "ThỏTrắng", "GấuBéo", "CáMập", "TômHùm", "VịtVàng",
+    "CúnCon", "HổVằn", "BáoĐen", "ChimSẻ", "RùaXanh", "ẾchCốm", "CuaĐỏ", "OngVàng",
+    "BướmTím", "SócNâu", "HươuSao", "BòSữa", "HeoHồng", "CừuBông",
 ]
 BOT_HAIRS = ["#ff7a59", "#ffd166", "#7bdff2", "#b388ff", "#ff8fab", "#8ce99a", "#f8f9fa", "#495057"]
 

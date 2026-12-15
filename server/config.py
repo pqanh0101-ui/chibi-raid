@@ -177,6 +177,22 @@ BOSSES = [
     dict(key="demon",   name="Ma Vương Hỗn Mang",  diff="Địa Ngục", color="#be4bdb", r=74, speed=100, dmg=30, hp=13000,
          spawn_at=120, attack_every=1.8, attacks=dict(laser=3, barrage=2.2, spiral=2.2, summon=1.2), summon="orc",
          mob_hp=2.0, mob_dmg=1.6, spawn=1.3, reward=(1000, 5)),
+    # ---- 5 màn Boss Siêu Khó (Cấp 6 -> 10) ----
+    dict(key="lava",    name="Cự Thần Dung Nham",  diff="Siêu Khó", color="#ff5d1f", r=78, speed=96,  dmg=38, hp=24000,
+         spawn_at=120, attack_every=1.7, attacks=dict(bomb=3, puddle=2.4, bounce=2.4, barrage=2), summon="orc",
+         mob_hp=2.8, mob_dmg=2.0, spawn=1.45, reward=(1500, 6)),
+    dict(key="thunder", name="Lôi Đế Thiên Lôi",   diff="Tận Thế",  color="#339af0", r=76, speed=118, dmg=46, hp=40000,
+         spawn_at=120, attack_every=1.55, attacks=dict(laser=3.2, charge=2.8, ring=2.5, spiral=2), summon="bat",
+         mob_hp=3.8, mob_dmg=2.4, spawn=1.55, reward=(2200, 8)),
+    dict(key="void",    name="Hư Không Nuốt Chửng", diff="Huyền Thoại", color="#7048e8", r=82, speed=108, dmg=56, hp=65000,
+         spawn_at=120, attack_every=1.45, attacks=dict(spiral=3, bomb=2.5, laser=2.5, summon=1.8), summon="orc",
+         mob_hp=5.2, mob_dmg=2.9, spawn=1.65, reward=(3200, 10)),
+    dict(key="seraph",  name="Thiên Sứ Sa Ngã",    diff="Thần Thoại", color="#ffd43b", r=80, speed=122, dmg=68, hp=100000,
+         spawn_at=120, attack_every=1.35, attacks=dict(laser=3.5, barrage=3, ring=2.5, breath=2.2), summon="orc",
+         mob_hp=7.0, mob_dmg=3.5, spawn=1.75, reward=(4800, 14)),
+    dict(key="cosmos",  name="Chúa Tể Vũ Trụ",     diff="VÔ CỰC",   color="#ff4f8b", r=88, speed=126, dmg=85, hp=160000,
+         spawn_at=120, attack_every=1.25, attacks=dict(laser=3.5, spiral=3, barrage=2.8, bomb=2.5, charge=2, summon=1.5), summon="orc",
+         mob_hp=9.5, mob_dmg=4.2, spawn=1.85, reward=(8000, 20)),
 ]
 
 import os as _os
