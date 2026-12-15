@@ -333,6 +333,7 @@ ART.drawMob = function (ctx, kind, x, y, id, t, flags, hpPct) {
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-10, 4); ctx.lineTo(-7, -4); ctx.lineTo(-4, 4); ctx.moveTo(10, 4); ctx.lineTo(7, -4); ctx.lineTo(4, 4); ctx.fill();
   }
   if (hit) { ctx.globalAlpha = 0.55; ellipse(ctx, 0, -2, 20 + (kind === 3 ? 8 : 0), 18 + (kind === 3 ? 8 : 0), '#fff'); ctx.globalAlpha = 1; }
+  if (flags & 4) { ctx.globalAlpha = 0.35; ellipse(ctx, 0, -2, 21 + (kind === 3 ? 8 : 0), 19 + (kind === 3 ? 8 : 0), '#74c0fc'); ctx.globalAlpha = 1; }
   if (stun) drawStars(ctx, 0, kind === 3 ? -42 : -26, t);
   ctx.restore();
   if (hpPct < 100) {

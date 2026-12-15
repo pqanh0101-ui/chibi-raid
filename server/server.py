@@ -145,6 +145,10 @@ def handle(c, msg):
                 game.press_skill(p, msg.get("ss"))
             except (TypeError, ValueError):
                 pass
+    elif t == "pick":
+        p = game.players.get(c.pid)
+        if p:
+            game.pick_upgrade(p, msg.get("i"))
     elif t == "setchar":
         if c.pid not in game.players:
             if msg.get("char") in C.CHARACTERS:

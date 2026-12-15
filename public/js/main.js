@@ -355,7 +355,7 @@ const G = (() => {
   const projTrack = new Map();
   const lastAtk = new Map();          // player id -> {t, a}
   const dashTrail = new Map();
-  const nums = [], parts = [], rings = [], trails = [];
+  const nums = [], parts = [], rings = [], trails = [], bolts = [];
   const banners = [];
   let cam = { x: 1200, y: 800 }, shakeT = 0, hurtFlash = 0, now = 0, coinPulse = 0;
   // input
@@ -373,7 +373,8 @@ const G = (() => {
 
   function reset() {
     disp.clear(); projTrack.clear(); lastAtk.clear(); dashTrail.clear();
-    nums.length = parts.length = rings.length = trails.length = banners.length = 0;
+    nums.length = parts.length = rings.length = trails.length = banners.length = bolts.length = 0;
+    lvlKey = ''; $('lvlUp').classList.add('hidden');
     S = null;
   }
 
@@ -424,6 +425,17 @@ const G = (() => {
       case 'respawn': { const p = S && S.p.find(q => q.i === f.id); if (p) burst(p.x, p.y - 20, '#ffe066', 20, 120, 4); break; }
       case 'coin': if (f.id === st.id) coinPulse = 0.25; break;
       case 'banner': banners.push({ text: f.text, t: 0, T: f.small ? 2 : 3, boss: f.boss, small: f.small }); break;
+      case 'zap': bolts.push({ x: f.x, y: f.y, t: 0, seed: Math.random() * 1000 }); rings.push({ x: f.x, y: f.y, r0: 10, r1: 50, t: 0, T: 0.25, col: '#74c0fc', fill: 1 }); break;
+      case 'nova': rings.push({ x: f.x, y: f.y - 10, r0: 30, r1: f.r, t: 0, T: 0.45, col: '#a5d8ff', fill: 1 }); burst(f.x, f.y - 10, '#d0ebff', 18, 260, 4); break;
+      case 'thorn': rings.push({ x: f.x, y: f.y - 10, r0: 20, r1: 105, t: 0, T: 0.25, col: '#94d82d' }); break;
+      case 'revive': rings.push({ x: f.x, y: f.y - 20, r0: 10, r1: 160, t: 0, T: 0.7, col: '#ffa94d', fill: 1 }); burst(f.x, f.y - 20, '#ffa94d', 40, 260, 5); break;
+      case 'lvl': {
+        const d = disp.get('p' + f.id);
+        if (d) { rings.push({ x: d.x, y: d.y - 20, r0: 10, r1: 90, t: 0, T: 0.5, col: '#ffe066', fill: 1 }); burst(d.x, d.y - 30, '#ffe066', 16, 160, 4); }
+        nums.push({ x: 0, y: 0, follow: f.id, v: `LÊN CẤP ${f.lv}!`, t: 0, col: '#ffe066', label: 1 });
+        break;
+      }
+      case 'pick': if (f.u !== 'gold' || f.id === st.id) nums.push({ x: 0, y: 0, follow: f.id, v: '+ ' + st.cfg.upgrades[f.u].name, t: 0, col: st.cfg.upgrades[f.u].color, label: 1 }); break;
     }
   }
 
@@ -435,6 +447,8 @@ const G = (() => {
     keys[e.code] = true;
     if (['Space', 'KeyK', 'ShiftLeft', 'ShiftRight'].includes(e.code)) dashSeq++;
     if (['KeyL', 'KeyE'].includes(e.code)) skSeq++;
+    const pk = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
+    if (pk !== undefined) pickUp(pk);
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
@@ -475,6 +489,42 @@ const G = (() => {
   cv.addEventListener('touchend', tEnd);
   cv.addEventListener('touchcancel', tEnd);
   function me() { return S && S.p.find(p => p.i === st.id); }
+
+  // ---- level-up choice cards
+  let lvlKey = '';
+  function pickUp(i) {
+    const p = me();
+    if (!p || !p.up || i >= p.up.length) return;
+    send({ t: 'pick', i });
+    lvlKey = 'picked' + p.lv + ':' + p.np;
+    $('lvlUp').classList.add('hidden');
+  }
+  function updateLvlUI(p) {
+    const box = $('lvlUp');
+    if (!p || !p.up || S.ph !== 'playing') { if (!box.classList.contains('hidden')) box.classList.add('hidden'); lvlKey = ''; return; }
+    const key = p.up.join(',') + ':' + p.np + ':' + p.lv;
+    if (key === lvlKey || lvlKey === 'picked' + p.lv + ':' + p.np) return;
+    lvlKey = key;
+    const U = st.cfg.upgrades;
+    $('lvlTitle').textContent = `⭐ LÊN CẤP! Chọn 1 sức mạnh${p.np > 1 ? ` (còn ${p.np} lượt)` : ''}`;
+    const cards = $('lvlCards');
+    cards.innerHTML = '';
+    p.up.forEach((k, i) => {
+      const u = U[k], have = (p.u && p.u[k]) || 0;
+      const c = document.createElement('div');
+      c.className = 'lvl-card';
+      c.style.setProperty('--uc', u.color);
+      c.style.animationDelay = (i * 0.06) + 's';
+      c.innerHTML = `<kbd>${i + 1}</kbd><span class="kind">${u.kind === 'skill' ? 'KỸ NĂNG' : 'CHỈ SỐ'}</span>
+        <div class="ic">${u.name[0]}</div><b>${u.name}</b>
+        <div class="lv">${u.filler ? '&nbsp;' : have ? `Cấp ${have} → ${have + 1}` : 'Mới!'}</div><p>${u.desc}</p>`;
+      const go = e => { e.preventDefault(); e.stopPropagation(); pickUp(i); };
+      c.addEventListener('mousedown', go);
+      c.addEventListener('touchstart', go, { passive: false });
+      cards.appendChild(c);
+    });
+    box.classList.remove('hidden');
+  }
   function nearestMob(x, y, maxD) {
     let best = null, bd = maxD * maxD;
     for (const m of S.m) { const d = (m[2] - x) ** 2 + (m[3] - y) ** 2; if (d < bd) { bd = d; best = m; } }
@@ -492,6 +542,7 @@ const G = (() => {
     }
     if (k('up')) my -= 1; if (k('down')) my += 1; if (k('left')) mx -= 1; if (k('right')) mx += 1;
     const d = disp.get('p' + p.i) || p;
+    if (BOT && p.up && Math.random() < 0.05) pickUp(Math.floor(Math.random() * 3));
     if (BOT) {
       bot.t -= 0.033;
       if (bot.t <= 0) { bot.t = 0.6 + Math.random(); const a = Math.random() * 6.28; bot.mx = Math.cos(a); bot.my = Math.sin(a); if (Math.random() < 0.4) dashSeq++; if (Math.random() < 0.5) skSeq++; }
@@ -602,10 +653,24 @@ const G = (() => {
       ctx.restore();
     }
     const blink = (p.f & 2) && Math.sin(now * 30) > 0;
+    // orbiting fireballs (upgrade)
+    const orbLv = p.u && p.u.orbit;
+    const drawOrbs = front => {
+      if (!orbLv) return;
+      const O = st.cfg.orbit, n = orbLv + 1, base = (S.el + (now - S.recv)) * O.speed;
+      for (let i = 0; i < n; i++) {
+        const a = base + i * Math.PI * 2 / n, ox = d.x + Math.cos(a) * O.radius, oy = d.y - 16 + Math.sin(a) * O.radius;
+        if ((Math.sin(a) > 0) !== front) continue;
+        const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, 18); g.addColorStop(0, '#fff3bf'); g.addColorStop(0.45, '#ff8a3d'); g.addColorStop(1, 'rgba(255,90,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, 18, 0, 7); ctx.fill();
+      }
+    };
+    drawOrbs(false);
     ART.drawChibi(ctx, d.x, d.y, 1, {
       char: p.c, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
       hurt: p.f & 16, alpha: blink ? 0.45 : 1, seed: p.i,
     });
+    drawOrbs(true);
     // melee slash arc
     if (ch.attack.type === 'melee' && since < 0.14) {
       const R = ch.attack.range, half = ch.attack.arc * Math.PI / 360;
@@ -730,6 +795,15 @@ const G = (() => {
       ctx.strokeStyle = r.col; ctx.lineWidth = 6 * (1 - f) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 7); ctx.stroke();
       ctx.restore();
     }
+    // lightning bolts (upgrade)
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i]; b.t += dt;
+      if (b.t > 0.25) { bolts.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = 1 - b.t / 0.25; ctx.strokeStyle = '#e7f5ff'; ctx.lineWidth = 4; ctx.shadowColor = '#4dabf7'; ctx.shadowBlur = 18; ctx.lineJoin = 'round';
+      ctx.beginPath(); let x = b.x + 60, y = b.y - 420; ctx.moveTo(x, y);
+      for (let k = 1; k <= 8; k++) { x = b.x + 60 * (1 - k / 8) + (k < 8 ? Math.sin(b.seed + k * 7.3) * 22 : 0); y = b.y - 420 + 420 * k / 8 - 10; ctx.lineTo(x, y); }
+      ctx.stroke(); ctx.restore();
+    }
     // particles
     for (let i = parts.length - 1; i >= 0; i--) {
       const q = parts[i]; q.life -= dt;
@@ -745,13 +819,13 @@ const G = (() => {
     ctx.textAlign = 'center';
     for (let i = nums.length - 1; i >= 0; i--) {
       const n = nums[i]; n.t += dt;
-      if (n.t > 0.8) { nums.splice(i, 1); continue; }
+      if (n.t > (n.label ? 1.3 : 0.8)) { nums.splice(i, 1); continue; }
       let x = n.x, y = n.y;
-      if (n.follow != null) { const d = disp.get('p' + n.follow); if (!d) { nums.splice(i, 1); continue; } x = d.x + 18; y = d.y - 60; }
-      y -= n.t * 50;
+      if (n.follow != null) { const d = disp.get('p' + n.follow); if (!d) { nums.splice(i, 1); continue; } x = d.x + (n.label ? 0 : 18); y = d.y - (n.label ? 100 : 60); }
+      y -= n.t * (n.label ? 30 : 50);
       const sc = n.c ? 1 + Math.max(0, 0.25 - n.t) * 3 : 1;
-      ctx.globalAlpha = Math.min(1, (0.8 - n.t) * 4);
-      ctx.font = `900 ${Math.round((n.c ? 20 : n.small ? 13 : 15) * sc)}px Nunito, sans-serif`;
+      ctx.globalAlpha = Math.min(1, ((n.label ? 1.3 : 0.8) - n.t) * 4);
+      ctx.font = `900 ${Math.round((n.label ? 16 : n.c ? 20 : n.small ? 13 : 15) * sc)}px Nunito, sans-serif`;
       ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(40,20,60,.8)'; ctx.fillStyle = n.col;
       const txt = n.c ? n.v + '!' : n.small ? '-' + n.v : String(n.v);
       ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y);
@@ -766,6 +840,7 @@ const G = (() => {
     // forget stale smoothed entities
     if (Math.random() < 0.05) for (const [k, v] of disp) if (now - v.seen > 1) disp.delete(k);
     drawHUD(p0, dt);
+    updateLvlUI(p0);
   }
 
   // ---------------------------------------------------------------- HUD
@@ -831,10 +906,13 @@ const G = (() => {
     });
     if (!p) return;
     // my score / gold
-    panel(12, 12, 190, 62);
+    panel(12, 12, 190, 84);
     text(`Điểm: ${fmt(p.s)}`, 24, 38, 18, '#fff');
     ctx.fillStyle = '#fcc419'; ctx.beginPath(); ctx.arc(31, 56, 7 + coinPulse * 10, 0, 7); ctx.fill();
     text(`${fmt(p.g)} vàng`, 44, 62, 15, '#ffe066');
+    text(`Cấp ${p.lv}`, 190, 62, 15, '#8ce99a', 'right');
+    ctx.fillStyle = '#3b1f2b'; ART.rr(ctx, 24, 72, 166, 10, 5); ctx.fill();
+    ctx.fillStyle = '#8ce99a'; ART.rr(ctx, 24, 72, Math.max(10, 166 * Math.min(1, p.xp)), 10, 5); ctx.fill();
     const ch = C.characters[p.c];
     if (!TOUCH) {
       // bottom: hp + skills
@@ -855,7 +933,7 @@ const G = (() => {
     }
     // minimap (bottom-right on desktop, under the score panel on touch)
     const [AW, AH] = C.arena, mw = TOUCH ? 130 : 180, mh = mw * AH / AW;
-    const mx = TOUCH ? 14 : VW - mw - 14, my = TOUCH ? 84 : VH - mh - 14;
+    const mx = TOUCH ? 14 : VW - mw - 14, my = TOUCH ? 106 : VH - mh - 14;
     panel(mx - 4, my - 4, mw + 8, mh + 8, 0.6);
     ctx.fillStyle = 'rgba(140,233,154,.25)'; ctx.fillRect(mx, my, mw, mh);
     const sx = mw / AW, sy = mh / AH;

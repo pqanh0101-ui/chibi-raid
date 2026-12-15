@@ -72,10 +72,10 @@ BLOCK_SCORE = 3.0  # score per HP blocked by the knight's Fortress
 
 # ---------------- Monsters ----------------
 MOBS = {
-    "slime":  dict(hp=40,  speed=92,  dmg=8,  r=18, gold=2,  score=10, from_t=0),
-    "goblin": dict(hp=72,  speed=128, dmg=12, r=18, gold=4,  score=20, from_t=12),
-    "bat":    dict(hp=30,  speed=190, dmg=6,  r=14, gold=3,  score=15, from_t=25),
-    "orc":    dict(hp=240, speed=84,  dmg=22, r=27, gold=12, score=70, from_t=70),
+    "slime":  dict(hp=40,  speed=92,  dmg=8,  r=18, gold=1,  score=10, from_t=0),
+    "goblin": dict(hp=72,  speed=128, dmg=12, r=18, gold=2,  score=20, from_t=12),
+    "bat":    dict(hp=30,  speed=190, dmg=6,  r=14, gold=2,  score=15, from_t=25),
+    "orc":    dict(hp=240, speed=84,  dmg=22, r=27, gold=7,  score=70, from_t=70),
 }
 MOB_WEIGHTS = {"slime": 5, "goblin": 4, "bat": 3, "orc": 1.4}
 MOB_ATTACK_CD = 0.7
@@ -84,6 +84,9 @@ SPAWN_BASE = 0.9          # seconds between spawn waves at t=0 (solo)
 SPAWN_MIN = 0.22
 SPAWN_RAMP = 0.004        # interval shrinks this much per elapsed second
 SPAWN_PLAYER_FACTOR = 0.4
+SPAWN_FIRST_DELAY = 2.5   # quiet seconds at the start of a match
+WARMUP_TIME = 45          # spawns ramp from gentle to normal over this many seconds
+WARMUP_SLOW = 2.2         # at t=0 the spawn interval is this many times longer
 HP_TIME_SCALE = 0.55      # +55% mob hp per minute
 HP_PLAYER_SCALE = 0.30    # +30% mob hp per extra player
 DMG_TIME_SCALE = 0.30     # +30% mob damage per minute
@@ -101,6 +104,38 @@ BOSS = dict(
     ring=dict(count=14, speed=300, dmg=16, life=3.0),
     summon=dict(count=6),
 )
+
+# ---------------- In-match levels & upgrades ----------------
+XP = {"slime": 1, "goblin": 2, "bat": 2, "orc": 6, "boss": 40}
+XP_SHARE = 0.25           # allies within XP_SHARE_RANGE get this share of a kill's XP
+XP_SHARE_RANGE = 600
+XP_FIRST = 6              # XP for level 2
+XP_STEP = 6               # each further level needs this much more
+LEVEL_HEAL = 0.2          # heal this share of max HP on level up
+# kind: stat | skill. max = how many times it can be picked.
+UPGRADES = {
+    "dmg":    dict(kind="stat",  name="Sức Mạnh",     max=5, color="#ff6b6b", desc="+15% sát thương"),
+    "aspd":   dict(kind="stat",  name="Cuồng Nộ",      max=5, color="#ff922b", desc="+15% tốc đánh"),
+    "hp":     dict(kind="stat",  name="Thân Thép",     max=5, color="#51cf66", desc="+20% máu tối đa, hồi 30% máu"),
+    "spd":    dict(kind="stat",  name="Gió Lốc",       max=3, color="#63e6be", desc="+10% tốc chạy"),
+    "crit":   dict(kind="stat",  name="Mắt Ưng",       max=4, color="#ffd43b", desc="+8% chí mạng"),
+    "cdr":    dict(kind="stat",  name="Thiền Định",    max=3, color="#74c0fc", desc="-12% hồi chiêu & lướt"),
+    "regen":  dict(kind="stat",  name="Hồi Phục",      max=3, color="#8ce99a", desc="Hồi 1.5% máu mỗi giây"),
+    "steal":  dict(kind="stat",  name="Hút Máu",       max=3, color="#e64980", desc="Hồi máu bằng 3% sát thương gây ra"),
+    "magnet": dict(kind="stat",  name="Nam Châm",      max=3, color="#fcc419", desc="+60% phạm vi hút vàng, +15% vàng"),
+    "orbit":  dict(kind="skill", name="Cầu Lửa Xoay",  max=3, color="#ff8a3d", desc="Quả cầu lửa xoay quanh người, đốt quái chạm vào (+1 quả mỗi cấp)"),
+    "zap":    dict(kind="skill", name="Sấm Sét",       max=3, color="#4dabf7", desc="Tự động giáng sét xuống quái gần (nhanh hơn, nhiều tia hơn mỗi cấp)"),
+    "nova":   dict(kind="skill", name="Băng Giá",       max=3, color="#a5d8ff", desc="Mỗi 4 giây nổ băng quanh người, làm chậm quái 50%"),
+    "double": dict(kind="skill", name="Đòn Đôi",        max=3, color="#cc5de8", desc="25/40/55% cơ hội đánh thêm một đòn miễn phí"),
+    "thorns": dict(kind="skill", name="Gai Nhọn",      max=3, color="#94d82d", desc="Khi bị đánh, phản sát thương lên quái xung quanh"),
+    "revive": dict(kind="skill", name="Phượng Hoàng",   max=1, color="#ffa94d", desc="Khi gục, hồi sinh ngay tại chỗ với 50% máu (1 lần)"),
+    "gold":   dict(kind="stat",  name="Túi Vàng",      max=99, color="#fab005", desc="+25 vàng ngay lập tức", filler=True),
+}
+ORBIT = dict(radius=80, speed=3.2, hit_r=20, mult=0.7, hit_cd=0.45)
+ZAP = dict(every=[2.4, 1.9, 1.4], count=[1, 2, 3], range=460, mult=2.6)
+NOVA = dict(every=4.0, radius=[150, 185, 220], mult=[1.3, 1.8, 2.3], slow=2.0)
+DOUBLE_CHANCE = [0.25, 0.40, 0.55]
+THORNS = dict(radius=105, mult=[1.5, 2.5, 3.5], cd=0.3)
 
 # ---------------- Rewards & leaderboard ----------------
 PLACE_REWARDS = [(300, 2), (200, 1), (120, 1)]   # (gold, tickets) for top 1/2/3, needs >= 2 players
@@ -156,5 +191,5 @@ def client_config():
         gachaCost1=GACHA_COST_1, gachaCost10=GACHA_COST_10, pity=PITY_LEGEND,
         matchTime=MATCH_TIME, arena=[ARENA_W, ARENA_H], dash=DASH,
         mobs=list(MOBS.keys()), bossName=BOSS["name"], bossTimes=BOSS_TIMES,
-        placeRewards=PLACE_REWARDS, respawn=RESPAWN_TIME,
+        placeRewards=PLACE_REWARDS, respawn=RESPAWN_TIME, upgrades=UPGRADES, orbit=ORBIT,
     )
