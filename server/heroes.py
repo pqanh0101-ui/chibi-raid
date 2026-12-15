@@ -2,19 +2,19 @@
 
 # 8 ranks: E -> D -> C -> B -> A -> S -> SS -> SSS
 HERO_RANKS = [
-    dict(rank="E",   color="#adb5bd", weight=32.0, mult=1.00, dup_gold=40),
-    dict(rank="D",   color="#69db7c", weight=24.0, mult=1.12, dup_gold=70),
-    dict(rank="C",   color="#4dabf7", weight=18.0, mult=1.26, dup_gold=120),
-    dict(rank="B",   color="#9775fa", weight=12.0, mult=1.42, dup_gold=200),
-    dict(rank="A",   color="#cc5de8", weight=7.5,  mult=1.62, dup_gold=350),
-    dict(rank="S",   color="#ffd43b", weight=4.2,  mult=1.88, dup_gold=600),
-    dict(rank="SS",  color="#ff6b6b", weight=1.7,  mult=2.20, dup_gold=1000),
-    dict(rank="SSS", color="#ff4f8b", weight=0.6,  mult=2.60, dup_gold=2000),
+    dict(rank="E",   color="#adb5bd", weight=42.0,  mult=1.00, dup_gold=40),
+    dict(rank="D",   color="#69db7c", weight=29.0,  mult=1.12, dup_gold=70),
+    dict(rank="C",   color="#4dabf7", weight=17.0,  mult=1.26, dup_gold=120),
+    dict(rank="B",   color="#9775fa", weight=7.5,   mult=1.42, dup_gold=200),
+    dict(rank="A",   color="#cc5de8", weight=3.3,   mult=1.62, dup_gold=350),
+    dict(rank="S",   color="#ffd43b", weight=1.0,   mult=1.88, dup_gold=600),
+    dict(rank="SS",  color="#ff6b6b", weight=0.19,  mult=2.20, dup_gold=1000),
+    dict(rank="SSS", color="#ff4f8b", weight=0.01,  mult=2.60, dup_gold=2000),
 ]
 
 HERO_GACHA_COST_1 = 150
 HERO_GACHA_COST_10 = 1350
-HERO_PITY_S = 35
+HERO_PITY_S = 60
 HERO_TEN_MIN_RANK = 3   # B or better on 10-pull
 
 

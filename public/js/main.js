@@ -240,7 +240,11 @@ function renderLobby() {
   $('t1').disabled = p.tickets < 1; $('t10').disabled = p.tickets < 10;
   // hero gacha (E..SSS)
   const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
-  $('heroRates').innerHTML = C.heroRanks.map(r => `<div style="background:${r.color}">${r.rank}<br>${(r.weight / htot * 100).toFixed(1)}%</div>`).join('');
+  $('heroRates').innerHTML = C.heroRanks.map(r => {
+    const pct = r.weight / htot * 100;
+    const txt = pct < 1 ? pct.toFixed(2) : parseFloat(pct.toFixed(1));
+    return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
+  }).join('');
   $('heroPityTxt').textContent = `Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
   $('hg1c').textContent = `${C.heroCost1} vàng`; $('hg10c').textContent = `${C.heroCost10} vàng`;
   $('hg1').disabled = p.gold < C.heroCost1; $('hg10').disabled = p.gold < C.heroCost10;
