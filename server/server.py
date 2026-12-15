@@ -143,6 +143,7 @@ def handle(c, msg):
                 p.firing = bool(msg.get("f"))
                 game.press_dash(p, msg.get("ds"))
                 game.press_skill(p, msg.get("ss"))
+                game.press_skill2(p, msg.get("s2"))
             except (TypeError, ValueError):
                 pass
     elif t == "pick":

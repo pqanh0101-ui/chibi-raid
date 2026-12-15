@@ -5,7 +5,7 @@ import random
 import config as C
 
 MOB_KINDS = list(C.MOBS.keys())        # index sent to the client
-PROJ_KINDS = ["arrow", "fire", "orb", "boss"]
+PROJ_KINDS = ["arrow", "fire", "orb", "boss", "axe", "ice", "blade", "boom", "bullet", "ice_p"]
 TAU = math.tau
 
 
@@ -51,14 +51,14 @@ class Player:
         self.a = 0.0
         self.ax, self.ay = self.x, self.y
         self.firing = False
-        self.dash_seq = self.sk_seq = None
+        self.dash_seq = self.sk_seq = self.sk2_seq = None
         # timers
-        self.atk_cd = self.dash_cd = self.sk_cd = 0.0
+        self.atk_cd = self.dash_cd = self.sk_cd = self.sk2_cd = 0.0
         self.dash_t = 0.0
         self.dash_dir = (1.0, 0.0)
         self.invuln = 0.0
         self.whirl_t = self.whirl_acc = 0.0
-        self.fort_t = 0.0
+        self.fort_t = self.gat_t = self.gat_acc = self.rage_t = self.haste_t = self.slow_t = 0.0
         self.dead = False
         self.dead_t = 0.0
         self.hurt_t = 0.0
@@ -77,6 +77,8 @@ class Player:
         self.pick_t = 0.0
         self.revive_used = False
         self.zap_t, self.nova_t, self.thorn_cd = 1.0, C.NOVA["every"], 0.0
+        self.blade_t, self.boom_t, self.star_t, self.poison_t = 1.2, 1.5, 1.8, 0.2
+        self.shield_t, self.shield_up = 0.0, False
         self.orbit_hits = {}
         self.recompute()
 
@@ -98,8 +100,9 @@ class Player:
         self.reset_level()
         self.hp = self.mhp
         self.dead = False
-        self.atk_cd = self.dash_cd = self.sk_cd = 0.0
-        self.whirl_t = self.fort_t = 0.0
+        self.atk_cd = self.dash_cd = self.sk_cd = self.sk2_cd = 0.0
+        self.dash_t = self.hurt_t = 0.0
+        self.whirl_t = self.fort_t = self.gat_t = self.rage_t = self.haste_t = self.slow_t = 0.0
         self.x = C.ARENA_W / 2 + random.uniform(-150, 150)
         self.y = C.ARENA_H / 2 + random.uniform(-100, 100)
         self.invuln = 1.5
@@ -159,6 +162,7 @@ class Game:
         self.paused = False
         self.magnet_pull = None   # player who grabbed a magnet core, gems & coins fly to them
         self.victory_t = None     # counts down after the boss dies
+        self.cine = None          # current cinematic: boss intro / boss down
         self.chest = None
         self.gem_count = 0
         self.shake = 0.0
@@ -210,7 +214,7 @@ class Game:
 
     def update(self, dt):
         """Advance the simulation. Returns a list of finished-match results, or None."""
-        if self.phase in ("countdown", "playing") and not self.players:
+        if self.phase in ("countdown", "playing", "results") and not self.players:
             self.phase, self.timer = "idle", 0.0
             self.reset_world()
             return None
@@ -236,6 +240,20 @@ class Game:
                 return None
             self.elapsed += dt
             self.timer = self.elapsed
+            # cinematics: boss intro freezes the match, boss death plays in slow motion
+            if self.cine:
+                c = self.cine
+                c["t"] += dt
+                done = c["t"] >= c["T"]
+                if c["k"] == "in":
+                    self.elapsed -= dt
+                    self.timer = self.elapsed
+                    if done:
+                        self.cine = None
+                    return None
+                dt *= C.BOSS_DOWN_SLOWMO
+                if done:
+                    self.cine = None
             self.step(dt)
             if self.victory_t is not None:
                 self.update_chest(dt)
@@ -320,7 +338,8 @@ class Game:
             elif self.elapsed < C.WARMUP_TIME:
                 group = random.randint(1, 2)
             else:
-                group = random.randint(1, 3) + (1 if self.elapsed > 90 else 0)
+                base = 1 + int(self.elapsed / C.GROUP_GROWTH)
+                group = min(C.GROUP_MAX, random.randint(max(1, base - 1), base + 1))
             if kind == "orc":
                 group = 1
             for _ in range(group):
@@ -338,6 +357,7 @@ class Game:
         m.boss = Boss(self.level)
         self.mobs.append(m)
         self.boss_spawned = self.boss_alive = True
+        self.cine = dict(k="in", t=0.0, T=C.BOSS_INTRO_TIME, x=m.x, y=m.y)
         self.fx.append(dict(k="banner", text=f"⚠ {bd['name']} xuất hiện!", boss=1))
         self.shake = 0.6
 
@@ -350,13 +370,13 @@ class Game:
             vx, vy = p.dash_dir[0] * p.speed * C.DASH["mult"], p.dash_dir[1] * p.speed * C.DASH["mult"]
         else:
             nx, ny = norm(p.mx, p.my)
-            sp = p.speed * (0.75 if p.fort_t > 0 else 1)
+            sp = p.speed * (0.75 if p.fort_t > 0 else 1) * (1.35 if p.haste_t > 0 else 1) * (0.6 if p.slow_t > 0 else 1)
             vx, vy = nx * sp, ny * sp
         p.x = clamp(p.x + vx * dt, C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
         p.y = clamp(p.y + vy * dt, C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
 
     def update_player(self, p, dt):
-        for t in ("atk_cd", "dash_cd", "sk_cd", "invuln", "fort_t", "hurt_t"):
+        for t in ("atk_cd", "dash_cd", "sk_cd", "sk2_cd", "invuln", "fort_t", "hurt_t", "rage_t", "haste_t", "slow_t"):
             setattr(p, t, max(0.0, getattr(p, t) - dt))
         if p.dead:
             p.dead_t -= dt
@@ -376,6 +396,18 @@ class Game:
                     if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
                         dx, dy = norm(m.x - p.x, m.y - p.y)
                         self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * 40, dy * 40))
+        # gatling skill ticks (gunner)
+        if p.gat_t > 0:
+            sk = p.d["skill"]
+            p.gat_t -= dt
+            p.gat_acc += dt
+            while p.gat_acc >= sk["tick"]:
+                p.gat_acc -= sk["tick"]
+                a = p.a + random.uniform(-0.14, 0.14)
+                ca, sa = math.cos(a), math.sin(a)
+                self.proj.append(dict(id=self.new_id(), k="bullet", x=p.x + ca * 20, y=p.y + sa * 20,
+                                      vx=ca * sk["speed"], vy=sa * sk["speed"], life=0.8, r=7,
+                                      dmg=p.atk * sk["mult"], owner=p, pierce=1, hit=set(), splash=0, a=a))
         if p.firing and p.atk_cd <= 0:
             self.attack(p)
 
@@ -407,6 +439,17 @@ class Game:
             return
         self.skill(p)
 
+    def press_skill2(self, p, seq):
+        if p.sk2_seq is None:
+            p.sk2_seq = seq
+            return
+        if seq == p.sk2_seq:
+            return
+        p.sk2_seq = seq
+        if p.dead or p.sk2_cd > 0 or self.paused or self.phase != "playing":
+            return
+        self.skill2(p)
+
     def respawn(self, p):
         p.dead = False
         p.hp = p.mhp
@@ -421,6 +464,13 @@ class Game:
 
     def hurt_player(self, p, dmg):
         if p.dead or p.invuln > 0 or p.dash_t > 0 or self.phase != "playing":
+            return False
+        if p.shield_up:
+            p.shield_up = False
+            lv = p.ups.get("shield", 1)
+            p.shield_t = C.SHIELD_CD[min(len(C.SHIELD_CD) - 1, max(0, lv - 1))]
+            p.invuln = 0.5
+            self.fx.append(dict(k="shieldbreak", id=p.id, x=int(p.x), y=int(p.y)))
             return False
         if p.fort_t > 0:
             blocked = dmg * p.d["skill"]["reduce"]
@@ -449,13 +499,14 @@ class Game:
             p.deaths += 1
             lost = p.gold * C.DEATH_GOLD_LOSS
             p.gold -= lost
-            p.whirl_t = p.fort_t = 0
+            p.whirl_t = p.fort_t = p.gat_t = p.rage_t = 0
             self.fx.append(dict(k="pdie", id=p.id, x=int(p.x), y=int(p.y), lost=int(lost)))
         return True
 
     def attack(self, p):
         at = p.d["attack"]
-        p.atk_cd = at["cd"] / p.aspd
+        rage = 1.55 if p.rage_t > 0 else 1.0
+        p.atk_cd = at["cd"] / (p.aspd * rage)
         self.fx.append(dict(k="atk", id=p.id, a=round(p.a, 2)))
         self.attack_once(p, p.a)
         lv = p.ups.get("double", 0)
@@ -465,6 +516,7 @@ class Game:
 
     def attack_once(self, p, a):
         at = p.d["attack"]
+        rage = 1.55 if p.rage_t > 0 else 1.0
         ca, sa = math.cos(a), math.sin(a)
         if at["type"] == "melee":
             half = math.radians(at["arc"]) / 2
@@ -474,12 +526,12 @@ class Game:
                 dx, dy = m.x - p.x, m.y - p.y
                 dist = math.hypot(dx, dy)
                 if dist < at["range"] + m.r and (dist < m.r + C.PLAYER_RADIUS or ang_diff(math.atan2(dy, dx), a) <= half):
-                    self.hurt_mob(m, p.atk * at["mult"], p, knock=(ca * at["knock"], sa * at["knock"]))
+                    self.hurt_mob(m, p.atk * at["mult"] * rage, p, knock=(ca * at["knock"], sa * at["knock"]))
         else:
             self.proj.append(dict(id=self.new_id(), k=at["proj"], x=p.x + ca * 20, y=p.y + sa * 20,
                                   vx=ca * at["speed"], vy=sa * at["speed"], life=at["life"], r=at["radius"],
-                                  dmg=p.atk * at["mult"], owner=p, pierce=at.get("pierce", 0), hit=set(),
-                                  splash=at.get("splash", 0), a=a))
+                                  dmg=p.atk * at["mult"] * rage, owner=p, pierce=at.get("pierce", 0), hit=set(),
+                                  splash=at.get("splash", 0), slow=at.get("slow", 0), a=a))
 
     # ------------------------------------------------------------ levels & upgrades
     def gain_xp(self, p, amount):
@@ -521,6 +573,9 @@ class Game:
             p.recompute()
             if k == "hp" and not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * 0.3)
+            if k == "shield":
+                p.shield_up = True
+                p.shield_t = 0.0
         self.fx.append(dict(k="pick", id=p.id, u=k))
 
     def update_specials(self, p, dt):
@@ -568,6 +623,55 @@ class Game:
                         m.slow = C.NOVA["slow"]
                         self.hurt_mob(m, p.atk * C.NOVA["mult"][lv - 1], p)
                 self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=r))
+        # ---- 5 new upgrade skills ----
+        lv = u.get("blade", 0)
+        if lv:
+            p.blade_t -= dt
+            if p.blade_t <= 0:
+                p.blade_t = C.BLADE["every"][lv - 1]
+                tgt = min((m for m in self.mobs if not m.dead), key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
+                base_a = math.atan2(tgt.y - p.y, tgt.x - p.x) if tgt else p.a
+                cnt = C.BLADE["count"][lv - 1]
+                for i in range(cnt):
+                    a = base_a + (i - (cnt - 1) / 2) * 0.28
+                    self.proj.append(dict(id=self.new_id(), k="blade", x=p.x, y=p.y, vx=math.cos(a) * C.BLADE["speed"],
+                                          vy=math.sin(a) * C.BLADE["speed"], life=C.BLADE["life"], r=16,
+                                          dmg=p.atk * C.BLADE["mult"], owner=p, pierce=6, hit=set(), splash=0, a=a))
+        lv = u.get("boom", 0)
+        if lv:
+            p.boom_t -= dt
+            if p.boom_t <= 0:
+                p.boom_t = C.BOOMERANG["every"][lv - 1]
+                tgt = min((m for m in self.mobs if not m.dead), key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
+                base_a = math.atan2(tgt.y - p.y, tgt.x - p.x) if tgt else p.a
+                cnt = C.BOOMERANG["count"][lv - 1]
+                for i in range(cnt):
+                    a = base_a + i * TAU / cnt
+                    self.proj.append(dict(id=self.new_id(), k="boom", x=p.x, y=p.y, vx=math.cos(a) * C.BOOMERANG["speed"],
+                                          vy=math.sin(a) * C.BOOMERANG["speed"], life=C.BOOMERANG["life"], T=C.BOOMERANG["life"],
+                                          r=14, dmg=p.atk * C.BOOMERANG["mult"], owner=p, pierce=20, hit=set(), splash=0, ret=True, a=a))
+        lv = u.get("star", 0)
+        if lv:
+            p.star_t -= dt
+            if p.star_t <= 0:
+                p.star_t = C.STAR["every"][lv - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 520]
+                for m in random.sample(near, min(len(near), C.STAR["count"][lv - 1])):
+                    self.zones.append(dict(k=1, x=m.x, y=m.y, r=C.STAR["radius"], t=C.STAR["delay"], T=C.STAR["delay"],
+                                           dmg=p.atk * C.STAR["mult"], owner=p))
+        lv = u.get("poison", 0)
+        if lv:
+            p.poison_t -= dt
+            if p.poison_t <= 0 and (abs(p.mx) > 0.1 or abs(p.my) > 0.1):
+                p.poison_t = C.POISON["every"]
+                self.zones.append(dict(k=2, x=p.x, y=p.y, r=C.POISON["radius"][lv - 1], t=C.POISON["dur"][lv - 1],
+                                       T=C.POISON["dur"][lv - 1], acc=0.0, tick=C.POISON["tick"],
+                                       dmg=p.atk * C.POISON["mult"][lv - 1], owner=p))
+        lv = u.get("shield", 0)
+        if lv and not p.shield_up:
+            p.shield_t -= dt
+            if p.shield_t <= 0:
+                p.shield_up = True
 
     def aim_point(self, p, reach):
         dx, dy = p.ax - p.x, p.ay - p.y
@@ -627,6 +731,94 @@ class Game:
                 if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
                     m.stun = max(m.stun, sk["stun"] * (0.25 if m.boss else 1))
                     self.hurt_mob(m, p.atk * sk["mult"], p)
+        elif t == "gatling":
+            p.gat_t, p.gat_acc = sk["dur"], sk["tick"]
+        elif t == "leap":
+            ca, sa = math.cos(p.a), math.sin(p.a)
+            p.x = clamp(p.x + ca * sk["dist"], C.PLAYER_RADIUS, C.ARENA_W - C.PLAYER_RADIUS)
+            p.y = clamp(p.y + sa * sk["dist"], C.PLAYER_RADIUS, C.ARENA_H - C.PLAYER_RADIUS)
+            p.invuln = max(p.invuln, 0.35)
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    dx, dy = norm(m.x - p.x, m.y - p.y)
+                    m.stun = max(m.stun, sk["stun"] * (0.25 if m.boss else 1))
+                    self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * 160, dy * 160))
+            ev.update(x=int(p.x), y=int(p.y))
+            self.fx.append(dict(k="boom", x=int(p.x), y=int(p.y), r=sk["radius"], big=1))
+            self.shake = max(self.shake, 0.25)
+        elif t == "blizzard":
+            x, y = self.aim_point(p, sk["reach"])
+            self.zones.append(dict(k=4, x=x, y=y, r=sk["radius"], t=sk["dur"], T=sk["dur"], acc=0.0,
+                                   tick=sk["tick"], dmg=p.atk * sk["mult"], owner=p))
+            ev.update(x=int(x), y=int(y))
+        self.fx.append(ev)
+
+    def skill2(self, p):
+        sk = p.d["skill2"]
+        p.sk2_cd = sk["cd"] * p.cdr
+        t = sk["type"]
+        ev = dict(k="sk", id=p.id, s=t, x=int(p.x), y=int(p.y))
+        if t == "wave":
+            n = sk["count"]
+            for i in range(n):
+                a = p.a + (i - (n - 1) / 2) * sk["spread"]
+                self.proj.append(dict(id=self.new_id(), k="blade", x=p.x, y=p.y, vx=math.cos(a) * sk["speed"],
+                                      vy=math.sin(a) * sk["speed"], life=sk["life"], r=16, dmg=p.atk * sk["mult"],
+                                      owner=p, pierce=8, hit=set(), splash=0, a=a))
+        elif t == "quake":
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    dx, dy = norm(m.x - p.x, m.y - p.y)
+                    m.stun = max(m.stun, sk["stun"] * (0.25 if m.boss else 1))
+                    self.hurt_mob(m, p.atk * sk["mult"], p, knock=(dx * sk["knock"], dy * sk["knock"]))
+            self.fx.append(dict(k="slam", x=int(p.x), y=int(p.y), r=sk["radius"]))
+            self.shake = max(self.shake, 0.28)
+        elif t == "volley":
+            n = sk["count"]
+            for i in range(n):
+                a = p.a + (i - (n - 1) / 2) * (sk["spread"] / max(1, n - 1))
+                self.proj.append(dict(id=self.new_id(), k="arrow", x=p.x, y=p.y, vx=math.cos(a) * sk["speed"],
+                                      vy=math.sin(a) * sk["speed"], life=sk["life"], r=9, dmg=p.atk * sk["mult"],
+                                      owner=p, pierce=2, hit=set(), splash=0, a=a))
+        elif t == "firering":
+            n = sk["count"]
+            for i in range(n):
+                a = p.a + i * TAU / n
+                self.proj.append(dict(id=self.new_id(), k="fire", x=p.x, y=p.y, vx=math.cos(a) * sk["speed"],
+                                      vy=math.sin(a) * sk["speed"], life=sk["life"], r=10, dmg=p.atk * sk["mult"],
+                                      owner=p, pierce=0, hit=set(), splash=sk["splash"], a=a))
+        elif t == "shuriken":
+            n = sk["count"]
+            p.haste_t = max(p.haste_t, sk["dur"])
+            for i in range(n):
+                a = p.a + i * TAU / n
+                self.proj.append(dict(id=self.new_id(), k="boom", x=p.x, y=p.y, vx=math.cos(a) * sk["speed"],
+                                      vy=math.sin(a) * sk["speed"], life=0.75, T=0.75, r=12, dmg=p.atk * sk["mult"],
+                                      owner=p, pierce=4, hit=set(), splash=0, crit=True, a=a))
+        elif t == "aegis":
+            for q in self.players.values():
+                if not q.dead and math.hypot(q.x - p.x, q.y - p.y) < sk["radius"]:
+                    q.invuln = max(q.invuln, sk["dur"])
+                    q.haste_t = max(q.haste_t, sk["dur"] + 1.5)
+                    q.shield_up = True
+            self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=sk["radius"]))
+        elif t == "mine":
+            self.zones.append(dict(k=1, x=p.x, y=p.y, r=sk["radius"], t=sk["delay"], T=sk["delay"],
+                                   dmg=p.atk * sk["mult"], owner=p))
+        elif t == "rage":
+            p.rage_t = max(p.rage_t, sk["dur"])
+            amt = min(p.mhp - p.hp, p.mhp * sk["heal"])
+            p.hp += amt
+            if amt > 0:
+                self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+            self.fx.append(dict(k="roar", x=int(p.x), y=int(p.y)))
+        elif t == "freeze":
+            for m in self.mobs:
+                if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < sk["radius"] + m.r:
+                    m.stun = max(m.stun, sk["stun"] * (0.3 if m.boss else 1))
+                    m.slow = max(m.slow, 4.0)
+                    self.hurt_mob(m, p.atk * sk["mult"], p)
+            self.fx.append(dict(k="nova", x=int(p.x), y=int(p.y), r=sk["radius"]))
         self.fx.append(ev)
 
     # ------------------------------------------------------------ damage & loot
@@ -687,6 +879,7 @@ class Game:
     # ------------------------------------------------------------ victory chest
     def start_victory(self, boss):
         self.victory_t = C.VICTORY_TIME
+        self.cine = dict(k="down", t=0.0, T=C.BOSS_DOWN_TIME, x=boss.x, y=boss.y)
         self.chest = dict(x=clamp(boss.x, 60, C.ARENA_W - 60), y=clamp(boss.y + 20, 60, C.ARENA_H - 60), open=False, t=0.0)
         for o in self.mobs:                      # the boss's minions flee in a puff of smoke
             if not o.dead and o is not boss:
@@ -724,6 +917,15 @@ class Game:
     def update_proj(self, dt):
         keep = []
         for pr in self.proj:
+            if pr.get("ret") and pr["owner"] and pr["life"] < pr["T"] * 0.55:
+                o = pr["owner"]
+                dx, dy = norm(o.x - pr["x"], o.y - pr["y"])
+                sp = math.hypot(pr["vx"], pr["vy"]) or 480
+                pr["vx"] += (dx * sp - pr["vx"]) * min(1, dt * 6)
+                pr["vy"] += (dy * sp - pr["vy"]) * min(1, dt * 6)
+                if pr.get("half") is None:
+                    pr["half"] = True
+                    pr["hit"].clear()   # hit again on the way back!
             pr["x"] += pr["vx"] * dt
             pr["y"] += pr["vy"] * dt
             pr["life"] -= dt
@@ -732,6 +934,8 @@ class Game:
                 for p in self.players.values():
                     if not p.dead and math.hypot(p.x - pr["x"], p.y - pr["y"]) < C.PLAYER_RADIUS + pr["r"]:
                         if self.hurt_player(p, pr["dmg"]):
+                            if pr.get("slow"):
+                                p.slow_t = max(p.slow_t, pr["slow"])
                             alive = False
                             break
             elif alive:
@@ -741,6 +945,8 @@ class Game:
                         continue
                     if math.hypot(m.x - pr["x"], m.y - pr["y"]) < m.r + pr["r"]:
                         pr["hit"].add(m.id)
+                        if pr.get("slow"):
+                            m.slow = max(m.slow, pr["slow"])
                         if pr["splash"]:
                             for o in self.mobs:
                                 if not o.dead and math.hypot(o.x - pr["x"], o.y - pr["y"]) < pr["splash"] + o.r:
@@ -748,7 +954,7 @@ class Game:
                                     self.hurt_mob(o, pr["dmg"], owner, knock=(dx * 50, dy * 50))
                             self.fx.append(dict(k="boom", x=int(pr["x"]), y=int(pr["y"]), r=pr["splash"]))
                         else:
-                            self.hurt_mob(m, pr["dmg"], owner, knock=(pr["vx"] * 0.05, pr["vy"] * 0.05))
+                            self.hurt_mob(m, pr["dmg"], owner, knock=(pr["vx"] * 0.05, pr["vy"] * 0.05), crit=bool(pr.get("crit")))
                         if pr["pierce"] <= 0:
                             alive = False
                             break
@@ -762,21 +968,31 @@ class Game:
         for z in self.zones:
             z["t"] -= dt
             owner = z["owner"]
-            if z["k"] == 0:
+            if z["k"] in (0, 2, 4):        # archer rain / player poison / cryo blizzard
                 z["acc"] += dt
                 while z["acc"] >= z["tick"]:
                     z["acc"] -= z["tick"]
                     for m in self.mobs:
                         if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
+                            if z["k"] in (2, 4):
+                                m.slow = max(m.slow, 1.2)
                             self.hurt_mob(m, z["dmg"], owner)
-            elif z["t"] <= 0:
+            elif z["k"] == 3:              # boss slime puddle (hurts & slows players)
+                z["acc"] += dt
+                while z["acc"] >= z["tick"]:
+                    z["acc"] -= z["tick"]
+                    for p in self.players.values():
+                        if not p.dead and math.hypot(p.x - z["x"], p.y - z["y"]) < z["r"]:
+                            p.slow_t = max(p.slow_t, 1.0)
+                            self.hurt_player(p, z["dmg"])
+            elif z["t"] <= 0:              # k=1 meteor / star / mine
                 for m in self.mobs:
                     if not m.dead and math.hypot(m.x - z["x"], m.y - z["y"]) < z["r"] + m.r:
                         dx, dy = norm(m.x - z["x"], m.y - z["y"])
                         self.hurt_mob(m, z["dmg"], owner, knock=(dx * 150, dy * 150))
                 self.fx.append(dict(k="boom", x=int(z["x"]), y=int(z["y"]), r=z["r"], big=1))
                 self.shake = max(self.shake, 0.25)
-            if z["t"] > 0 and owner.id in self.players:
+            if z["t"] > 0 and (owner is None or owner.id in self.players):
                 keep.append(z)
         self.zones = keep
 
@@ -857,9 +1073,9 @@ class Game:
                             m.atk_cd = C.MOB_ATTACK_CD
                         break
 
-    def boss_bullet(self, m, a, sp, dmg, life):
-        self.proj.append(dict(id=self.new_id(), k="boss", x=m.x, y=m.y, vx=math.cos(a) * sp, vy=math.sin(a) * sp,
-                              life=life, r=12, dmg=dmg, owner=None, pierce=0, hit=set(), splash=0, a=a))
+    def boss_bullet(self, m, a, sp, dmg, life, k="boss", r=12, slow=0):
+        self.proj.append(dict(id=self.new_id(), k=k, x=m.x, y=m.y, vx=math.cos(a) * sp, vy=math.sin(a) * sp,
+                              life=life, r=r, dmg=dmg, owner=None, pierce=0, hit=set(), splash=0, slow=slow, a=a))
 
     def update_boss(self, m, dt):
         B, b, bd = C.BOSS, m.boss, self.bdef
@@ -878,15 +1094,55 @@ class Game:
             if b.atk_t <= 0 and tgt:
                 b.atk_t = bd["attack_every"] * (0.65 if rage else 1)
                 choices = list(bd["attacks"])
-                weights = [bd["attacks"][k] * (0 if k == "summon" and len(self.mobs) > 80 else 1) for k in choices]
+                weights = [bd["attacks"][k] * (0 if k == "summon" and len(self.mobs) > 90 else 1) for k in choices]
                 atk = random.choices(choices, weights=weights)[0]
-                if atk == "slam":
-                    s = B["slam"]
-                    spots = [(tgt.x, tgt.y)]
-                    if rage:
-                        spots += [(tgt.x + random.uniform(-220, 220), tgt.y + random.uniform(-220, 220)) for _ in range(2)]
-                    for (x, y) in spots:
-                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=s["delay"], T=s["delay"], dmg=s["dmg"] * m.dmg, src=m))
+                if atk == "bounce":        # Boss 1 (Slime King): leaps & slams onto player 2-3 times
+                    s = B["bounce"]
+                    b.state, b.hops, b.t = "bounce", s["hops"] + (1 if rage else 0), 0.0
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "puddle":      # Boss 1 (Slime King): toxic slime pools on the ground
+                    s = B["puddle"]
+                    for i in range(s["count"] + (2 if rage else 0)):
+                        x = clamp(tgt.x + random.uniform(-220, 220), 60, C.ARENA_W - 60)
+                        y = clamp(tgt.y + random.uniform(-220, 220), 60, C.ARENA_H - 60)
+                        self.zones.append(dict(k=3, x=x, y=y, r=s["radius"], t=s["dur"], T=s["dur"], acc=0.0,
+                                               tick=s["tick"], dmg=s["dmg"] * m.dmg, owner=None))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "axe":         # Boss 2 (Goblin Chief): spinning axe fan
+                    s = B["axe"]
+                    base = math.atan2(tgt.y - m.y, tgt.x - m.x)
+                    cnt = s["count"] + (2 if rage else 0)
+                    for i in range(cnt):
+                        a = base + (i - (cnt - 1) / 2) * (s["spread"] / max(1, cnt - 1))
+                        self.boss_bullet(m, a, s["speed"], s["dmg"] * m.dmg, s["life"], k="axe", r=16)
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "bomb":        # Boss 3 (Pumpkin King): exploding pumpkin bombs that scatter orbs
+                    s = B["bomb"]
+                    alive = [p for p in self.players.values() if not p.dead]
+                    for i in range(s["count"] + (2 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        x = clamp(p.x + random.uniform(-180, 180), 50, C.ARENA_W - 50)
+                        y = clamp(p.y + random.uniform(-180, 180), 50, C.ARENA_H - 50)
+                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=s["delay"], T=s["delay"],
+                                              dmg=s["dmg"] * m.dmg, src=m, bomb=s["shards"]))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "breath":      # Boss 4 (Ice Dragon): sweeping cone of slowing frost shards
+                    s = B["breath"]
+                    b.state, b.t, b.acc = "breath", s["time"], 0.0
+                    b.aim = math.atan2(tgt.y - m.y, tgt.x - m.x) - s["spread"] / 2
+                    b.sweep = s["spread"] / s["time"]
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "laser":       # Boss 5 (Demon Lord): telegraphed cross/star chaos lasers
+                    s = B["laser"]
+                    cnt = s["beams"] + (2 if rage else 0)
+                    off = math.atan2(tgt.y - m.y, tgt.x - m.x)
+                    for i in range(cnt):
+                        a = off + i * TAU / cnt
+                        x2 = m.x + math.cos(a) * s["len"]
+                        y2 = m.y + math.sin(a) * s["len"]
+                        self.tele.append(dict(k=2, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"],
+                                              t=s["delay"], T=s["delay"], dmg=s["dmg"] * m.dmg, src=m))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
                 elif atk == "barrage":
                     s = B["barrage"]
                     alive = [p for p in self.players.values() if not p.dead]
@@ -908,10 +1164,11 @@ class Game:
                     self.tele.append(dict(k=1, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"], t=s["delay"], T=s["delay"], src=m))
                 elif atk == "ring":
                     s = B["ring"]
+                    bk = "ice" if bd["key"] == "dragon" else "boss"
                     for ri in range(2 if rage else 1):
                         off = random.uniform(0, TAU)
                         for i in range(s["count"]):
-                            self.boss_bullet(m, off + i * TAU / s["count"], s["speed"] * (1 - 0.25 * ri), s["dmg"] * m.dmg, s["life"])
+                            self.boss_bullet(m, off + i * TAU / s["count"], s["speed"] * (1 - 0.25 * ri), s["dmg"] * m.dmg, s["life"], k=bk)
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
                 elif atk == "spiral":
                     b.state, b.t, b.acc = "spiral", B["spiral"]["time"], 0.0
@@ -925,15 +1182,44 @@ class Game:
                         self.mobs.append(Mob(self.new_id(), bd["summon"], clamp(m.x + math.cos(a) * 110, 30, C.ARENA_W - 30),
                                              clamp(m.y + math.sin(a) * 110, 30, C.ARENA_H - 30), hp, dmg))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+        elif b.state == "bounce":
+            s = B["bounce"]
+            b.t -= dt
+            if b.t <= 0:
+                if b.hops > 0 and tgt:
+                    b.hops -= 1
+                    b.t = s["delay"] + 0.15
+                    dx, dy = tgt.x - m.x, tgt.y - m.y
+                    d = math.hypot(dx, dy)
+                    step = min(d, 300)
+                    tx = clamp(m.x + (dx / d * step if d > 1 else 0), m.r, C.ARENA_W - m.r)
+                    ty = clamp(m.y + (dy / d * step if d > 1 else 0), m.r, C.ARENA_H - m.r)
+                    self.tele.append(dict(k=0, x=tx, y=ty, r=s["radius"], t=s["delay"], T=s["delay"],
+                                          dmg=s["dmg"] * m.dmg, src=m, hop=True))
+                else:
+                    b.state = "move"
+        elif b.state == "breath":
+            s = B["breath"]
+            b.t -= dt
+            b.acc += dt
+            b.aim += b.sweep * dt
+            while b.acc >= s["every"]:
+                b.acc -= s["every"]
+                for off in (-0.12, 0, 0.12):
+                    self.boss_bullet(m, b.aim + off, s["speed"], s["dmg"] * m.dmg, s["life"], k="ice", r=11, slow=1.5)
+            if b.t <= 0:
+                b.state = "move"
         elif b.state == "spiral":
             s = B["spiral"]
+            bk = "ice" if bd["key"] == "dragon" else "boss"
             b.t -= dt
             b.acc += dt
             while b.acc >= s["every"]:
                 b.acc -= s["every"]
                 b.spin += 0.23 * (1.3 if rage else 1)
-                for k in range(s["arms"] + (1 if rage else 0)):
-                    self.boss_bullet(m, b.spin + k * TAU / (s["arms"] + (1 if rage else 0)), s["speed"], s["dmg"] * m.dmg, s["life"])
+                arms = s["arms"] + (1 if rage else 0)
+                for k in range(arms):
+                    self.boss_bullet(m, b.spin + k * TAU / arms, s["speed"], s["dmg"] * m.dmg, s["life"], k=bk, slow=1.0 if bk == "ice" else 0)
             if b.t <= 0:
                 b.state = "move"
         elif b.state == "windup":
@@ -970,11 +1256,26 @@ class Game:
                 continue
             if t["t"] <= 0:
                 if t["k"] == 0:
+                    if t.get("hop"):
+                        t["src"].x, t["src"].y = t["x"], t["y"]
                     for p in self.players.values():
                         if not p.dead and math.hypot(p.x - t["x"], p.y - t["y"]) < t["r"] + C.PLAYER_RADIUS * 0.5:
                             self.hurt_player(p, t["dmg"])
+                    if t.get("bomb"):
+                        n = t["bomb"]
+                        for i in range(n):
+                            a = i * TAU / n + 0.3
+                            self.proj.append(dict(id=self.new_id(), k="boss", x=t["x"], y=t["y"], vx=math.cos(a) * 260,
+                                                  vy=math.sin(a) * 260, life=1.8, r=10, dmg=t["dmg"] * 0.45, owner=None,
+                                                  pierce=0, hit=set(), splash=0, a=a))
                     self.fx.append(dict(k="slam", x=int(t["x"]), y=int(t["y"]), r=t["r"]))
                     self.shake = max(self.shake, 0.3)
+                elif t["k"] == 2:          # Demon Lord laser beam
+                    for p in self.players.values():
+                        if not p.dead and seg_dist(p.x, p.y, t["x"], t["y"], t["x2"], t["y2"]) < t["w"] / 2 + C.PLAYER_RADIUS:
+                            self.hurt_player(p, t["dmg"])
+                    self.fx.append(dict(k="laser", x1=int(t["x"]), y1=int(t["y"]), x2=int(t["x2"]), y2=int(t["y2"]), w=t["w"]))
+                    self.shake = max(self.shake, 0.35)
                 continue
             keep.append(t)
         self.tele = keep
@@ -1038,7 +1339,8 @@ class Game:
         players = []
         for p in self.players.values():
             flags = (1 if p.dash_t > 0 else 0) | (2 if p.invuln > 0 else 0) | (4 if p.whirl_t > 0 else 0) \
-                | (8 if p.fort_t > 0 else 0) | (16 if p.hurt_t > 0 else 0)
+                | (8 if p.fort_t > 0 else 0) | (16 if p.hurt_t > 0 else 0) \
+                | (32 if p.shield_up else 0) | (64 if p.rage_t > 0 else 0)
             players.append(dict(i=p.id, n=p.name, c=p.char, h=p.hair, x=int(p.x), y=int(p.y), hp=int(math.ceil(p.hp)),
                                 mhp=int(p.mhp), a=round(p.a, 2), d=1 if p.dead else 0, rt=round(p.dead_t, 1),
                                 f=flags, s=int(p.score), g=int(p.gold), w=p.look[0], ar=p.look[1],
@@ -1046,7 +1348,8 @@ class Game:
                                 np=len(p.pending), u=p.ups,
                                 cd=[round(p.atk_cd * p.aspd / p.d["attack"]["cd"], 2),
                                     round(p.dash_cd / (p.d["dash_cd"] * p.cdr), 2),
-                                    round(p.sk_cd / (p.d["skill"]["cd"] * p.cdr), 2), round(p.sk_cd, 1)]))
+                                    round(p.sk_cd / (p.d["skill"]["cd"] * p.cdr), 2), round(p.sk_cd, 1),
+                                    round(p.sk2_cd / (p.d["skill2"]["cd"] * p.cdr), 2), round(p.sk2_cd, 1)]))
         mobs, boss = [], None
         for m in self.mobs:
             if m.dead:
@@ -1061,6 +1364,7 @@ class Game:
             t="s", ph=self.phase, tm=round(self.timer, 1), el=round(self.elapsed, 1), sh=round(self.shake, 2),
             p=players, m=mobs, b=boss, lv=self.level, won=1 if (self.won or self.victory_t is not None) else 0,
             ch=[int(self.chest["x"]), int(self.chest["y"]), 1 if self.chest["open"] else 0, round(self.chest["t"], 2)] if self.chest else None,
+            cn=[self.cine["k"], round(self.cine["t"], 2), self.cine["T"], int(self.cine["x"]), int(self.cine["y"])] if self.cine else None,
             bs=None if self.boss_spawned else round(self.bdef["spawn_at"] - self.elapsed, 1),
             pz=[[p.name, round(C.PICK_TIMEOUT - p.pick_t)] for p in self.players.values() if p.pending] if self.paused else [],
             pr=[[pr["id"], PROJ_KINDS.index(pr["k"]), int(pr["x"]), int(pr["y"]), round(pr["a"], 2)] for pr in self.proj],

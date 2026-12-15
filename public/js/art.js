@@ -9,7 +9,10 @@ ART.CHAR_STYLE = {
   archer:   { outfit: '#46b96a', outfit2: '#2e8a4a', trim: '#a0522d', eye: '#2e8a4a', hair: '#8ce99a' },
   mage:     { outfit: '#8a4dff', outfit2: '#5f2dc9', trim: '#ffd166', eye: '#7b2ff7', hair: '#b388ff' },
   assassin: { outfit: '#3a3350', outfit2: '#241f33', trim: '#ff4d6d', eye: '#ff4d6d', hair: '#495057' },
-  priest:   { outfit: '#fdfdff', outfit2: '#dfe4f2', trim: '#ffcf56', eye: '#e64980', hair: '#ff8fab' },
+  priest:    { outfit: '#fdfdff', outfit2: '#dfe4f2', trim: '#ffcf56', eye: '#e64980', hair: '#ff8fab' },
+  gunner:    { outfit: '#ff922b', outfit2: '#d9480f', trim: '#2b2d42', eye: '#1c7ed6', hair: '#ffd166' },
+  berserker: { outfit: '#e03131', outfit2: '#862e2e', trim: '#f8f9fa', eye: '#ff922b', hair: '#495057' },
+  cryo:      { outfit: '#3bc9db', outfit2: '#1098ad', trim: '#e7f5ff', eye: '#1c7ed6', hair: '#a5d8ff' },
 };
 ART.RARITY = ['#a7b1bf', '#4fa8ff', '#b46bff', '#ffb52e', '#ff4f8b'];
 ART.SKIN = '#ffe3cc';
@@ -90,6 +93,25 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 3 : 7.5, a = i * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
     ctx.closePath(); ctx.fill(); ctx.restore();
+  } else if (char === 'gunner') {
+    for (const off of [-5, 5]) {
+      ctx.save(); ctx.translate(0, off);
+      ctx.fillStyle = '#343a40'; rr(ctx, -2, -2.5, 18, 5, 2); ctx.fill();
+      ctx.fillStyle = glow || '#ffd43b'; rr(ctx, 10, -2, 7, 4, 1); ctx.fill();
+      ctx.fillStyle = '#8b5a2b'; rr(ctx, -3, 1, 6, 5, 1.5); ctx.fill();
+      ctx.restore();
+    }
+  } else if (char === 'berserker') {
+    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(30, 0); ctx.stroke();
+    ctx.fillStyle = metal;
+    ctx.beginPath(); ctx.moveTo(18, -3); ctx.quadraticCurveTo(28, -18, 36, -12); ctx.quadraticCurveTo(32, 0, 36, 12); ctx.quadraticCurveTo(28, 18, 18, 3); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(35, -10); ctx.quadraticCurveTo(31, 0, 35, 10); ctx.stroke();
+  } else if (char === 'cryo') {
+    ctx.strokeStyle = '#a5d8ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(28, 0); ctx.stroke();
+    const ic = glow || '#74c0fc';
+    ctx.fillStyle = ic; ctx.shadowColor = ic; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(30, -8); ctx.lineTo(40, 0); ctx.lineTo(30, 8); ctx.lineTo(24, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(31, -2, 2, 0, 7); ctx.fill();
   }
   ctx.restore();
 }
@@ -111,7 +133,7 @@ function drawHairBack(ctx, char, hair) {
   if (char === 'priest') { rr(ctx, -19, -50, 38, 40, 14); ctx.fill(); }
   else if (char === 'archer') {
     ctx.beginPath(); ctx.moveTo(-14, -48); ctx.quadraticCurveTo(-34, -40, -26, -16); ctx.quadraticCurveTo(-22, -28, -10, -40); ctx.fill();
-  } else if (char === 'mage') { rr(ctx, -18, -48, 36, 26, 12); ctx.fill(); }
+  } else if (char === 'mage' || char === 'cryo') { rr(ctx, -18, -48, 36, char === 'cryo' ? 38 : 26, 12); ctx.fill(); }
 }
 
 function drawHairFront(ctx, char, hair, t) {
@@ -165,6 +187,29 @@ function drawHairFront(ctx, char, hair, t) {
     // halo
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 8;
     ctx.beginPath(); ctx.ellipse(0, -68 + Math.sin(t * 3) * 1.5, 13, 4, 0, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+  } else if (char === 'gunner') {
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(0, -42, 18, Math.PI, 0); ctx.lineTo(18, -37);
+    ctx.lineTo(10, -44); ctx.lineTo(4, -37); ctx.lineTo(-4, -44); ctx.lineTo(-12, -37); ctx.lineTo(-18, -37); ctx.closePath(); ctx.fill();
+    // goggles on forehead
+    ctx.fillStyle = '#2b2d42'; rr(ctx, -17, -54, 34, 6, 3); ctx.fill();
+    ctx.fillStyle = '#74c0fc'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(-6, -51, 5.5, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(7, -51, 5.5, 0, 7); ctx.fill(); ctx.stroke();
+  } else if (char === 'berserker') {
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.moveTo(-20, -38); ctx.lineTo(-16, -58); ctx.lineTo(-4, -52); ctx.lineTo(0, -64); ctx.lineTo(6, -52); ctx.lineTo(17, -58); ctx.lineTo(20, -38); ctx.closePath(); ctx.fill();
+    // viking horned headband
+    ctx.fillStyle = '#868e96'; rr(ctx, -18, -51, 36, 6, 2); ctx.fill();
+    ctx.fillStyle = '#fff3bf';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 14, -50); ctx.quadraticCurveTo(s * 28, -54, s * 26, -68); ctx.quadraticCurveTo(s * 20, -58, s * 10, -54); ctx.fill(); }
+  } else if (char === 'cryo') {
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(0, -42, 18.5, Math.PI, 0); ctx.lineTo(18, -36);
+    ctx.quadraticCurveTo(8, -45, 0, -38); ctx.quadraticCurveTo(-8, -45, -18, -36); ctx.closePath(); ctx.fill();
+    // ice crown / crystal tiara
+    ctx.fillStyle = '#e7f5ff'; ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-12, -52); ctx.lineTo(-7, -62); ctx.lineTo(-2, -55); ctx.lineTo(0, -68); ctx.lineTo(2, -55); ctx.lineTo(7, -62); ctx.lineTo(12, -52); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   ctx.fillStyle = hs; // nothing extra, keeps lint quiet
 }
@@ -189,7 +234,7 @@ ART.drawChibi = function (ctx, x, y, s, o) {
     ctx.save();
     ctx.translate(0, -19);
     let a = o.a || 0;
-    if (o.atkT > 0 && (o.char === 'sword' || o.char === 'knight' || o.char === 'assassin')) {
+    if (o.atkT > 0 && (o.char === 'sword' || o.char === 'knight' || o.char === 'assassin' || o.char === 'berserker')) {
       const k = o.char === 'assassin' ? 0.6 : 1.4;
       a += (o.atkT - 0.5) * k * 2 * face * -1;
     }
