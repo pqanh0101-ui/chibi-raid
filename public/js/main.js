@@ -2030,6 +2030,101 @@ const G = (() => {
     ctx.lineWidth = Math.max(2, size / 6); ctx.strokeStyle = 'rgba(30,20,50,.85)'; ctx.strokeText(s, x, y);
     ctx.fillStyle = col; ctx.fillText(s, x, y);
   }
+  const btnPrevCd = [0, 0, 0, 0], btnFlash = [0, 0, 0, 0];
+  function drawSkillOrb(x, y, r, key, subLabel, frac, secs, col, iconKind, idx, held) {
+    // Track ready-flash pop when cooldown finishes
+    const onCd = frac > 0.01;
+    if (btnPrevCd[idx] && !onCd) btnFlash[idx] = 0.5;
+    btnPrevCd[idx] = onCd;
+    if (btnFlash[idx] > 0) btnFlash[idx] = Math.max(0, btnFlash[idx] - 0.016);
+    const fl = btnFlash[idx];
+    const pulse = onCd ? 0 : (Math.sin(now * 5 + idx * 1.4) * 0.5 + 0.5);
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (held) ctx.scale(0.92, 0.92);
+
+    // 1. Ready outer pulsing halo + rotating orbital arc
+    if (!onCd) {
+      ctx.globalAlpha = 0.22 + pulse * 0.18;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(0, 0, r + 5 + pulse * 3, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      const rot = now * 2.4 + idx * 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, r + 4, rot, rot + 1.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r + 4, rot + Math.PI, rot + Math.PI + 1.4); ctx.stroke();
+    }
+    // Ready flash expanding ring!
+    if (fl > 0) {
+      const k = 1 - fl / 0.5;
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = '#fff9db'; ctx.lineWidth = 4 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(0, 0, r + k * 20, 0, 7); ctx.stroke();
+    }
+
+    // 2. Glossy orb body
+    ctx.globalAlpha = 1;
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+    if (onCd) {
+      g.addColorStop(0, '#3a324d'); g.addColorStop(1, '#14111f');
+    } else {
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.28, col); g.addColorStop(1, '#1c1530');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+
+    // 3. Vector emblem inside orb
+    ctx.save();
+    ctx.globalAlpha = onCd ? 0.32 : 0.92;
+    ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = Math.max(1.8, r * 0.09); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const s = r * 0.44;
+    if (iconKind === 0) { // Attack: crossed slash blade
+      ctx.beginPath(); ctx.moveTo(-s, s); ctx.lineTo(s, -s); ctx.moveTo(-s * 0.3, -s * 0.3); ctx.lineTo(s * 0.5, s * 0.5); ctx.stroke();
+    } else if (iconKind === 1) { // Dash: twin wind chevrons
+      ctx.beginPath(); ctx.moveTo(-s * 0.7, -s * 0.6); ctx.lineTo(0, 0); ctx.lineTo(-s * 0.7, s * 0.6);
+      ctx.moveTo(0, -s * 0.6); ctx.lineTo(s * 0.75, 0); ctx.lineTo(0, s * 0.6); ctx.stroke();
+    } else if (iconKind === 2) { // Skill 1: 4-point arcane star
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? s * 0.32 : s * 1.05; if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+    } else { // Skill 2: blazing ultimate crest
+      ctx.beginPath(); ctx.moveTo(0, -s * 1.1); ctx.quadraticCurveTo(s, -s * 0.1, s * 0.5, s * 0.9); ctx.lineTo(0, s * 0.45); ctx.lineTo(-s * 0.5, s * 0.9); ctx.quadraticCurveTo(-s, -s * 0.1, 0, -s * 1.1); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Cooldown pie + glowing progress arc
+    if (onCd) {
+      ctx.fillStyle = 'rgba(8,6,18,.58)';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r - 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - frac)); ctx.stroke();
+    } else {
+      // Top glass specular crescent
+      ctx.fillStyle = 'rgba(255,255,255,.26)';
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.42, r * 0.56, r * 0.24, 0, 0, 7); ctx.fill();
+    }
+
+    // 5. Metallic outer bezel ring
+    ctx.strokeStyle = onCd ? 'rgba(255,255,255,.28)' : '#fff3bf';
+    ctx.lineWidth = onCd ? 2 : 2.8;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+
+    // 6. Countdown number or Keycap badge
+    if (secs && secs > 0) {
+      text(secs.toFixed(1), 0, 6, Math.round(r * 0.55), '#ffe066', 'center');
+    } else if (subLabel) {
+      text(subLabel, 0, r * 0.72, Math.max(9, Math.round(r * 0.26)), '#fff', 'center');
+    }
+    if (key) {
+      ctx.fillStyle = '#181426'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(r * 0.72, -r * 0.72, 9.5, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffe066'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(key, r * 0.72, -r * 0.72 + 3.5);
+    }
+    ctx.restore();
+  }
+
   function drawHUD(p, dt) {
     const C = st.cfg;
     const RW = W, RH = H;                                   // real screen size
@@ -2164,16 +2259,14 @@ const G = (() => {
       text(`${p.hp} / ${p.mhp}`, VW / 2, by + 15, 13, '#fff', 'center');
       const icons = [
         ['J', ch.attack.name, p.cd[0], null, '#74c0fc'],
-        ['K', 'Lướt', p.cd[1], null, '#63e6be'],
-        ['L', ch.skill.name, p.cd[2], p.cd[3], '#ff8fab'],
+        ['K', 'Lướt', p.cd[1], null, '#20c997'],
+        ['L', ch.skill.name, p.cd[2], p.cd[3], '#ff4f8b'],
         ['Q', ch.skill2.name, p.cd[4] || 0, p.cd[5] || 0, '#9775fa'],
       ];
       icons.forEach(([key, name, frac, secs, col], i) => {
         const cx = bx + 62 + i * 130, cy = by + 50;
-        ctx.fillStyle = frac > 0 ? 'rgba(255,255,255,.15)' : col; ctx.beginPath(); ctx.arc(cx - 40, cy, 18, 0, 7); ctx.fill();
-        if (frac > 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.moveTo(cx - 40, cy); ctx.arc(cx - 40, cy, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.fill(); }
-        text(secs && secs > 0 ? secs.toFixed(0) : key, cx - 40, cy + 6, 16, '#fff', 'center');
-        text(name, cx - 16, cy + 5, 11.5, frac > 0 ? '#adb5bd' : '#fff');
+        drawSkillOrb(cx - 40, cy, 20, key, '', frac, secs, col, i, i, false);
+        text(name, cx - 12, cy + 5, 11.5, frac > 0.01 ? '#868e96' : '#fff');
       });
     }
     // minimap (bottom-right on desktop, under the score panel on touch)
@@ -2265,31 +2358,28 @@ const G = (() => {
   function drawTouchControls(p, ch) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const b = btnLayout();
-    // joystick
+    // glossy arcane joystick
     const jx = touch.joy !== null ? touch.ox : 110, jy = touch.joy !== null ? touch.oy : H - 110;
-    ctx.globalAlpha = touch.joy !== null ? 0.55 : 0.28;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(jx, jy, 62, 0, 7); ctx.fill();
-    ctx.globalAlpha = touch.joy !== null ? 0.9 : 0.5;
+    ctx.save();
+    ctx.globalAlpha = touch.joy !== null ? 0.65 : 0.35;
+    ctx.fillStyle = 'rgba(20,24,42,.6)'; ctx.strokeStyle = '#74d9f7'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(jx, jy, 62, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = touch.joy !== null ? 0.95 : 0.6;
     let kx = jx, ky = jy;
     if (touch.joy !== null) {
       const dx = touch.x - touch.ox, dy = touch.y - touch.oy, L = Math.hypot(dx, dy), m = Math.min(L, 50);
       if (L > 0) { kx += dx / L * m; ky += dy / L * m; }
     }
-    ctx.fillStyle = '#5c7cfa'; ctx.beginPath(); ctx.arc(kx, ky, 28, 0, 7); ctx.fill();
-    ctx.globalAlpha = 1;
-    // buttons
-    const btn = (o, label, frac, secs, col, held) => {
-      ctx.globalAlpha = held ? 0.95 : 0.75;
-      ctx.fillStyle = frac > 0 ? 'rgba(60,50,80,.8)' : col; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
-      if (frac > 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, o.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.fill(); }
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.stroke();
-      ctx.globalAlpha = 1;
-      text(secs > 0 ? secs.toFixed(0) : label, o.x, o.y + 5, secs > 0 ? 20 : Math.round(o.r * 0.34), '#fff', 'center');
-    };
-    btn(b.atk, 'ĐÁNH', 0, 0, '#ff6b9d', touch.atk !== null);
-    btn(b.dash, 'Lướt', p.cd[1], 0, '#20c997', false);
-    btn(b.sk, ch.skill.name.split(' ')[0], p.cd[2], p.cd[3], '#845ef7', false);
-    btn(b.sk2, ch.skill2.name.split(' ')[0], p.cd[4] || 0, p.cd[5] || 0, '#339af0', false);
+    const jg = ctx.createRadialGradient(kx - 6, ky - 6, 4, kx, ky, 28);
+    jg.addColorStop(0, '#fff'); jg.addColorStop(0.4, '#74d9f7'); jg.addColorStop(1, '#3b5bdb');
+    ctx.fillStyle = jg; ctx.beginPath(); ctx.arc(kx, ky, 28, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff3bf'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    // glossy anime skill orbs!
+    drawSkillOrb(b.atk.x, b.atk.y, b.atk.r, '', 'ĐÁNH', 0, 0, '#ff4f8b', 0, 0, touch.atk !== null);
+    drawSkillOrb(b.dash.x, b.dash.y, b.dash.r, '', 'LƯỚT', p.cd[1], 0, '#20c997', 1, 1, false);
+    drawSkillOrb(b.sk.x, b.sk.y, b.sk.r, '', ch.skill.name.split(' ')[0], p.cd[2], p.cd[3], '#9775fa', 2, 2, false);
+    drawSkillOrb(b.sk2.x, b.sk2.y, b.sk2.r, '', ch.skill2.name.split(' ')[0], p.cd[4] || 0, p.cd[5] || 0, '#339af0', 3, 3, false);
   }
 
   requestAnimationFrame(frame);
