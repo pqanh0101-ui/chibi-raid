@@ -276,6 +276,17 @@ def handle(c, msg):
         c.send(dict(t="err" if err else "toast", msg=err or res))
         if not err:
             send_profile(c)
+    elif t == "slot_reward":
+        wv = max(0, min(50, int(msg.get("wave", 0))))
+        won = bool(msg.get("won"))
+        gold = min(6000, wv * 140 + (1000 if won else 0))
+        tk = min(10, wv // 5 + (2 if won else 0))
+        if gold > 0:
+            c.acc["gold"] += gold
+            c.acc["tickets"] += tk
+            store.mark()
+            send_profile(c)
+            c.send(dict(t="toast", msg=f"🎰 Slotbound Đợt {wv}: +{gold} vàng" + (f" · +{tk} vé gacha!" if tk else "!")))
 
 
 def leave_match(c):

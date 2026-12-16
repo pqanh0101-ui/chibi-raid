@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -112,6 +112,7 @@
           <button class="mode-btn" data-mode="endless">♾ Vô Tận</button>
           <button class="mode-btn" data-mode="bossrush">👹 Liên Hoàn Boss</button>
           <button class="mode-btn" data-mode="defense">🏰 Thủ Thành</button>
+          <button class="mode-btn" data-mode="slotbound">🎰 Slotbound</button>
         </div>
         <div id="raidBox">
           <div class="boss-sel-title">Chọn boss (20 màn Boss + 5 ★ Màn Đặc Biệt mở sẵn)</div>
@@ -250,6 +251,60 @@
   <button id="brLeaveBtn" class="btn tiny leave">Rời trận</button>
 </div>
 
+<!-- ============ SLOTBOUND MODE (3x3 SLOT DEFENSE) ============ -->
+<div id="slot" class="screen hidden">
+  <div class="slot-layout">
+    <aside class="slot-side">
+      <div class="slot-head">
+        <div class="slot-title">🎰 SLOTBOUND</div>
+        <button id="slotLeaveBtn" class="btn tiny alt">Rời trận</button>
+      </div>
+      <div class="slot-topbar">
+        <span id="slotWave" class="slot-pill">Đợt 1/20</span>
+        <span id="slotGold" class="slot-pill gold">💰 45</span>
+        <span id="slotHearts" class="slot-pill red">♥ 10/10</span>
+        <span id="slotCap" class="slot-pill">👥 0/10</span>
+      </div>
+      <div class="slot-machine">
+        <div id="slotGrid" class="slot-grid"></div>
+        <button id="slotSpinBtn" class="btn gold slot-spin">🎰 QUAY MÁY 3×3</button>
+        <div class="slot-hint">Trúng 3 ô ngang / dọc / chéo để triệu hồi tướng · Giá quay tăng dần trong đợt &amp; reset mỗi đợt mới!</div>
+      </div>
+      <div id="slotSynergies" class="slot-syns"></div>
+      <div id="slotUnitPanel" class="slot-unit-panel"></div>
+      <div class="slot-wave-ctrl">
+        <button id="slotStartWaveBtn" class="btn slot-wave-btn">▶ Bắt Đầu Đợt 1</button>
+        <div class="slot-sub-ctrl">
+          <button id="slotSpeedBtn" class="btn tiny alt">⏩ 1x</button>
+          <button id="slotAutoBtn" class="btn tiny alt">🔄 Tự Động: TẮT</button>
+        </div>
+      </div>
+    </aside>
+    <main class="slot-stage">
+      <canvas id="slotCv"></canvas>
+    </main>
+  </div>
+  <!-- Lv 5 Promotion Modal -->
+  <div id="slotPromoOverlay" class="overlay hidden">
+    <div class="slot-modal">
+      <h2 id="slotPromoTitle">🌟 TIẾN HÓA CẤP 5</h2>
+      <p class="muted small">Chọn 1 trong 2 nhánh Chuyển Chức vĩnh viễn cho tướng này:</p>
+      <div id="slotPromoCards" class="slot-promo-cards"></div>
+    </div>
+  </div>
+  <!-- End / Victory Modal -->
+  <div id="slotEndOverlay" class="overlay hidden">
+    <div class="slot-modal">
+      <h2 id="slotEndTitle">🏁 KẾT THÚC</h2>
+      <p id="slotEndDesc"></p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+        <button id="slotRetryBtn" class="btn gold">🔄 Chơi Lại</button>
+        <button id="slotBackBtn" class="btn alt">🏠 Về Sảnh</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ============ OVERLAYS ============ -->
 <div id="gachaOverlay" class="overlay hidden">
   <div class="gacha-result">
@@ -277,8 +332,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=32"></script>
-<script src="js/main.js?v=32"></script>
-<script src="js/br.js?v=32"></script>
+<script src="js/art.js?v=33"></script>
+<script src="js/main.js?v=33"></script>
+<script src="js/br.js?v=33"></script>
+<script src="js/slot.js?v=33"></script>
 </body>
 </html>

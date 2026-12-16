@@ -79,7 +79,7 @@ function onMsg(m) {
 
 function showScreen(name) {
   st.screen = name;
-  for (const s of ['login', 'lobby', 'game', 'br']) $(s).classList.toggle('hidden', s !== name);
+  for (const s of ['login', 'lobby', 'game', 'br', 'slot']) $(s).classList.toggle('hidden', s !== name);
   if (name === 'lobby') { send({ t: 'lb' }); renderLobby(); }
   if (name === 'game') G.resize();
   if (name === 'br') BR.resize();
@@ -352,6 +352,12 @@ function updateMatchState() {
   const L = st.lobby, el = $('matchState'), btn = $('joinBtn'), C = st.cfg;
   if (!L || !C) return;
   const left = Math.max(0, L.tm - (performance.now() - st.lobbyRecv) / 1000);
+  if (st.mode === 'slotbound') {
+    btn.disabled = false;
+    btn.textContent = '🎰 CHƠI SLOTBOUND';
+    el.textContent = 'Quay máy 3×3 triệu hồi quân · Hấp thụ nuôi Carry · Tiến hóa Cấp 5 · 20 Đợt + Boss Phán Quyết (+vàng & vé gacha!)';
+    return;
+  }
   if (st.mode === 'br') {
     const B = L.br || { ph: 'idle', tm: 0, canJoin: true, humans: 0, alive: 0 };
     const bleft = Math.max(0, B.tm - (performance.now() - st.lobbyRecv) / 1000);
@@ -494,15 +500,21 @@ $('joinBtn').onclick = () => {
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
   closeHub();
+  if (st.mode === 'slotbound') {
+    showScreen('slot');
+    window.SLOT && window.SLOT.start({ send, toast, onExit: () => showScreen('lobby') });
+    return;
+  }
   send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv, mode: st.mode });
 };
 const EXTRA_MODES = {
   endless: '<b>♾ Chế độ Vô Tận (Endless)</b><div class="muted small">Quái &amp; Boss ra liên tục không hồi kết (mỗi 45s ra 1 Boss mạnh hơn). Cày cấp 40 Tiến Hóa và kiếm vàng không giới hạn!</div>',
   bossrush: '<b>👹 Liên Hoàn Boss (Boss Rush)</b><div class="muted small">Không có quái nhỏ — hạ liên tiếp 10 con Boss liên hoàn! Hạ mỗi Boss hồi 40% máu &amp; thưởng vàng cực lớn!</div>',
   defense: '<b>🏰 Thủ Thành Thánh Tinh (Base Defense)</b><div class="muted small">Bảo vệ Thánh Tinh giữa đấu trường (1500 HP) trước làn sóng quái &amp; Quái Tinh Anh cho đến khi hạ gục Boss cuối!</div>',
+  slotbound: '<b>🎰 Slotbound — Máy Quay 3×3 Thủ Thành</b><div class="muted small">Quay máy 3×3 (8 hàng ngang/dọc/chéo) triệu hồi tướng · 🔒 Khóa Carry &amp; ⚡ Hấp Thụ nuôi cấp · 🌟 Tiến hóa 2 nhánh Chuyển Chức ở Cấp 5 · ⚠️ Đợt 5/10/15/20 Boss Phán Quyết (lọt thành thua ngay!) · Kiếm tới +3,800 vàng &amp; +6 vé gacha!</div>',
 };
 function setMode(m) {
-  st.mode = ['raid', 'br', 'endless', 'bossrush', 'defense'].includes(m) ? m : 'raid';
+  st.mode = ['raid', 'br', 'endless', 'bossrush', 'defense', 'slotbound'].includes(m) ? m : 'raid';
   localStorage.setItem('cr_mode', st.mode);
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === st.mode));
   $('raidBox').classList.toggle('hidden', st.mode !== 'raid');
