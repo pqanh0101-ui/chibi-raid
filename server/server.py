@@ -280,10 +280,10 @@ def handle(c, msg):
         wv = max(0, min(50, int(msg.get("wave", 0))))
         won = bool(msg.get("won"))
         diff = msg.get("diff", "normal")
-        dmul = 3.5 if diff == "hell" else (2.0 if diff == "hard" else 1.0)
+        dmul = 1.5 if diff == "hell" else (1.25 if diff == "hard" else 1.0)
         dname = "Địa Ngục" if diff == "hell" else ("Khó" if diff == "hard" else "Thường")
-        gold = min(20000, int((wv * 140 + (1000 if won else 0)) * dmul))
-        tk = min(25, int((wv // 5 + (2 if won else 0)) * (3 if diff == "hell" else (2 if diff == "hard" else 1))))
+        gold = min(5000, int((wv * 100 + (200 if won else 0)) * dmul))
+        tk = min(10, int((wv // 5 + (1 if won else 0)) * (2 if diff == "hell" else 1)))
         if gold > 0:
             c.acc["gold"] += gold
             c.acc["tickets"] += tk

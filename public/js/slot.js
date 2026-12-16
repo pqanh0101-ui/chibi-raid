@@ -58,18 +58,19 @@ window.SLOT = (() => {
     },
     hard: {
       id: 'hard', name: '🔥 Ải Khó', short: 'Khó',
-      hpMul: 2.25, dmgMul: 1.7, spdMul: 1.15, goldMul: 1.35, rewardMul: 2.0, tkMul: 2,
-      startGold: 60, startHearts: 10, bg: ['#2b1414', '#3d1c16', '#241218'],
+      hpMul: 2.25, dmgMul: 1.7, spdMul: 1.15, goldMul: 1.1, rewardMul: 1.25, tkMul: 1,
+      startGold: 55, startHearts: 10, bg: ['#2b1414', '#3d1c16', '#241218'],
       wall: '#4a2525', portal: 'rgba(255,107,0,.26)', next: 'hell', nextLabel: '💀 Thử Thách Ải Địa Ngục (20 Màn)!',
     },
     hell: {
       id: 'hell', name: '💀 Ải Địa Ngục', short: 'Địa Ngục',
-      hpMul: 4.8, dmgMul: 2.8, spdMul: 1.28, goldMul: 1.75, rewardMul: 3.5, tkMul: 3,
-      startGold: 85, startHearts: 8, bg: ['#1c0924', '#380920', '#14051a'],
+      hpMul: 4.8, dmgMul: 2.8, spdMul: 1.28, goldMul: 1.2, rewardMul: 1.5, tkMul: 2,
+      startGold: 70, startHearts: 8, bg: ['#1c0924', '#380920', '#14051a'],
       wall: '#3b1026', portal: 'rgba(255,30,80,.36)', next: null, nextLabel: '',
     },
   };
   let curDiff = 'normal';
+  let drag = null; // { uid, x, y, startX, startY, moved, hoverCol, hoverRow }
 
   let active = false, raf = 0, lastT = 0, now = 0;
   let sendFn = null, onExitFn = null, toastFn = null;
@@ -227,9 +228,9 @@ window.SLOT = (() => {
     // Slightly favorable RNG (Slotbound-style fun odds!)
     const pool = ['sword', 'archer', 'mage', 'assassin', 'cryo', 'gold'];
     const g = Array.from({ length: 9 }, () => pool[Math.floor(Math.random() * pool.length)]);
-    // Guarantee at least 1 payline hit 78% of the time so spins feel rewarding!
+    // ~60% miss rate ("không thẳng hàng") so spin economy & inflation matter!
     const hasHit = () => PAYLINES.some(([a, b, c]) => g[a] === g[b] && g[b] === g[c]);
-    if (!hasHit() && Math.random() < 0.78) {
+    if (!hasHit() && Math.random() < 0.22) {
       const line = PAYLINES[Math.floor(Math.random() * PAYLINES.length)];
       const pick = pool[Math.floor(Math.random() * pool.length)];
       g[line[0]] = g[line[1]] = g[line[2]] = pick;
@@ -376,7 +377,7 @@ window.SLOT = (() => {
       r: item.isBoss ? 44 : item.elite ? 24 : 18,
       isBoss: item.isBoss, bossKey: item.bossKey, elite: item.elite,
       slowT: 0, vulnT: 0, poisonT: 0, poisonDps: 0, stunT: 0, hitT: 0,
-      gold: Math.round((item.isBoss ? 65 : item.elite ? 12 : 5) * D.goldMul),
+      gold: Math.max(1, Math.round((item.isBoss ? 25 : item.elite ? 5 : 2) * D.goldMul)),
     });
   }
 
@@ -615,7 +616,7 @@ window.SLOT = (() => {
       // Revive & full-heal all units for the next wave!
       const synNow = getSynergies();
       for (const u of st.units) { u.mhp = unitStats(u, synNow).mhp; u.hp = u.mhp; u.hitT = 0; }
-      const bonus = 18 + st.wave * 4 + (isJudgmentWave(st.wave) ? 45 : 0);
+      const bonus = Math.round(20 + st.wave * 1.5 + (isJudgmentWave(st.wave) ? 20 : 0));
       st.gold += bonus;
       if (isJudgmentWave(st.wave)) st.freeSpins += 1;
       toastFn && toastFn(`✅ Qua Đợt ${st.wave}! Thưởng +${bonus} vàng` + (isJudgmentWave(st.wave) ? ' & +1 Quay Miễn Phí!' : ''));
@@ -649,8 +650,8 @@ window.SLOT = (() => {
     st.won = won;
     const D = DIFFS[st.diff];
     const cleared = won ? MAX_WAVES : Math.max(0, st.wave - 1);
-    const estGold = Math.min(20000, Math.round((cleared * 140 + (won ? 1000 : 0)) * D.rewardMul));
-    const estTk = Math.min(25, Math.floor((Math.floor(cleared / 5) + (won ? 2 : 0)) * D.tkMul));
+    const estGold = Math.min(5000, Math.round((cleared * 100 + (won ? 200 : 0)) * D.rewardMul));
+    const estTk = Math.min(10, Math.floor((Math.floor(cleared / 5) + (won ? 1 : 0)) * D.tkMul));
     if (!st.rewarded && sendFn && cleared > 0) {
       st.rewarded = true;
       sendFn({ t: 'slot_reward', wave: cleared, won, diff: st.diff });
@@ -719,16 +720,17 @@ window.SLOT = (() => {
     ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.34)' : D.portal;
     ctx.beginPath(); ctx.ellipse(AW - 22, AH / 2, 26, 170, 0, 0, 7); ctx.fill();
 
-    // 6x4 Tactical Grid
+    // 6x4 Tactical Grid (highlight selected tile & drag-drop target tile!)
     const selU = st.units.find(x => x.id === st.selId);
     for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
         const x = GRID_X + c * CELL_W, y = GRID_Y + r * CELL_H;
         const isSel = selU && selU.col === c && selU.row === r;
-        ctx.fillStyle = (c + r) % 2 === 0 ? 'rgba(255,255,255,.045)' : 'rgba(255,255,255,.025)';
+        const isHover = drag && drag.moved && drag.hoverCol === c && drag.hoverRow === r;
+        ctx.fillStyle = isHover ? 'rgba(0,245,212,.22)' : (c + r) % 2 === 0 ? 'rgba(255,255,255,.045)' : 'rgba(255,255,255,.025)';
         ART.rr(ctx, x + 4, y + 4, CELL_W - 8, CELL_H - 8, 12); ctx.fill();
-        ctx.strokeStyle = isSel ? '#ffd43b' : 'rgba(116,217,247,.16)';
-        ctx.lineWidth = isSel ? 3 : 1.5;
+        ctx.strokeStyle = isHover ? '#00f5d4' : isSel ? '#ffd43b' : 'rgba(116,217,247,.16)';
+        ctx.lineWidth = (isHover || isSel) ? 3 : 1.5;
         ctx.stroke();
       }
     }
@@ -846,6 +848,21 @@ window.SLOT = (() => {
       ctx.restore();
     }
 
+    // Dragging ghost unit preview!
+    if (drag && drag.moved) {
+      const du = st.units.find(x => x.id === drag.uid);
+      if (du) {
+        const sym = SYM_MAP[du.cls];
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ART.drawChibi(ctx, drag.x, drag.y + 8, 1.04, {
+          char: sym.char, hair: sym.hair, a: 0, t: now + du.id, atkT: 0,
+          weapon: Math.min(4, Math.floor((du.lv - 1) / 2)), armor: du.promo ? 4 : Math.min(3, Math.floor(du.lv / 2)), seed: du.id,
+        });
+        ctx.restore();
+      }
+    }
+
     // Judgment Warning Banner
     if (st.judgmentFlash > 0) {
       ctx.save();
@@ -918,7 +935,7 @@ window.SLOT = (() => {
     const u = st.units.find(x => x.id === st.selId);
     const box = $('slotUnitPanel');
     if (!u) {
-      box.innerHTML = '<div class="muted small">Bấm vào 1 tướng trên bản đồ để <b>🔒 Khóa</b>, <b>⚡ Hấp Thụ nuôi Carry</b>, hoặc bấm ô trống để di chuyển.</div>';
+      box.innerHTML = '<div class="muted small"><b>Kéo thả tướng</b> sang bất kỳ ô nào để di chuyển/đổi chỗ · Hoặc bấm chọn tướng để <b>🔒 Khóa</b> &amp; <b>⚡ Hấp Thụ</b>!</div>';
     } else {
       const sym = SYM_MAP[u.cls], us = unitStats(u, syn);
       const promoObj = u.promo ? sym.promos.find(p => p.id === u.promo) : null;
@@ -940,29 +957,64 @@ window.SLOT = (() => {
     }
   }
 
-  // ---------------- Canvas Click (Select / Move / Swap) ----------------
-  function onCanvasClick(e) {
-    if (!active || st.ended || st.promoQueue.length > 0) return;
+  // ---------------- Pointer Drag-and-Drop & Click-to-Move / Swap ----------------
+  function canvasCoords(e) {
     const r = cv.getBoundingClientRect();
     const mx = (e.clientX - r.left) * (AW / r.width);
     const my = (e.clientY - r.top) * (AH / r.height);
     const col = Math.floor((mx - GRID_X) / CELL_W);
     const row = Math.floor((my - GRID_Y) / CELL_H);
-    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+    const inGrid = col >= 0 && col < COLS && row >= 0 && row < ROWS;
+    return { mx, my, col, row, inGrid };
+  }
 
+  function onPointerDown(e) {
+    if (!active || st.ended || st.promoQueue.length > 0) return;
+    const { mx, my, col, row, inGrid } = canvasCoords(e);
+    if (!inGrid) return;
     const clicked = st.units.find(u => u.col === col && u.row === row);
-    const sel = st.units.find(u => u.id === st.selId);
     if (clicked) {
-      if (sel && sel.id !== clicked.id && e.shiftKey) {
-        // Shift+click swaps
-        const tc = sel.col, tr = sel.row; sel.col = clicked.col; sel.row = clicked.row; clicked.col = tc; clicked.row = tr;
-      } else {
-        st.selId = clicked.id;
+      st.selId = clicked.id;
+      drag = { uid: clicked.id, x: mx, y: my, startX: mx, startY: my, moved: false, hoverCol: col, hoverRow: row };
+      if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      renderUI();
+    } else {
+      // Tap empty tile -> immediately move currently selected unit there!
+      const sel = st.units.find(u => u.id === st.selId);
+      if (sel) {
+        sel.col = col; sel.row = row;
+        const pt = cellCenter(col, row);
+        st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y, r: 34, col: '#00f5d4', t: 0, T: 0.22 });
+        renderUI();
       }
-    } else if (sel) {
-      // Move selected unit to empty cell
-      sel.col = col; sel.row = row;
     }
+  }
+
+  function onPointerMove(e) {
+    if (!drag) return;
+    const { mx, my, col, row, inGrid } = canvasCoords(e);
+    drag.x = mx; drag.y = my;
+    if (Math.hypot(mx - drag.startX, my - drag.startY) > 10) drag.moved = true;
+    drag.hoverCol = inGrid ? col : -1;
+    drag.hoverRow = inGrid ? row : -1;
+  }
+
+  function onPointerUp(e) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    const { col, row, inGrid } = canvasCoords(e);
+    if (!inGrid) return;
+    const u = st.units.find(x => x.id === d.uid);
+    if (!u || (u.col === col && u.row === row)) return;
+    const other = st.units.find(x => x.col === col && x.row === row);
+    if (other) {
+      // Swap positions!
+      other.col = u.col; other.row = u.row;
+    }
+    u.col = col; u.row = row;
+    const pt = cellCenter(col, row);
+    st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y, r: 36, col: '#00f5d4', t: 0, T: 0.25 });
     renderUI();
   }
 
@@ -983,7 +1035,11 @@ window.SLOT = (() => {
     dpr = 1;
     cv.width = AW * dpr;
     cv.height = AH * dpr;
-    cv.addEventListener('click', onCanvasClick);
+    cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', onPointerDown);
+    cv.addEventListener('pointermove', onPointerMove);
+    cv.addEventListener('pointerup', onPointerUp);
+    cv.addEventListener('pointercancel', () => { drag = null; });
     $('slotSpinBtn').onclick = doSpin;
     $('slotStartWaveBtn').onclick = startWave;
     $('slotSpeedBtn').onclick = () => { st.speed = st.speed === 1 ? 2 : 1; renderUI(); };
