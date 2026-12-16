@@ -483,10 +483,14 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .fb-pill.dull  { background: rgba(173,181,189,.18); color: #dee2e6; border-color: #868e96; }
 .fb-pill.dent  { background: rgba(255,212,59,.2); color: #fff3bf; border-color: #fcc419; }
 .fb-pill.crack { background: rgba(255,45,85,.28); color: #ffc9c9; border-color: #ff2d55; }
-.forge-anvil { background: linear-gradient(160deg, #2a1829, #181326); border: 2px solid #ff922b; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.forge-anvil { background: linear-gradient(160deg, #2a1829, #181326); border: 2px solid #ff922b; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; transition: border-color .2s; }
+.forge-anvil.rainbow { border: 3px solid transparent; background: linear-gradient(160deg, #2b183a, #17122a) padding-box, linear-gradient(90deg, #ff2d55, #ff922b, #ffe066, #51cf66, #3bc9db, #4dabf7, #cc5de8, #ff2d55) border-box; background-size: 100% 100%, 300% 100%; animation: rainbowBorder 1.0s linear infinite, anvilHit .26s ease-in-out infinite; }
+.forge-anvil.rainbow .forge-item-view canvas { border: 2px solid #fff9db; }
+@keyframes rainbowBorder { 0% { background-position: 0 0, 0% 50%; } 100% { background-position: 0 0, 300% 50%; } }
+@keyframes anvilHit { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
 .forge-item-view { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
 .forge-item-view canvas { width: 58px; height: 58px; flex-shrink: 0; border-radius: 10px; }
-.forge-ember-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.forge-ember-row { display: block; }
 .forge-ember-bar { position: relative; height: 22px; background: rgba(0,0,0,.45); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,146,43,.45); }
 .forge-ember-bar > div { height: 100%; background: linear-gradient(90deg, #ff6b00, #ffd43b); transition: width .25s; }
 .forge-ember-bar > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }

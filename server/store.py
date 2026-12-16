@@ -258,14 +258,13 @@ class Store:
         acc.setdefault("qstats", {"kills": 0, "bosses": 0, "pulls": 0, "bestLvl": 1})
         acc.setdefault("qclaimed", [])
         acc.setdefault("codes", [])
-        acc.setdefault("forgeBag", Store._new_forge_bag())
-        acc.setdefault("ember", 0)
-        acc.setdefault("ward", 0)
+        acc.setdefault("forgeHits", 0)
+        acc.setdefault("frenzyLeft", 0)
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
         return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
                                     "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
-                                    "forgeBag", "ember", "ward")}
+                                    "forgeHits", "frenzyLeft")}
 
     @staticmethod
     def gear_stats(acc):
@@ -294,24 +293,36 @@ class Store:
                 s["hp"] += 15
         return s
 
-    # ---------- ForgeTax blacksmith system (buy blanks + Strike Bag + Ember/Ward) ----------
+    # ---------- ForgeTax blacksmith system (10k blanks, dynamic level odds, 10 hits -> 7 rainbow safe auto-strikes!) ----------
     @staticmethod
-    def _new_forge_bag():
-        bag = ["flare"] * 2 + ["spark"] * 6 + ["dull"] * 3 + ["dent"] * 3 + ["crack"] * 2
-        random.shuffle(bag)
-        return bag
+    def forge_odds(lv):
+        """Return (great, success, keep, damage, shatter) percentages summing to 100.
+        Lower level = higher success, 0% shatter; higher level = lower success, higher shatter & damage!"""
+        lv = max(0, min(29, int(lv)))
+        if lv <= 2:
+            return dict(great=20, success=60, keep=15, damage=5, shatter=0)
+        t = (lv - 2) / 27.0  # 0.0 at lv3 -> 1.0 at lv29
+        great = max(4, round(17 - 13 * t))
+        success = max(12, round(54 - 42 * t))
+        shatter = min(48, round(4 + 44 * t))
+        damage = min(26, round(10 + 16 * t))
+        keep = max(4, 100 - (great + success + shatter + damage))
+        # Adjust success slightly so exact sum == 100
+        diff = 100 - (great + success + keep + damage + shatter)
+        success += diff
+        return dict(great=great, success=success, keep=keep, damage=damage, shatter=shatter)
 
     def buy_blank(self, acc, slot):
         if slot not in C.GEAR_SLOTS:
             return None, "Loại phôi không hợp lệ."
         if len(acc["inv"]) >= C.MAX_INVENTORY:
             return None, "Kho đồ đầy, hãy bán bớt đồ cũ."
-        cost = 2000
+        cost = 10000
         if acc["gold"] < cost:
-            return None, f"Cần {cost:,} vàng để mua phôi."
+            return None, f"Cần {cost:,} vàng để mua 1 phôi trang bị."
         acc["gold"] -= cost
         sdef = C.GEAR_SLOTS[slot]
-        base_main = max(2, round(random.randint(4, 6) * sdef["scale"]))
+        base_main = max(3, round(random.randint(5, 7) * sdef["scale"]))
         base_name = C.ITEM_NAMES[slot][0][0]
         item = dict(uid=acc["nextUid"], slot=slot, r=0, lv=0, baseMain=base_main, baseName=base_name,
                     name=f"Phôi {sdef['name']} +0", main=base_main, subs={})
@@ -320,90 +331,84 @@ class Store:
         self.mark()
         return item, None
 
-    def forge_shuffle(self, acc):
-        cost = 500
-        if acc["gold"] < cost:
-            return None, f"Cần {cost:,} vàng để trộn lại Túi Búa."
-        acc["gold"] -= cost
-        acc["forgeBag"] = self._new_forge_bag()
-        self.mark()
-        return "🔄 Đã trộn mới Túi Búa 16 thẻ!", None
-
-    def forge_ward(self, acc):
-        if acc.get("ember", 0) < 100:
-            return None, "Cần đủ 100% Than Hồng để kích hoạt Bùa Hộ Mệnh!"
-        acc["ember"] = 0
-        acc["ward"] = acc.get("ward", 0) + 3
-        self.mark()
-        return "🛡️ Đã kích hoạt Bùa Hộ Mệnh (+3 nhát búa chống vỡ & chống tụt cấp)!", None
-
     def forge_strike(self, acc, uid):
         it = next((i for i in acc["inv"] if i["uid"] == uid), None)
         if not it:
             return None, "Không tìm thấy trang bị."
         lv = it.get("lv", 0)
         if lv >= 30:
+            acc["frenzyLeft"] = 0
+            self.mark()
             return None, "Trang bị đã đạt cấp tối đa +30 Thần Khí Tối Thượng!"
-        tax = 500 + lv * 350
+
+        in_frenzy = acc.get("frenzyLeft", 0) > 0
+        tax = 0 if in_frenzy else (500 + lv * 350)
         if acc["gold"] < tax:
             return None, f"Không đủ vàng đóng Thuế Rèn ({tax:,} vàng)!"
         acc["gold"] -= tax
 
-        bag = acc.get("forgeBag")
-        if not bag:
-            bag = self._new_forge_bag()
-            acc["forgeBag"] = bag
-        token = bag.pop(random.randrange(len(bag)))
-        if not bag:
-            acc["forgeBag"] = self._new_forge_bag()
+        odds = self.forge_odds(lv)
+        roll = random.uniform(0, 100)
+        if roll < odds["great"]:
+            outcome = "great"
+        elif roll < odds["great"] + odds["success"]:
+            outcome = "success"
+        elif roll < odds["great"] + odds["success"] + odds["keep"]:
+            outcome = "keep"
+        elif roll < odds["great"] + odds["success"] + odds["keep"] + odds["damage"]:
+            outcome = "damage"
+        else:
+            outcome = "shatter"
 
         ward_used = False
         shattered = False
         delta = 0
-        if token == "flare":
-            delta = 2
-            acc["ember"] = min(100, acc.get("ember", 0) + 15)
-        elif token == "spark":
+        frenzy_triggered = False
+
+        if in_frenzy:
+            acc["frenzyLeft"] = max(0, acc.get("frenzyLeft", 0) - 1)
+        else:
+            acc["forgeHits"] = acc.get("forgeHits", 0) + 1
+            if acc["forgeHits"] >= 10:
+                acc["forgeHits"] = 0
+                acc["frenzyLeft"] = 7
+                frenzy_triggered = True
+
+        if outcome == "great":
+            delta = random.choice([2, 3])
+        elif outcome == "success":
             delta = 1
-            acc["ember"] = min(100, acc.get("ember", 0) + 15)
-        elif token == "dull":
+        elif outcome == "keep":
             delta = 0
-            acc["ember"] = min(100, acc.get("ember", 0) + 25)
-        elif token == "dent":
-            if acc.get("ward", 0) > 0:
-                acc["ward"] -= 1
+        elif outcome == "damage":
+            delta = -1
+        elif outcome == "shatter":
+            if in_frenzy:
+                # Protected by 7-hit Rainbow Ward -> never shatters!
                 ward_used = True
                 delta = 0
-            elif lv >= 9:
-                shattered = True
             else:
-                delta = -1
-            acc["ember"] = min(100, acc.get("ember", 0) + (45 if shattered else 25))
-        elif token == "crack":
-            if acc.get("ward", 0) > 0:
-                acc["ward"] -= 1
-                ward_used = True
-                delta = 0
-            elif lv >= 3:
                 shattered = True
-            else:
-                delta = 0  # +0..+2 Raw Blank is safe from shattering!
-            acc["ember"] = min(100, acc.get("ember", 0) + (45 if shattered else 25))
 
         if shattered:
             acc["inv"].remove(it)
             if acc["eq"].get(it["slot"]) == uid:
                 acc["eq"][it["slot"]] = None
             self.mark()
-            return dict(token=token, shattered=True, wardUsed=False, oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
+            return dict(outcome=outcome, shattered=True, wardUsed=False, inFrenzy=in_frenzy,
+                        frenzyTriggered=frenzy_triggered, frenzyLeft=acc.get("frenzyLeft", 0),
+                        forgeHits=acc.get("forgeHits", 0), oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
 
         new_lv = max(0, min(30, lv + delta))
+        if new_lv >= 30:
+            acc["frenzyLeft"] = 0
         it["lv"] = new_lv
         new_r = min(4, new_lv // 5)
         it["r"] = max(it.get("r", 0), new_r) if delta < 0 else new_r
         sdef = C.GEAR_SLOTS[it["slot"]]
-        base_main = it.setdefault("baseMain", max(2, round(it["main"] / max(1.0, 1 + lv * 0.25))))
-        it["main"] = max(1, round(base_main * (1 + new_lv * 0.28 + new_lv * new_lv * 0.025)))
+        base_main = it.setdefault("baseMain", max(3, round(it["main"] / max(1.0, 1 + lv * 0.3))))
+        # Strong exponential scaling so high-level gear is dramatically stronger!
+        it["main"] = max(1, round(base_main * (1 + new_lv * 0.35 + new_lv * new_lv * 0.045)))
         need_subs = C.RARITIES[it["r"]]["subs"]
         subs = it.setdefault("subs", {})
         while len(subs) < need_subs:
@@ -415,11 +420,13 @@ class Store:
             subs[k] = random.randint(lo, hi)
         if delta > 0 and subs:
             sk = random.choice(list(subs.keys()))
-            subs[sk] = min(35, subs[sk] + delta)
+            subs[sk] = min(45, subs[sk] + delta)
         tier_name = C.ITEM_NAMES[it["slot"]][it["r"]][0]
         it["name"] = f"{tier_name} +{new_lv}" if new_lv > 0 else f"Phôi {sdef['name']} +0"
         self.mark()
-        return dict(token=token, shattered=False, wardUsed=ward_used, oldLv=lv, newLv=new_lv, tax=tax, item=it), None
+        return dict(outcome=outcome, shattered=False, wardUsed=ward_used, inFrenzy=in_frenzy,
+                    frenzyTriggered=frenzy_triggered, frenzyLeft=acc.get("frenzyLeft", 0),
+                    forgeHits=acc.get("forgeHits", 0), oldLv=lv, newLv=new_lv, tax=tax, item=it), None
 
     # ---------- pets, talents, quests, giftcodes ----------
     def buy_or_equip_pet(self, acc, pid):

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -181,7 +181,7 @@
           <button class="subtab" data-invtab="bag">🎒 Kho Đồ &amp; Mặc</button>
         </div>
         <div id="forgePanel">
-          <div class="forge-section-title">1. Mua Phôi Thô (+0 · 2,000 vàng) — rèn lên tới +30 Thần Khí (6 cấp Skin tiến hóa)!</div>
+          <div class="forge-section-title">1. Mua Phôi Thô (+0 · 10,000 vàng) — đập lên tối đa +30 Thần Khí (6 bậc Skin tiến hóa)!</div>
           <div class="forge-blanks" id="forgeBlanks">
             <button class="btn tiny alt" data-blank="weapon">⚔️ Phôi Vũ Khí</button>
             <button class="btn tiny alt" data-blank="armor">🛡️ Phôi Giáp</button>
@@ -192,16 +192,14 @@
           </div>
           <div class="forge-bag-box">
             <div class="forge-bag-head">
-              <b>🎒 Túi Búa Chung (<span id="forgeBagCount">16</span> thẻ còn lại)</b>
-              <button class="btn tiny alt" id="forgeShuffleBtn">🔄 Trộn Túi (500g)</button>
+              <b>📊 Tỷ lệ nhát đập hiện tại (cấp càng cao càng khó!)</b>
             </div>
             <div id="forgeBagPills" class="forge-bag-pills"></div>
           </div>
-          <div class="forge-anvil">
-            <div id="forgeItemView" class="forge-item-view muted">Chọn 1 phôi/trang bị bên dưới hoặc mua phôi mới để đặt lên Đe Rèn!</div>
+          <div id="forgeAnvilBox" class="forge-anvil">
+            <div id="forgeItemView" class="forge-item-view muted">Chọn 1 phôi/trang bị bên dưới hoặc mua phôi mới (10,000g) để đặt lên Đe Rèn!</div>
             <div class="forge-ember-row">
-              <div class="forge-ember-bar"><div id="forgeEmberFill" style="width:0%"></div><span id="forgeEmberTxt">🔥 Than Hồng: 0%</span></div>
-              <button class="btn tiny gold" id="forgeWardBtn" disabled>🛡️ Bùa Hộ Mệnh (0)</button>
+              <div class="forge-ember-bar"><div id="forgeEmberFill" style="width:0%"></div><span id="forgeEmberTxt">🌈 Tích lũy Bùa Bảo Hộ: 0/10 phát</span></div>
             </div>
             <div id="forgeLog" class="forge-log hidden"></div>
             <div class="forge-strike-row">
@@ -407,9 +405,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=43"></script>
-<script src="js/main.js?v=45"></script>
-<script src="js/br.js?v=43"></script>
-<script src="js/slot.js?v=43"></script>
+<script src="js/art.js?v=46"></script>
+<script src="js/main.js?v=46"></script>
+<script src="js/br.js?v=46"></script>
+<script src="js/slot.js?v=46"></script>
 </body>
 </html>

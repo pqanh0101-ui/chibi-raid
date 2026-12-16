@@ -457,71 +457,108 @@ function renderInventory() {
   updateSalvageBtn();
 }
 
-// ---- ForgeTax Blacksmith UI ----
+// ---- ForgeTax Blacksmith UI (5 dynamic level odds + 10-hit -> 7-hit Rainbow Auto-Frenzy!) ----
+let frenzyTimer = null;
+function calcForgeOdds(lv) {
+  lv = Math.max(0, Math.min(29, lv | 0));
+  if (lv <= 2) return { great: 20, success: 60, keep: 15, damage: 5, shatter: 0 };
+  const t = (lv - 2) / 27;
+  const great = Math.max(4, Math.round(17 - 13 * t));
+  let success = Math.max(12, Math.round(54 - 42 * t));
+  const shatter = Math.min(48, Math.round(4 + 44 * t));
+  const damage = Math.min(26, Math.round(10 + 16 * t));
+  const keep = Math.max(4, 100 - (great + success + shatter + damage));
+  success += 100 - (great + success + keep + damage + shatter);
+  return { great, success, keep, damage, shatter };
+}
+
 function showForgeResult(res) {
   const el = $('forgeLog');
-  if (!el) return;
-  el.classList.remove('hidden', 'good', 'bad', 'ward');
-  const TOK = { flare: '🔥 TINH QUANG (+2)', spark: '✨ TIA LỬA (+1)', dull: '⚪ XỊT (+0)', dent: '🔻 MÓP (-1)', crack: '💥 NỨT VỠ!' };
-  if (res.shattered) {
-    el.classList.add('bad');
-    el.textContent = `${TOK[res.token] || res.token} — ${res.name} ĐÃ VỠ NÁT THÀNH PHẾ LIỆU! (+45% Than Hồng)`;
-    if (st.forgeUid && !st.profile.inv.some(i => i.uid === st.forgeUid)) st.forgeUid = null;
-  } else if (res.wardUsed) {
-    el.classList.add('ward');
-    el.textContent = `🛡️ BÙA HỘ MỆNH ĐÃ ĐỠ ${TOK[res.token]}! ${res.item.name} an toàn!`;
-  } else if (res.newLv > res.oldLv) {
-    el.classList.add('good');
-    el.textContent = `${TOK[res.token]} → ${res.item.name} (+${res.newLv - res.oldLv} Cấp!)`;
-  } else if (res.newLv < res.oldLv) {
-    el.classList.add('bad');
-    el.textContent = `${TOK[res.token]} → Tụt xuống ${res.item.name}!`;
-  } else {
-    el.textContent = `${TOK[res.token]} — ${res.item.name} không đổi cấp (+25% Than Hồng).`;
+  if (el) {
+    el.classList.remove('hidden', 'good', 'bad', 'ward');
+    const tag = res.inFrenzy ? '🌈 [BẢO HỘ 7 SẮC] ' : '';
+    if (res.shattered) {
+      el.classList.add('bad');
+      el.textContent = `💥 VỠ ĐỒ! ${res.name} ĐÃ VỠ NÁT & MẤT LUÔN PHÔI!`;
+      if (st.forgeUid && !st.profile.inv.some(i => i.uid === st.forgeUid)) st.forgeUid = null;
+    } else if (res.wardUsed) {
+      el.classList.add('ward');
+      el.textContent = `🌈🛡️ BÙA BẢO HỘ ĐỠ ĐÒN VỠ! ${res.item.name} AN TOÀN TUYỆT ĐỐI!`;
+    } else if (res.outcome === 'great') {
+      el.classList.add('good');
+      el.textContent = `${tag}🔥 XUẤT SẮC (+${res.newLv - res.oldLv} CẤP)! → ${res.item.name}!`;
+    } else if (res.outcome === 'success') {
+      el.classList.add('good');
+      el.textContent = `${tag}✨ THÀNH CÔNG (+1 Cấp) → ${res.item.name}!`;
+    } else if (res.outcome === 'damage') {
+      el.classList.add('bad');
+      el.textContent = `${tag}🔻 HƯ TỔN (-1 Cấp) → ${res.item.name}!`;
+    } else {
+      el.textContent = `${tag}⚪ GIỮ NGUYÊN → ${res.item.name} (không đổi cấp).`;
+    }
+    if (res.frenzyTriggered) {
+      toast('🌈 ĐỦ 10 PHÁT! BÙA BẢO HỘ CẦU VỒNG KÍCH HOẠT — TỰ ĐẬP 7 PHÁT LIÊN TỤC KHÔNG VỠ!');
+    }
   }
   renderForge();
+  // Auto-hammer during 7-hit Rainbow Protection Frenzy!
+  if (frenzyTimer) { clearTimeout(frenzyTimer); frenzyTimer = null; }
+  const curIt = st.profile && st.profile.inv.find(i => i.uid === st.forgeUid);
+  if (res.frenzyLeft > 0 && curIt && (curIt.lv || 0) < 30) {
+    frenzyTimer = setTimeout(() => {
+      frenzyTimer = null;
+      if (st.forgeUid && st.profile && st.profile.frenzyLeft > 0) {
+        send({ t: 'forge_strike', uid: st.forgeUid });
+      }
+    }, 300);
+  }
 }
 
 function renderForge() {
   const p = st.profile, C = st.cfg;
   if (!p || !C || !$('forgeBagPills')) return;
-  const bag = p.forgeBag || [];
-  $('forgeBagCount').textContent = bag.length;
-  const cnt = { flare: 0, spark: 0, dull: 0, dent: 0, crack: 0 };
-  for (const t of bag) cnt[t] = (cnt[t] || 0) + 1;
-  $('forgeBagPills').innerHTML =
-    `<span class="fb-pill flare">🔥 Tinh Quang +2: <b>${cnt.flare}</b></span>` +
-    `<span class="fb-pill spark">✨ Tia Lửa +1: <b>${cnt.spark}</b></span>` +
-    `<span class="fb-pill dull">⚪ Xịt +0: <b>${cnt.dull}</b></span>` +
-    `<span class="fb-pill dent">🔻 Móp -1: <b>${cnt.dent}</b></span>` +
-    `<span class="fb-pill crack">💥 Nứt Vỡ: <b>${cnt.crack}</b></span>`;
-
-  const ember = Math.min(100, p.ember || 0), ward = p.ward || 0;
-  $('forgeEmberFill').style.width = ember + '%';
-  $('forgeEmberTxt').textContent = `🔥 Than Hồng: ${ember}%` + (ward ? ` · 🛡️ Bùa: ${ward}` : '');
-  const wBtn = $('forgeWardBtn');
-  wBtn.disabled = ember < 100;
-  wBtn.textContent = ember >= 100 ? '🛡️ KÍCH BÙA (+3)' : `🛡️ Bùa (${ward})`;
-
   const it = p.inv.find(i => i.uid === st.forgeUid) || null;
+  const lv = it ? (it.lv || 0) : 0;
+  const hits = p.forgeHits || 0, frenzy = p.frenzyLeft || 0;
+
+  // Live 5-Outcome Probabilities for current item level
+  const od = calcForgeOdds(lv);
+  $('forgeBagPills').innerHTML =
+    `<span class="fb-pill flare">🔥 Xuất sắc (+2~3): <b>${od.great}%</b></span>` +
+    `<span class="fb-pill spark">✨ Thành công (+1): <b>${od.success}%</b></span>` +
+    `<span class="fb-pill dull">⚪ Giữ nguyên: <b>${od.keep}%</b></span>` +
+    `<span class="fb-pill dent">🔻 Hư tổn (-1): <b>${od.damage}%</b></span>` +
+    `<span class="fb-pill crack">💥 Vỡ mất phôi: <b>${frenzy > 0 ? '0% (🌈BẢO HỘ)' : od.shatter + '%'}</b></span>`;
+
+  // Rainbow Protection Gauge (0..10 hits -> 7 auto safe hits!)
+  const anvil = $('forgeAnvilBox');
+  if (anvil) anvil.classList.toggle('rainbow', frenzy > 0);
+  const pct = frenzy > 0 ? (frenzy / 7) * 100 : (hits / 10) * 100;
+  $('forgeEmberFill').style.width = pct + '%';
+  $('forgeEmberFill').style.background = frenzy > 0
+    ? 'linear-gradient(90deg,#ff2d55,#ff922b,#ffe066,#51cf66,#3bc9db,#4dabf7,#cc5de8)'
+    : 'linear-gradient(90deg,#ff6b00,#ffd43b)';
+  $('forgeEmberTxt').textContent = frenzy > 0
+    ? `🌈 BÙA BẢO HỘ 7 SẮC: TỰ ĐẬP KHÔNG VỠ (Còn ${frenzy}/7 phát!)`
+    : `🌈 Tích lũy Bùa Bảo Hộ: ${hits}/10 phát (đủ 10 → tự đập 7 phát không vỡ!)`;
+
   const view = $('forgeItemView'), sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn');
   if (!it) {
-    view.innerHTML = '<div class="muted small">Mua 1 Phôi Thô ở trên hoặc bấm vào món đồ bên dưới để đặt lên Đe Rèn!</div>';
+    view.innerHTML = '<div class="muted small">Mua 1 Phôi Thô (10,000g) ở trên hoặc bấm vào món đồ bên dưới để đặt lên Đe Rèn!</div>';
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
-    const lv = it.lv || 0, tax = 500 + lv * 350;
+    const tax = frenzy > 0 ? 0 : (500 + lv * 350);
     const skinTier = Math.min(5, Math.floor(lv / 5));
     const skinNames = ['Phôi Thô (+0..+4)', 'Tôi Luyện (+5..+9)', 'Tinh Rèn (+10..+14)', 'Đại Sư (+15..+19)', 'Thần Thoại (+20..+24)', 'Thần Khí Tối Thượng (+25..+30)'];
-    const risk = ward > 0
-      ? '<span style="color:#74d9f7">🛡️ Đang có Bùa Hộ Mệnh: CHỐNG VỠ 100%!</span>'
-      : lv < 3 ? '<span style="color:#8ce99a">✅ Phôi Thô (+0..+2): AN TOÀN (không vỡ)</span>'
-      : lv < 9 ? '<span style="color:#ffd43b">⚠️ Bậc Tôi Luyện (+3..+8): gặp 💥 Nứt sẽ VỠ NÁT!</span>'
-      : '<span style="color:#ff4d6d">💀 Bậc Cao (+9..+30): gặp 💥 Nứt hoặc 🔻 Móp đều VỠ NÁT!</span>';
+    const risk = frenzy > 0
+      ? '<span style="color:#00f5d4;font-weight:900">🌈 ĐANG PHÁT SÁNG 7 SẮC CẦU VỒNG — TỰ GÕ 7 PHÁT KHÔNG VỠ!</span>'
+      : od.shatter === 0 ? '<span style="color:#8ce99a">✅ Cấp thấp (+0..+2): 0% Vỡ đồ — tỷ lệ thành công cực cao!</span>'
+      : `<span style="color:${od.shatter >= 25 ? '#ff4d6d' : '#ffd43b'}">⚠️ Nguy cơ Vỡ mất phôi: <b>${od.shatter}%</b> · Hư tổn (-1): <b>${od.damage}%</b></span>`;
     view.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color};font-size:15px">${it.name}</b> <small>(${skinNames[skinTier]})</small><br>${itemStatText(it)}<br>${risk}</div>`;
     ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 96, 0.2, lv);
-    sBtn.disabled = lv >= 30;
-    sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : `🔨 ĐẬP BÚA (Thuế Rèn: ${fmt(tax)}g)`;
+    sBtn.disabled = lv >= 30 || frenzy > 0;
+    sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : frenzy > 0 ? `🌈 ĐANG TỰ ĐẬP (${frenzy} phát)...` : `🔨 ĐẬP BÚA (Thuế: ${fmt(tax)}g)`;
     const isEq = p.eq[it.slot] === it.uid;
     eBtn.disabled = false;
     eBtn.textContent = isEq ? '✓ Đang mặc' : '✅ Mặc';
@@ -532,7 +569,7 @@ function renderForge() {
   pg.innerHTML = '';
   const sorted = [...p.inv].sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.r - a.r || b.uid - a.uid);
   const eq = new Set(Object.values(p.eq));
-  if (!sorted.length) pg.innerHTML = '<div class="muted small" style="grid-column:1/-1">Chưa có đồ — hãy mua 1 Phôi Thô ở trên!</div>';
+  if (!sorted.length) pg.innerHTML = '<div class="muted small" style="grid-column:1/-1">Chưa có đồ — hãy mua 1 Phôi Thô (10,000g) ở trên!</div>';
   for (const x of sorted) {
     const d = document.createElement('div');
     d.className = 'inv-item' + (eq.has(x.uid) ? ' eq' : '') + (st.forgeUid === x.uid ? ' sel' : '');
@@ -551,8 +588,6 @@ document.querySelectorAll('[data-invtab]').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('[data-blank]').forEach(b => b.onclick = () => send({ t: 'buy_blank', slot: b.dataset.blank }));
 if ($('forgeStrikeBtn')) $('forgeStrikeBtn').onclick = () => { if (st.forgeUid) send({ t: 'forge_strike', uid: st.forgeUid }); };
-if ($('forgeShuffleBtn')) $('forgeShuffleBtn').onclick = () => send({ t: 'forge_shuffle' });
-if ($('forgeWardBtn')) $('forgeWardBtn').onclick = () => send({ t: 'forge_ward' });
 function getSalvageTargets() {
   const p = st.profile, C = st.cfg;
   if (!p || !C) return { uids: [], gold: 0, label: '' };
