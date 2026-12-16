@@ -716,6 +716,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
   for (const t of ['gacha', 'inv', 'shop', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  if ($('hubModal')) $('hubModal').dataset.room = b.dataset.tab;
+  if ($('hubModalTitle') && HUB_TITLES[b.dataset.tab]) $('hubModalTitle').textContent = HUB_TITLES[b.dataset.tab];
   if (b.dataset.tab === 'lb') send({ t: 'lb' });
 });
 $('codeBtn').onclick = () => {
@@ -745,6 +747,7 @@ function openHub(which) {
   }
   const modal = $('hubModal');
   if (!modal) return;
+  modal.dataset.room = which;
   $('hubModalTitle').textContent = HUB_TITLES[which] || 'Chibi Raid';
   const showHeroes = which === 'hero';
   const showBattle = which === 'battle' || which === 'br';
