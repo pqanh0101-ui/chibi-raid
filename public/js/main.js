@@ -328,6 +328,7 @@ function renderLobby() {
   renderPetsAndTalents();
   renderQuests();
   renderBossSel();
+  updateGachaAgainBtns();
   updateMatchState();
 }
 
@@ -889,10 +890,42 @@ function setMode(m) {
 }
 document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 setMode(st.mode);
-$('hg1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: (st.profile && st.profile.tickets >= 1) ? 1 : 0 });
-$('hg10').onclick = () => send({ t: 'gacha_hero', n: 10, ticket: (st.profile && st.profile.tickets >= 10) ? 1 : 0 });
-$('vhg1').onclick = () => send({ t: 'gacha_hero', n: 1, vip: 1 });
-$('vhg10').onclick = () => send({ t: 'gacha_hero', n: 10, vip: 1 });
+$('hg1').onclick = () => { st.lastGachaVip = false; send({ t: 'gacha_hero', n: 1, ticket: (st.profile && st.profile.tickets >= 1) ? 1 : 0 }); };
+$('hg10').onclick = () => { st.lastGachaVip = false; send({ t: 'gacha_hero', n: 10, ticket: (st.profile && st.profile.tickets >= 10) ? 1 : 0 }); };
+$('vhg1').onclick = () => { st.lastGachaVip = true; send({ t: 'gacha_hero', n: 1, vip: 1 }); };
+$('vhg10').onclick = () => { st.lastGachaVip = true; send({ t: 'gacha_hero', n: 10, vip: 1 }); };
+function updateGachaAgainBtns() {
+  const p = st.profile, C = st.cfg;
+  if (!p || !C || !$('gachaAgain1')) return;
+  const vip = !!st.lastGachaVip;
+  const b1 = $('gachaAgain1'), b10 = $('gachaAgain10');
+  b1.className = vip ? 'wish-btn gold' : 'wish-btn';
+  b10.className = vip ? 'wish-btn mythic' : 'wish-btn gold';
+  if (vip) {
+    b1.querySelector('b').textContent = '👑 Triệu Hồi Tiếp ×1';
+    b10.querySelector('b').textContent = '👑 Triệu Hồi Tiếp ×10';
+    $('gachaAgain1c').textContent = `💰 ${fmt(C.vipHeroCost1)} vàng (có ${fmt(p.gold)})`;
+    $('gachaAgain10c').textContent = `💰 ${fmt(C.vipHeroCost10)} vàng`;
+    b1.disabled = p.gold < C.vipHeroCost1;
+    b10.disabled = p.gold < C.vipHeroCost10;
+  } else {
+    const tk1 = p.tickets >= 1, tk10 = p.tickets >= 10;
+    b1.querySelector('b').textContent = '✨ Triệu Hồi Tiếp ×1';
+    b10.querySelector('b').textContent = '🌟 Triệu Hồi Tiếp ×10';
+    $('gachaAgain1c').textContent = tk1 ? `🎫 1 vé (có ${p.tickets})` : `💰 ${fmt(C.heroCost1)} vàng`;
+    $('gachaAgain10c').textContent = tk10 ? `🎫 10 vé (có ${p.tickets})` : `💰 ${fmt(C.heroCost10)} vàng`;
+    b1.disabled = !tk1 && p.gold < C.heroCost1;
+    b10.disabled = !tk10 && p.gold < C.heroCost10;
+  }
+}
+if ($('gachaAgain1')) $('gachaAgain1').onclick = () => {
+  if (st.lastGachaVip) send({ t: 'gacha_hero', n: 1, vip: 1 });
+  else send({ t: 'gacha_hero', n: 1, ticket: (st.profile && st.profile.tickets >= 1) ? 1 : 0 });
+};
+if ($('gachaAgain10')) $('gachaAgain10').onclick = () => {
+  if (st.lastGachaVip) send({ t: 'gacha_hero', n: 10, vip: 1 });
+  else send({ t: 'gacha_hero', n: 10, ticket: (st.profile && st.profile.tickets >= 10) ? 1 : 0 });
+};
 document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-ctab]').forEach(x => x.classList.toggle('active', x === b));
   $('charGrid').classList.toggle('hidden', b.dataset.ctab !== 'base');
@@ -1006,6 +1039,7 @@ function showHeroGacha(pulls) {
     const f = document.createElement('div'); f.className = 'flash'; f.style.background = C.heroRanks[best].color;
     document.body.appendChild(f); setTimeout(() => f.remove(), 750);
   }
+  updateGachaAgainBtns();
   $('gachaOverlay').classList.remove('hidden');
 }
 $('gachaClose').onclick = () => $('gachaOverlay').classList.add('hidden');
