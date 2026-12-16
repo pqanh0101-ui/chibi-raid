@@ -867,7 +867,13 @@ const G = (() => {
     lvlKey = key;
     const U = st.cfg.upgrades;
     const skCnt = Object.keys(p.u || {}).filter(k => U[k] && U[k].kind === 'skill').length;
-    $('lvlTitle').textContent = `⭐ LÊN CẤP! Kỹ năng: ${skCnt}/4${p.ev ? ` · 🌟 ${p.ev}` : ''}${p.np > 1 ? ` (còn ${p.np} lượt)` : ''}`;
+    $('lvlTitle').textContent = `✦ LÊN CẤP! Kỹ năng: ${skCnt}/4${p.ev ? ` · 🌟 ${p.ev}` : ''}${p.np > 1 ? ` (còn ${p.np} lượt)` : ''} ✦`;
+    const UP_IC = {
+      dmg: '⚔️', aspd: '🔥', hp: '❤️', spd: '👟', crit: '🎯', cdr: '⏳', regen: '💚', steal: '🩸', magnet: '🧲', gold: '💰',
+      orbit: '☄️', zap: '⚡', nova: '❄️', double: '✨', thorns: '🌵', blade: '🗡️', boom: '🪃', star: '🌠', poison: '☠️',
+      shield: '🛡️', revive: '🦅', blackhole: '🌀', autobeam: '🔮', drone: '🤖', vamp: '🦇', skyspear: '🔱',
+      shockwave: '💥', chain_crit: '⚡', timestop: '⏱️',
+    };
     const cards = $('lvlCards');
     cards.innerHTML = '';
     p.up.forEach((k, i) => {
@@ -876,9 +882,11 @@ const G = (() => {
       c.className = 'lvl-card';
       c.style.setProperty('--uc', u.color);
       c.style.animationDelay = (i * 0.06) + 's';
-      c.innerHTML = `<kbd>${i + 1}</kbd><span class="kind">${u.kind === 'skill' ? 'KỸ NĂNG' : 'CHỈ SỐ'}</span>
-        <div class="ic">${u.name[0]}</div><b>${u.name}</b>
-        <div class="lv">${u.filler ? '&nbsp;' : have ? `Cấp ${have} → ${have + 1}` : 'Mới!'}</div><p>${u.desc}</p>`;
+      const maxLv = u.max || 3;
+      const stars = u.filler ? '✦ THƯỞNG ✦' : ('★'.repeat(Math.min(maxLv, have + 1)) + '☆'.repeat(Math.max(0, maxLv - have - 1)));
+      c.innerHTML = `<kbd>${i + 1}</kbd><span class="kind">${u.kind === 'skill' ? '✦ KỸ NĂNG' : '◆ CHỈ SỐ'}</span>
+        <div class="ic">${UP_IC[k] || u.name[0]}</div><b>${u.name}</b>
+        <div class="lv">${stars}</div><p>${u.desc}</p>`;
       const go = e => { e.preventDefault(); e.stopPropagation(); pickUp(i); };
       c.addEventListener('mousedown', go);
       c.addEventListener('touchstart', go, { passive: false });

@@ -142,26 +142,52 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .touch .controls { display: none; }
 .leave { position: absolute; left: 12px; bottom: 12px; opacity: .7; background: linear-gradient(180deg, #868e96, #495057); box-shadow: 0 3px 0 #343a40; }
 
-/* ---------- level-up cards ---------- */
-.lvlup { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); text-align: center; z-index: 5; pointer-events: none; }
-.lvl-title { font-weight: 900; font-size: 22px; color: #ffe066; text-shadow: 0 2px 0 #2b2340, 0 0 12px #ff922b; margin-bottom: 8px; animation: pop .35s; }
-.lvl-cards { display: flex; gap: 10px; justify-content: center; }
-.lvl-card { pointer-events: auto; cursor: pointer; width: 170px; background: #fffdf7; border-radius: 16px; padding: 10px 10px 12px; box-shadow: 0 6px 0 #2b234099, 0 0 0 3px var(--uc); transition: transform .1s; animation: pop .3s backwards; position: relative; }
-.lvl-card:hover { transform: translateY(-4px) scale(1.03); }
-.lvl-card:active { transform: scale(.97); }
-.lvl-card .ic { width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 4px; background: radial-gradient(circle at 35% 30%, #fff8, transparent 50%), var(--uc); color: #fff; font-weight: 900; font-size: 20px; line-height: 44px; text-shadow: 0 1px 2px #0006; }
-.lvl-card b { display: block; font-size: 15px; }
-.lvl-card .lv { font-size: 12px; font-weight: 800; color: #ff4f8b; }
-.lvl-card p { margin: 4px 0 0; font-size: 12px; color: #5f4b8b; line-height: 1.3; }
-.lvl-card .kind { position: absolute; top: 6px; right: 8px; font-size: 10px; font-weight: 900; color: #fff; background: var(--uc); border-radius: 6px; padding: 1px 5px; }
-.lvl-card kbd { position: absolute; top: 6px; left: 8px; }
-@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.touch .lvlup { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+/* ---------- level-up cards (Genshin Blessing Cards) ---------- */
+.lvlup { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); text-align: center; z-index: 5; pointer-events: none; }
+.lvl-title {
+  display: inline-block; font-weight: 900; font-size: 17px; letter-spacing: 1px; color: #fff6dc;
+  background: linear-gradient(90deg, rgba(16, 20, 36, 0.2), rgba(20, 24, 44, 0.92) 20%, rgba(20, 24, 44, 0.92) 80%, rgba(16, 20, 36, 0.2));
+  border-top: 1.5px solid rgba(211, 188, 142, 0.75); border-bottom: 1.5px solid rgba(211, 188, 142, 0.75);
+  padding: 5px 26px; margin-bottom: 12px; text-shadow: 0 2px 8px rgba(211, 188, 142, 0.55); animation: pop .3s;
+}
+.lvl-cards { display: flex; gap: 14px; justify-content: center; }
+.lvl-card {
+  pointer-events: auto; cursor: pointer; width: 184px;
+  background: linear-gradient(180deg, rgba(28, 34, 62, 0.94), rgba(14, 18, 34, 0.97));
+  border: 1.5px solid rgba(211, 188, 142, 0.65); border-top: 4px solid var(--uc);
+  border-radius: 18px; padding: 14px 12px 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 245, 220, 0.16);
+  transition: transform .14s, box-shadow .14s, border-color .14s;
+  animation: pop .28s backwards; position: relative; overflow: hidden;
+}
+.lvl-card::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 68px; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, var(--uc), transparent 72%); opacity: 0.24;
+}
+.lvl-card:hover { transform: translateY(-7px) scale(1.04); border-color: #fff2cc; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 22px var(--uc); }
+.lvl-card:active { transform: translateY(-2px) scale(.98); }
+.lvl-card .ic {
+  width: 56px; height: 56px; border-radius: 50%; margin: 2px auto 8px; position: relative;
+  background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.45), transparent 55%), linear-gradient(135deg, rgba(20,24,44,.9), var(--uc));
+  border: 2px solid #f6e7c1; box-shadow: 0 0 16px var(--uc), inset 0 0 8px rgba(255,255,255,.35);
+  color: #fff; font-size: 26px; line-height: 52px; text-align: center;
+}
+.lvl-card b { display: block; font-size: 15px; color: #fff6dc; letter-spacing: 0.3px; }
+.lvl-card .lv { font-size: 12px; font-weight: 900; color: #ffd43b; margin-top: 2px; letter-spacing: 1px; }
+.lvl-card p { margin: 6px 0 0; font-size: 11.5px; color: #d5cee0; line-height: 1.38; }
+.lvl-card .kind {
+  position: absolute; top: 7px; right: 8px; font-size: 9.5px; font-weight: 900; letter-spacing: 0.5px;
+  color: #1d1a27; background: linear-gradient(135deg, #f6e7c1, var(--uc)); border-radius: 999px; padding: 2px 7px;
+}
+.lvl-card kbd { position: absolute; top: 7px; left: 8px; background: rgba(211, 188, 142, 0.25); color: #fff6dc; border: 1px solid rgba(211, 188, 142, 0.6); }
+@keyframes pop { from { transform: translateY(14px) scale(.84); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+.touch .lvlup { bottom: auto; top: 48%; transform: translate(-50%, -50%); }
 .touch .lvl-card kbd { display: none; }
 @media (max-width: 700px), (max-height: 500px) {
-  .lvl-card { width: 124px; padding: 8px 6px 10px; }
-  .lvl-card p { font-size: 11px; }
-  .lvl-title { font-size: 17px; }
+  .lvl-card { width: 136px; padding: 10px 7px 10px; }
+  .lvl-card .ic { width: 42px; height: 42px; font-size: 20px; line-height: 38px; }
+  .lvl-card p { font-size: 10.5px; }
+  .lvl-title { font-size: 14px; padding: 4px 16px; }
 }
 
 /* ---------- overlays ---------- */
