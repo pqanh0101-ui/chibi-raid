@@ -330,13 +330,20 @@ function renderPetsAndTalents() {
   const C = st.cfg, p = st.profile;
   if (!C || !p || !C.pets) return;
   const owned = new Set(p.pets || []);
+  const pstars = p.petStars || {};
+  const starMul = [1.0, 1.35, 1.75, 2.25, 3.0];
   $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
     const has = owned.has(id), eq = p.pet === id;
+    const stLv = pstars[id] || (has ? 1 : 0);
+    const starsHtml = has
+      ? `<span style="color:#ffd43b;font-weight:900">${'★'.repeat(stLv)}${'☆'.repeat(5 - stLv)}</span> <small style="color:#00f5d4">(x${starMul[Math.min(4, stLv - 1)].toFixed(2)})</small>`
+      : '<span class="muted small">🔒 Rơi 1★–5★ từ Phó Bản</span>';
     return `<div style="padding:8px;border-radius:14px;background:${eq ? 'rgba(211,188,142,.26)' : 'rgba(14,18,32,.65)'};border:1.5px solid ${eq ? '#f6e7c1' : 'rgba(211,188,142,.28)'};text-align:center">
-      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))">
+      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.5)'}">
       <div style="font-weight:900;font-size:13px;color:#f6e7c1">${d.name}</div>
+      <div style="margin:2px 0">${starsHtml}</div>
       <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
-      <button class="btn tiny ${eq ? 'alt' : 'gold'}" data-pet="${id}" style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : `Mua ${fmt(d.cost)}g`}</button>
+      <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : '🔒 Săn Phó Bản'}</button>
     </div>`;
   }).join('');
   $('petGrid').querySelectorAll('[data-pet]').forEach(b => b.onclick = () => send({ t: 'pet', id: b.dataset.pet }));
@@ -942,7 +949,7 @@ function showResults(m) {
   $('resBody').innerHTML = m.results.map((r, i) => `<tr class="${r.id === m.you ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)} <small class="muted">${C.characters[r.char].name}</small></td><td><b>${fmt(r.score)}</b></td><td>${r.kills}</td><td>${fmt(r.dmg)}</td><td>${fmt(r.heal)}</td><td>${r.deaths}</td></tr>`).join('');
   const w = m.reward;
   $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div>${w.winGold ? `<div class="rec">🎁 Rương kho báu: +${fmt(w.winGold)} vàng</div>` : ''}${w.placeGold ? `<div>Thưởng hạng: +${fmt(w.placeGold)}</div>` : ''}
-    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
+    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.petDrop ? `<div class="rec" style="color:#00f5d4">🐾 RƠI PET PHÓ BẢN: <b>${w.petDrop.name} ${'★'.repeat(w.petDrop.stars)}</b>${w.petDrop.status === 'new' ? ' (MỚI!)' : w.petDrop.status === 'dup_gold' ? ' (Đã Max 5★ → +3,000g!)' : ` → Nâng lên ${'★'.repeat(w.petDrop.newStars)}!`}</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
   $('resultsOverlay').classList.remove('hidden');
 }
 function showBRResults(r) {

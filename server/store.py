@@ -335,6 +335,7 @@ class Store:
         acc.setdefault("heroes", {})
         acc.setdefault("heroPity", 0)
         acc.setdefault("pets", [])
+        acc.setdefault("petStars", {pid: 1 for pid in acc.get("pets", [])})
         acc.setdefault("pet", None)
         acc.setdefault("talents", {})
         acc.setdefault("qstats", {"kills": 0, "bosses": 0, "pulls": 0, "bestLvl": 1})
@@ -345,7 +346,7 @@ class Store:
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
         return {k: acc[k] for k in ("user", "name", "nickSet", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
-                                    "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
+                                    "pets", "petStars", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
                                     "forgeHits", "frenzyLeft")}
 
     @staticmethod
@@ -363,16 +364,21 @@ class Store:
         tl = acc.get("talents") or {}
         for k, td in C.TALENTS.items():
             s[k] = s.get(k, 0.0) + tl.get(k, 0) * td["val"]
-        # Pet passive bonuses
+        # Pet passive bonuses (scaled by Pet Stars 1★ -> 5★!)
         pet = C.PETS.get(acc.get("pet"))
         if pet:
+            stars = (acc.get("petStars") or {}).get(acc.get("pet"), 1)
+            sm = [1.0, 1.35, 1.75, 2.25, 3.0][max(0, min(4, stars - 1))]
             if pet["kind"] == "gold":
-                s["gold"] += 25
+                s["gold"] += round(25 * sm)
             elif pet["kind"] == "homing":
-                s["crit"] += 12
+                s["crit"] += round(12 * sm)
             elif pet["kind"] == "laser":
-                s["atk"] += 15
-                s["hp"] += 15
+                s["atk"] += round(15 * sm)
+                s["hp"] += round(15 * sm)
+            else:
+                s["atk"] += round(6 * sm)
+                s["hp"] += round(6 * sm)
         return s
 
     # ---------- ForgeTax blacksmith system (10k blanks, dynamic level odds, 10 hits -> 7 rainbow safe auto-strikes!) ----------
@@ -511,7 +517,7 @@ class Store:
                     frenzyTriggered=frenzy_triggered, frenzyLeft=acc.get("frenzyLeft", 0),
                     forgeHits=acc.get("forgeHits", 0), oldLv=lv, newLv=new_lv, tax=tax, item=it), None
 
-    # ---------- pets, talents, quests, giftcodes ----------
+    # ---------- pets (dungeon boss drops 1★..5★ only, no gold purchase!), talents, quests, giftcodes ----------
     def buy_or_equip_pet(self, acc, pid):
         if pid is None:
             acc["pet"] = None
@@ -525,13 +531,37 @@ class Store:
             acc["pet"] = None if acc.get("pet") == pid else pid
             self.mark()
             return f"Đã {'trang bị' if acc['pet'] == pid else 'cất'} {pd['name']}!", None
-        if acc["gold"] < pd["cost"]:
-            return None, "Không đủ vàng để nhận nuôi thú cưng này."
-        acc["gold"] -= pd["cost"]
-        pets.append(pid)
-        acc["pet"] = pid
-        self.mark()
-        return f"🐾 Đã nhận nuôi & trang bị {pd['name']}!", None
+        return None, "🐾 Pet không bán bằng vàng — hãy đánh Phó Bản (Ải Boss) để săn rơi Pet 1★ → 5★!"
+
+    @staticmethod
+    def _roll_pet_drop(acc, level):
+        """Dungeon clear Pet drop: chance & 1★..5★ star weights scale with dungeon tier (Normal/Hard/Hell)."""
+        tier = C.BOSSES[level].get("tier", "normal") if 0 <= level < len(C.BOSSES) else "normal"
+        stage = C.BOSSES[level].get("stage", 1) if 0 <= level < len(C.BOSSES) else 1
+        drop_chance = (0.35 + stage * 0.02) if tier == "normal" else ((0.55 + stage * 0.02) if tier == "hard" else (0.75 + stage * 0.02))
+        if random.random() >= drop_chance:
+            return None
+        star_weights = [48, 30, 14, 6, 2] if tier == "normal" else ([25, 32, 25, 13, 5] if tier == "hard" else [10, 20, 30, 25, 15])
+        stars = random.choices([1, 2, 3, 4, 5], weights=star_weights)[0]
+        pid = random.choice(list(C.PETS.keys()))
+        pd = C.PETS[pid]
+        pets = acc.setdefault("pets", [])
+        pstars = acc.setdefault("petStars", {k: 1 for k in pets})
+        cur = pstars.get(pid, 0)
+        if pid not in pets:
+            pets.append(pid)
+            pstars[pid] = stars
+            if not acc.get("pet"):
+                acc["pet"] = pid
+            return dict(id=pid, name=pd["name"], stars=stars, newStars=stars, status="new")
+        if stars > cur:
+            pstars[pid] = stars
+            return dict(id=pid, name=pd["name"], stars=stars, newStars=stars, status="upgrade")
+        if cur < 5:
+            pstars[pid] = cur + 1
+            return dict(id=pid, name=pd["name"], stars=stars, newStars=cur + 1, status="starup")
+        acc["gold"] += 3000
+        return dict(id=pid, name=pd["name"], stars=stars, newStars=5, status="dup_gold", gold=3000)
 
     def upgrade_talent(self, acc, tid):
         td = C.TALENTS.get(tid)
@@ -765,10 +795,12 @@ class Store:
             qs = acc.setdefault("qstats", {})
             qs["kills"] = qs.get("kills", 0) + r.get("kills", 0)
             qs["bestLvl"] = max(qs.get("bestLvl", 1), r.get("lvl", 1))
+            pet_drop = None
             if win:
                 qs["bosses"] = qs.get("bosses", 0) + 1
+                pet_drop = self._roll_pet_drop(acc, level)
             rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg, winGold=wg,
-                                     gold=total_gold, tickets=tickets, record=record, unlocked=unlocked)
+                                     gold=total_gold, tickets=tickets, record=record, unlocked=unlocked, petDrop=pet_drop)
         self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]
         self.mark()
         return rewards
