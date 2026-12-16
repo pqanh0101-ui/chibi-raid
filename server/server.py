@@ -46,7 +46,7 @@ class Client:
 
     @property
     def key(self):
-        return self.acc["name"].lower() if self.acc else None
+        return (self.acc.get("user") or self.acc["name"]).lower() if self.acc else None
 
     def send(self, obj):
         if self.closed:

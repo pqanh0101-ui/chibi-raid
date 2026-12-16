@@ -951,6 +951,18 @@ class Store:
         self.mark()
         return pulls, None
 
+    def _find_acc(self, key):
+        if not key:
+            return None
+        k = str(key).lower()
+        acc = self.accounts.get(k)
+        if acc is not None:
+            return acc
+        for a in self.accounts.values():
+            if (a.get("user") or "").lower() == k or (a.get("name") or "").lower() == k:
+                return a
+        return None
+
     # ---------- match results ----------
     def settle_match(self, outcome):
         """outcome: dict(players=[...sorted by score desc], win, level, time).
@@ -961,7 +973,7 @@ class Store:
         multi = len(results) >= 2
         all_time = self.lb["allTime"]
         for place, r in enumerate(results):
-            acc = self.accounts.get(r["key"])
+            acc = self._find_acc(r["key"])
             if not acc:
                 continue
             gold, tickets = r["gold"], 0
@@ -1018,7 +1030,7 @@ class Store:
         return rewards
 
     def settle_br(self, s):
-        acc = self.accounts.get(s["key"])
+        acc = self._find_acc(s["key"])
         if not acc:
             return
         acc["gold"] += s["gold"]
