@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -190,30 +190,68 @@
         </div>
       </div>
       <div class="tab-body hidden" id="tab-inv">
-        <div class="inv-tools">
-          <select id="invFilter">
-            <option value="all">Tất cả (6 loại)</option>
-            <option value="weapon">Vũ Khí</option>
-            <option value="armor">Giáp</option>
-            <option value="helmet">Mũ</option>
-            <option value="boots">Giày</option>
-            <option value="ring">Nhẫn</option>
-            <option value="amulet">Dây Chuyền</option>
-          </select>
-          <select id="salvageRarity" title="Chọn cấp đồ cần phân tách hàng loạt">
-            <option value="<=1">Thường &amp; Hiếm</option>
-            <option value="0">Chỉ Thường (Xám)</option>
-            <option value="1">Chỉ Hiếm (Xanh)</option>
-            <option value="2">Chỉ Sử Thi (Tím)</option>
-            <option value="3">Chỉ Huyền Thoại (Vàng)</option>
-            <option value="4">Chỉ Thần Thoại (Đỏ)</option>
-            <option value="<=2">Từ Tím trở xuống</option>
-            <option value="<=3">Từ Vàng trở xuống</option>
-          </select>
-          <button class="btn tiny gold" id="salvageLow">Phân tách</button>
+        <div class="subtabs">
+          <button class="subtab active" data-invtab="forge">⚒️ Lò Rèn (ForgeTax)</button>
+          <button class="subtab" data-invtab="bag">🎒 Kho Đồ &amp; Mặc</button>
         </div>
-        <div id="invGrid" class="inv-grid"></div>
-        <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
+        <div id="forgePanel">
+          <div class="forge-section-title">1. Mua Phôi Thô (+0 · 2,000 vàng) — mua phôi rẻ để đốt thẻ xấu hoặc rèn lên +15!</div>
+          <div class="forge-blanks" id="forgeBlanks">
+            <button class="btn tiny alt" data-blank="weapon">⚔️ Phôi Vũ Khí</button>
+            <button class="btn tiny alt" data-blank="armor">🛡️ Phôi Giáp</button>
+            <button class="btn tiny alt" data-blank="helmet">🪖 Phôi Mũ</button>
+            <button class="btn tiny alt" data-blank="boots">🥾 Phôi Giày</button>
+            <button class="btn tiny alt" data-blank="ring">💍 Phôi Nhẫn</button>
+            <button class="btn tiny alt" data-blank="amulet">📿 Phôi Dây Chuyền</button>
+          </div>
+          <div class="forge-bag-box">
+            <div class="forge-bag-head">
+              <b>🎒 Túi Búa Chung (<span id="forgeBagCount">16</span> thẻ còn lại)</b>
+              <button class="btn tiny alt" id="forgeShuffleBtn">🔄 Trộn Túi (500g)</button>
+            </div>
+            <div id="forgeBagPills" class="forge-bag-pills"></div>
+          </div>
+          <div class="forge-anvil">
+            <div id="forgeItemView" class="forge-item-view muted">Chọn 1 phôi/trang bị bên dưới hoặc mua phôi mới để đặt lên Đe Rèn!</div>
+            <div class="forge-ember-row">
+              <div class="forge-ember-bar"><div id="forgeEmberFill" style="width:0%"></div><span id="forgeEmberTxt">🔥 Than Hồng: 0%</span></div>
+              <button class="btn tiny gold" id="forgeWardBtn" disabled>🛡️ Bùa Hộ Mệnh (0)</button>
+            </div>
+            <div id="forgeLog" class="forge-log hidden"></div>
+            <div class="forge-strike-row">
+              <button class="btn huge gold" id="forgeStrikeBtn" disabled>🔨 ĐẬP BÚA</button>
+              <button class="btn tiny" id="forgeEquipBtn" disabled>✅ Mặc</button>
+            </div>
+          </div>
+          <div class="forge-section-title">Chọn đồ trong kho để đặt lên Đe Rèn:</div>
+          <div id="forgePickGrid" class="inv-grid" style="max-height:145px"></div>
+        </div>
+        <div id="bagPanel" class="hidden">
+          <div class="inv-tools">
+            <select id="invFilter">
+              <option value="all">Tất cả (6 loại)</option>
+              <option value="weapon">Vũ Khí</option>
+              <option value="armor">Giáp</option>
+              <option value="helmet">Mũ</option>
+              <option value="boots">Giày</option>
+              <option value="ring">Nhẫn</option>
+              <option value="amulet">Dây Chuyền</option>
+            </select>
+            <select id="salvageRarity" title="Chọn cấp đồ cần phân tách hàng loạt">
+              <option value="<=1">Thường &amp; Hiếm</option>
+              <option value="0">Chỉ Thường (Xám)</option>
+              <option value="1">Chỉ Hiếm (Xanh)</option>
+              <option value="2">Chỉ Sử Thi (Tím)</option>
+              <option value="3">Chỉ Huyền Thoại (Vàng)</option>
+              <option value="4">Chỉ Thần Thoại (Đỏ)</option>
+              <option value="<=2">Từ Tím trở xuống</option>
+              <option value="<=3">Từ Vàng trở xuống</option>
+            </select>
+            <button class="btn tiny gold" id="salvageLow">Phân tách</button>
+          </div>
+          <div id="invGrid" class="inv-grid"></div>
+          <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
+        </div>
       </div>
       <div class="tab-body hidden" id="tab-pet">
         <h3>🐾 Thú Cưng Đồng Hành (Chiến đấu cùng bạn)</h3>
@@ -383,9 +421,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=39"></script>
-<script src="js/main.js?v=39"></script>
-<script src="js/br.js?v=39"></script>
-<script src="js/slot.js?v=39"></script>
+<script src="js/art.js?v=40"></script>
+<script src="js/main.js?v=40"></script>
+<script src="js/br.js?v=40"></script>
+<script src="js/slot.js?v=40"></script>
 </body>
 </html>

@@ -166,10 +166,14 @@ class Store:
         acc.setdefault("qstats", {"kills": 0, "bosses": 0, "pulls": 0, "bestLvl": 1})
         acc.setdefault("qclaimed", [])
         acc.setdefault("codes", [])
+        acc.setdefault("forgeBag", Store._new_forge_bag())
+        acc.setdefault("ember", 0)
+        acc.setdefault("ward", 0)
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
         return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
-                                    "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock")}
+                                    "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
+                                    "forgeBag", "ember", "ward")}
 
     @staticmethod
     def gear_stats(acc):
@@ -197,6 +201,133 @@ class Store:
                 s["atk"] += 15
                 s["hp"] += 15
         return s
+
+    # ---------- ForgeTax blacksmith system (buy blanks + Strike Bag + Ember/Ward) ----------
+    @staticmethod
+    def _new_forge_bag():
+        bag = ["flare"] * 2 + ["spark"] * 6 + ["dull"] * 3 + ["dent"] * 3 + ["crack"] * 2
+        random.shuffle(bag)
+        return bag
+
+    def buy_blank(self, acc, slot):
+        if slot not in C.GEAR_SLOTS:
+            return None, "Loại phôi không hợp lệ."
+        if len(acc["inv"]) >= C.MAX_INVENTORY:
+            return None, "Kho đồ đầy, hãy bán bớt đồ cũ."
+        cost = 2000
+        if acc["gold"] < cost:
+            return None, f"Cần {cost:,} vàng để mua phôi."
+        acc["gold"] -= cost
+        sdef = C.GEAR_SLOTS[slot]
+        base_main = max(2, round(random.randint(4, 6) * sdef["scale"]))
+        base_name = C.ITEM_NAMES[slot][0][0]
+        item = dict(uid=acc["nextUid"], slot=slot, r=0, lv=0, baseMain=base_main, baseName=base_name,
+                    name=f"Phôi {sdef['name']} +0", main=base_main, subs={})
+        acc["nextUid"] += 1
+        acc["inv"].append(item)
+        self.mark()
+        return item, None
+
+    def forge_shuffle(self, acc):
+        cost = 500
+        if acc["gold"] < cost:
+            return None, f"Cần {cost:,} vàng để trộn lại Túi Búa."
+        acc["gold"] -= cost
+        acc["forgeBag"] = self._new_forge_bag()
+        self.mark()
+        return "🔄 Đã trộn mới Túi Búa 16 thẻ!", None
+
+    def forge_ward(self, acc):
+        if acc.get("ember", 0) < 100:
+            return None, "Cần đủ 100% Than Hồng để kích hoạt Bùa Hộ Mệnh!"
+        acc["ember"] = 0
+        acc["ward"] = acc.get("ward", 0) + 3
+        self.mark()
+        return "🛡️ Đã kích hoạt Bùa Hộ Mệnh (+3 nhát búa chống vỡ & chống tụt cấp)!", None
+
+    def forge_strike(self, acc, uid):
+        it = next((i for i in acc["inv"] if i["uid"] == uid), None)
+        if not it:
+            return None, "Không tìm thấy trang bị."
+        lv = it.get("lv", 0)
+        if lv >= 15:
+            return None, "Trang bị đã đạt cấp tối đa +15 Tuyệt Thế!"
+        tax = 500 + lv * 400
+        if acc["gold"] < tax:
+            return None, f"Không đủ vàng đóng Thuế Rèn ({tax:,} vàng)!"
+        acc["gold"] -= tax
+
+        bag = acc.get("forgeBag")
+        if not bag:
+            bag = self._new_forge_bag()
+            acc["forgeBag"] = bag
+        token = bag.pop(random.randrange(len(bag)))
+        if not bag:
+            acc["forgeBag"] = self._new_forge_bag()
+
+        ward_used = False
+        shattered = False
+        delta = 0
+        if token == "flare":
+            delta = 2
+            acc["ember"] = min(100, acc.get("ember", 0) + 15)
+        elif token == "spark":
+            delta = 1
+            acc["ember"] = min(100, acc.get("ember", 0) + 15)
+        elif token == "dull":
+            delta = 0
+            acc["ember"] = min(100, acc.get("ember", 0) + 25)
+        elif token == "dent":
+            if acc.get("ward", 0) > 0:
+                acc["ward"] -= 1
+                ward_used = True
+                delta = 0
+            elif lv >= 9:
+                shattered = True
+            else:
+                delta = -1
+            acc["ember"] = min(100, acc.get("ember", 0) + (45 if shattered else 25))
+        elif token == "crack":
+            if acc.get("ward", 0) > 0:
+                acc["ward"] -= 1
+                ward_used = True
+                delta = 0
+            elif lv >= 3:
+                shattered = True
+            else:
+                delta = 0  # +0..+2 Raw Blank is safe from shattering!
+            acc["ember"] = min(100, acc.get("ember", 0) + (45 if shattered else 25))
+
+        if shattered:
+            acc["inv"].remove(it)
+            if acc["eq"].get(it["slot"]) == uid:
+                acc["eq"][it["slot"]] = None
+            self.mark()
+            return dict(token=token, shattered=True, wardUsed=False, oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
+
+        new_lv = max(0, min(15, lv + delta))
+        it["lv"] = new_lv
+        new_r = min(4, new_lv // 3)
+        it["r"] = max(it.get("r", 0), new_r) if delta < 0 else new_r
+        sdef = C.GEAR_SLOTS[it["slot"]]
+        base_main = it.setdefault("baseMain", max(2, round(it["main"] / max(1.0, 1 + lv * 0.25))))
+        it["main"] = max(1, round(base_main * (1 + new_lv * 0.30 + new_lv * new_lv * 0.036)))
+        need_subs = C.RARITIES[it["r"]]["subs"]
+        subs = it.setdefault("subs", {})
+        while len(subs) < need_subs:
+            avail = [k for k in C.SUBSTATS if k not in subs]
+            if not avail:
+                break
+            k = random.choice(avail)
+            lo, hi = C.SUBSTATS[k]["range"]
+            subs[k] = random.randint(lo, hi)
+        if delta > 0 and subs:
+            sk = random.choice(list(subs.keys()))
+            subs[sk] = min(35, subs[sk] + delta)
+        tier_name = C.ITEM_NAMES[it["slot"]][it["r"]][0]
+        it["name"] = f"{tier_name} +{new_lv}" if new_lv > 0 else f"Phôi {sdef['name']} +0"
+        self.mark()
+        return dict(token=token, shattered=False, wardUsed=ward_used, oldLv=lv, newLv=new_lv, tax=tax, item=it), None
 
     # ---------- pets, talents, quests, giftcodes ----------
     def buy_or_equip_pet(self, acc, pid):

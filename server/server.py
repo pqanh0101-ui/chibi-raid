@@ -277,6 +277,30 @@ def handle(c, msg):
         c.send(dict(t="err" if err else "toast", msg=err or res))
         if not err:
             send_profile(c)
+    elif t == "buy_blank":
+        it, err = store.buy_blank(c.acc, msg.get("slot"))
+        if err:
+            c.send(dict(t="err", msg=err))
+        else:
+            send_profile(c)
+            c.send(dict(t="blank_ok", item=it))
+    elif t == "forge_strike":
+        res, err = store.forge_strike(c.acc, msg.get("uid"))
+        if err:
+            c.send(dict(t="err", msg=err))
+        else:
+            send_profile(c)
+            c.send(dict(t="forge_res", res=res))
+    elif t == "forge_shuffle":
+        res, err = store.forge_shuffle(c.acc)
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
+    elif t == "forge_ward":
+        res, err = store.forge_ward(c.acc)
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
     elif t == "slot_reward":
         wv = max(0, min(50, int(msg.get("wave", 0))))
         won = bool(msg.get("won"))

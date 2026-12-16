@@ -68,6 +68,14 @@ function onMsg(m) {
     case 'back': if (st.screen === 'game' || st.screen === 'br') showScreen('lobby'); if (BOT) setTimeout(() => send({ t: 'join' }), 1500); break;
     case 'gacha': showGacha(m.items); break;
     case 'gacha_hero': showHeroGacha(m.pulls); break;
+    case 'blank_ok':
+      st.forgeUid = m.item.uid;
+      renderForge();
+      toast(`⚒️ Đã mua ${m.item.name} — đặt lên Đe Rèn sẵn sàng!`);
+      break;
+    case 'forge_res':
+      showForgeResult(m.res);
+      break;
     case 'lb': st.lb = m; renderLB(); break;
     case 'toast': toast(m.msg); break;
     case 'err':
@@ -426,15 +434,117 @@ function renderInventory() {
   const it = p.inv.find(i => i.uid === st.selItem);
   const det = $('invDetail');
   updateSalvageBtn();
+  renderForge();
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
   det.innerHTML = `<b style="color:${C.rarities[it.r].color};font-size:16px">${it.name}</b> <small>(${C.rarities[it.r].name} · ${(C.gearSlots[it.slot] || {}).name || it.slot})</small><br>${itemStatText(it)}<br>
     <button class="btn tiny" id="eqBtn">${isEq ? 'Tháo ra' : 'Trang bị'}</button>
+    <button class="btn tiny alt" id="toForgeBtn">⚒️ Đem Lên Đe Rèn</button>
     ${isEq ? '' : `<button class="btn tiny gold" id="salBtn">Phân giải (+${C.rarities[it.r].salvage} vàng)</button>`}`;
   $('eqBtn').onclick = () => send({ t: 'equip', uid: it.uid });
+  $('toForgeBtn').onclick = () => {
+    st.forgeUid = it.uid;
+    document.querySelector('[data-invtab="forge"]').click();
+    renderForge();
+  };
   if (!isEq) $('salBtn').onclick = () => { send({ t: 'salvage', uids: [it.uid] }); st.selItem = null; };
   updateSalvageBtn();
 }
+
+// ---- ForgeTax Blacksmith UI ----
+function showForgeResult(res) {
+  const el = $('forgeLog');
+  if (!el) return;
+  el.classList.remove('hidden', 'good', 'bad', 'ward');
+  const TOK = { flare: '🔥 TINH QUANG (+2)', spark: '✨ TIA LỬA (+1)', dull: '⚪ XỊT (+0)', dent: '🔻 MÓP (-1)', crack: '💥 NỨT VỠ!' };
+  if (res.shattered) {
+    el.classList.add('bad');
+    el.textContent = `${TOK[res.token] || res.token} — ${res.name} ĐÃ VỠ NÁT THÀNH PHẾ LIỆU! (+45% Than Hồng)`;
+    if (st.forgeUid && !st.profile.inv.some(i => i.uid === st.forgeUid)) st.forgeUid = null;
+  } else if (res.wardUsed) {
+    el.classList.add('ward');
+    el.textContent = `🛡️ BÙA HỘ MỆNH ĐÃ ĐỠ ${TOK[res.token]}! ${res.item.name} an toàn!`;
+  } else if (res.newLv > res.oldLv) {
+    el.classList.add('good');
+    el.textContent = `${TOK[res.token]} → ${res.item.name} (+${res.newLv - res.oldLv} Cấp!)`;
+  } else if (res.newLv < res.oldLv) {
+    el.classList.add('bad');
+    el.textContent = `${TOK[res.token]} → Tụt xuống ${res.item.name}!`;
+  } else {
+    el.textContent = `${TOK[res.token]} — ${res.item.name} không đổi cấp (+25% Than Hồng).`;
+  }
+  renderForge();
+}
+
+function renderForge() {
+  const p = st.profile, C = st.cfg;
+  if (!p || !C || !$('forgeBagPills')) return;
+  const bag = p.forgeBag || [];
+  $('forgeBagCount').textContent = bag.length;
+  const cnt = { flare: 0, spark: 0, dull: 0, dent: 0, crack: 0 };
+  for (const t of bag) cnt[t] = (cnt[t] || 0) + 1;
+  $('forgeBagPills').innerHTML =
+    `<span class="fb-pill flare">🔥 Tinh Quang +2: <b>${cnt.flare}</b></span>` +
+    `<span class="fb-pill spark">✨ Tia Lửa +1: <b>${cnt.spark}</b></span>` +
+    `<span class="fb-pill dull">⚪ Xịt +0: <b>${cnt.dull}</b></span>` +
+    `<span class="fb-pill dent">🔻 Móp -1: <b>${cnt.dent}</b></span>` +
+    `<span class="fb-pill crack">💥 Nứt Vỡ: <b>${cnt.crack}</b></span>`;
+
+  const ember = Math.min(100, p.ember || 0), ward = p.ward || 0;
+  $('forgeEmberFill').style.width = ember + '%';
+  $('forgeEmberTxt').textContent = `🔥 Than Hồng: ${ember}%` + (ward ? ` · 🛡️ Bùa: ${ward}` : '');
+  const wBtn = $('forgeWardBtn');
+  wBtn.disabled = ember < 100;
+  wBtn.textContent = ember >= 100 ? '🛡️ KÍCH BÙA (+3)' : `🛡️ Bùa (${ward})`;
+
+  const it = p.inv.find(i => i.uid === st.forgeUid) || null;
+  const view = $('forgeItemView'), sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn');
+  if (!it) {
+    view.innerHTML = '<div class="muted small">Mua 1 Phôi Thô ở trên hoặc bấm vào món đồ bên dưới để đặt lên Đe Rèn!</div>';
+    sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
+    eBtn.disabled = true;
+  } else {
+    const lv = it.lv || 0, tax = 500 + lv * 400;
+    const risk = ward > 0
+      ? '<span style="color:#74d9f7">🛡️ Đang có Bùa Hộ Mệnh: CHỐNG VỠ 100%!</span>'
+      : lv < 3 ? '<span style="color:#8ce99a">✅ Phôi Thô (+0..+2): AN TOÀN (không vỡ)</span>'
+      : lv < 9 ? '<span style="color:#ffd43b">⚠️ Bậc Tôi Luyện (+3..+8): gặp 💥 Nứt sẽ VỠ NÁT!</span>'
+      : '<span style="color:#ff4d6d">💀 Bậc Đại Sư/Tuyệt Thế (+9..+15): gặp 💥 Nứt hoặc 🔻 Móp đều VỠ NÁT!</span>';
+    view.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${C.rarities[it.r].color};font-size:15px">${it.name}</b> <small>(${C.rarities[it.r].name})</small><br>${itemStatText(it)}<br>${risk}</div>`;
+    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 96);
+    sBtn.disabled = lv >= 15;
+    sBtn.textContent = lv >= 15 ? '🌟 ĐÃ TỐI ĐA +15!' : `🔨 ĐẬP BÚA (Thuế Rèn: ${fmt(tax)}g)`;
+    const isEq = p.eq[it.slot] === it.uid;
+    eBtn.disabled = false;
+    eBtn.textContent = isEq ? '✓ Đang mặc' : '✅ Mặc';
+    eBtn.onclick = () => send({ t: 'equip', uid: it.uid });
+  }
+
+  const pg = $('forgePickGrid');
+  pg.innerHTML = '';
+  const sorted = [...p.inv].sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.r - a.r || b.uid - a.uid);
+  const eq = new Set(Object.values(p.eq));
+  if (!sorted.length) pg.innerHTML = '<div class="muted small" style="grid-column:1/-1">Chưa có đồ — hãy mua 1 Phôi Thô ở trên!</div>';
+  for (const x of sorted) {
+    const d = document.createElement('div');
+    d.className = 'inv-item' + (eq.has(x.uid) ? ' eq' : '') + (st.forgeUid === x.uid ? ' sel' : '');
+    d.innerHTML = `<canvas width="96" height="96"></canvas><span style="position:absolute;bottom:2px;right:3px;font-size:10px;font-weight:900;color:#ffe066;text-shadow:0 1px 2px #000">+${x.lv || 0}</span>`;
+    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), x.slot, x.r, 96);
+    d.title = x.name;
+    d.onclick = () => { st.forgeUid = x.uid; renderForge(); };
+    pg.appendChild(d);
+  }
+}
+
+document.querySelectorAll('[data-invtab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-invtab]').forEach(x => x.classList.toggle('active', x === b));
+  $('forgePanel').classList.toggle('hidden', b.dataset.invtab !== 'forge');
+  $('bagPanel').classList.toggle('hidden', b.dataset.invtab !== 'bag');
+});
+document.querySelectorAll('[data-blank]').forEach(b => b.onclick = () => send({ t: 'buy_blank', slot: b.dataset.blank }));
+if ($('forgeStrikeBtn')) $('forgeStrikeBtn').onclick = () => { if (st.forgeUid) send({ t: 'forge_strike', uid: st.forgeUid }); };
+if ($('forgeShuffleBtn')) $('forgeShuffleBtn').onclick = () => send({ t: 'forge_shuffle' });
+if ($('forgeWardBtn')) $('forgeWardBtn').onclick = () => send({ t: 'forge_ward' });
 function getSalvageTargets() {
   const p = st.profile, C = st.cfg;
   if (!p || !C) return { uids: [], gold: 0, label: '' };
