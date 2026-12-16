@@ -17,8 +17,65 @@ DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.ab
 ACC_FILE = os.path.join(DATA_DIR, "accounts.json")
 LB_FILE = os.path.join(DATA_DIR, "leaderboard.json")
 BACKUP_SECRET = os.environ.get("STORE_SECRET", "chibi-raid-persist-v1-2026-pqanh").encode("utf-8")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 GIST_TOKEN = os.environ.get("GIST_TOKEN", "").strip()
 GIST_ID = os.environ.get("GIST_ID", "").strip()
+_DB_LOCK = threading.Lock()
+
+
+def _pg_connect():
+    if not DATABASE_URL:
+        return None
+    try:
+        import psycopg2
+        conn = psycopg2.connect(DATABASE_URL, connect_timeout=6)
+        conn.autocommit = True
+        return conn
+    except Exception:
+        return None
+
+
+def _pg_load():
+    conn = _pg_connect()
+    if not conn:
+        return None, None
+    try:
+        with conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS kv_store (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+            cur.execute("SELECT k, v FROM kv_store WHERE k IN ('accounts', 'leaderboard')")
+            rows = dict(cur.fetchall())
+        conn.close()
+        accs = json.loads(rows["accounts"]) if "accounts" in rows else None
+        lb = json.loads(rows["leaderboard"]) if "leaderboard" in rows else None
+        return accs, lb
+    except Exception:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return None, None
+
+
+def _pg_save(accounts, lb):
+    if not DATABASE_URL:
+        return
+    with _DB_LOCK:
+        conn = _pg_connect()
+        if not conn:
+            return
+        try:
+            acc_s = json.dumps(accounts, ensure_ascii=False)
+            lb_s = json.dumps(lb, ensure_ascii=False)
+            with conn.cursor() as cur:
+                cur.execute("CREATE TABLE IF NOT EXISTS kv_store (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
+                cur.execute("INSERT INTO kv_store (k, v) VALUES ('accounts', %s) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", (acc_s,))
+                cur.execute("INSERT INTO kv_store (k, v) VALUES ('leaderboard', %s) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", (lb_s,))
+            conn.close()
+        except Exception:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def _gist_load():
@@ -87,7 +144,8 @@ GIFTS = []
 
 class Store:
     def __init__(self):
-        cloud_acc, cloud_lb = _gist_load()
+        pg_acc, pg_lb = _pg_load()
+        cloud_acc, cloud_lb = (pg_acc, pg_lb) if pg_acc is not None else _gist_load()
         local_acc = _load(ACC_FILE, {})
         local_lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
         self.accounts = cloud_acc if isinstance(cloud_acc, dict) and len(cloud_acc) >= len(local_acc) else local_acc
@@ -179,7 +237,11 @@ class Store:
             _save(ACC_FILE, self.accounts)
             _save(LB_FILE, self.lb)
             self.dirty = False
-            if GIST_TOKEN and GIST_ID and time.time() - self._last_cloud_sync >= 10:
+            if DATABASE_URL:
+                snap_acc = json.loads(json.dumps(self.accounts, ensure_ascii=False))
+                snap_lb = json.loads(json.dumps(self.lb, ensure_ascii=False))
+                threading.Thread(target=_pg_save, args=(snap_acc, snap_lb), daemon=True).start()
+            elif GIST_TOKEN and GIST_ID and time.time() - self._last_cloud_sync >= 10:
                 self._last_cloud_sync = time.time()
                 snap_acc = json.loads(json.dumps(self.accounts, ensure_ascii=False))
                 snap_lb = json.loads(json.dumps(self.lb, ensure_ascii=False))
@@ -216,6 +278,7 @@ class Store:
             self._apply_gifts(acc)
             self.accounts[key] = acc
             self.mark()
+            self.flush()
             return acc, acc["token"]
 
         if action == "login":

@@ -1,1 +1,2 @@
-# Chibi Raid uses only the Python standard library.
+# Chibi Raid dependencies (psycopg2-binary for persistent PostgreSQL on Render)
+psycopg2-binary>=2.9.9
