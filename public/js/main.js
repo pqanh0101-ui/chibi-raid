@@ -86,9 +86,8 @@ function onMsg(m) {
     case 'gacha_hero': showHeroGacha(m.pulls); break;
     case 'blank_ok':
       st.forgeUid = m.item.uid;
-      // Animate hammer swing!
-  const hm = $('ftHammer');
-  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+      // Animate heavy hammer smash + flying molten sparks + anvil shake!
+  spawnForgeImpact(res);
   renderForge();
       toast(`⚒️ Đã mua ${m.item.name} — đặt lên Đe Rèn sẵn sàng!`);
       break;
@@ -519,9 +518,8 @@ function renderInventory() {
   const it = p.inv.find(i => i.uid === st.selItem);
   const det = $('invDetail');
   updateSalvageBtn();
-  // Animate hammer swing!
-  const hm = $('ftHammer');
-  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+  // Animate heavy hammer smash + flying molten sparks + anvil shake!
+  spawnForgeImpact(res);
   renderForge();
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
@@ -533,9 +531,8 @@ function renderInventory() {
   $('toForgeBtn').onclick = () => {
     st.forgeUid = it.uid;
     document.querySelector('[data-invtab="forge"]').click();
-    // Animate hammer swing!
-  const hm = $('ftHammer');
-  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+    // Animate heavy hammer smash + flying molten sparks + anvil shake!
+  spawnForgeImpact(res);
   renderForge();
   };
   if (!isEq) $('salBtn').onclick = () => { send({ t: 'salvage', uids: [it.uid] }); st.selItem = null; };
@@ -554,6 +551,49 @@ function calcForgeOdds(lv) {
   const success = Math.max(14, 100 - (great + keep + damage + shatter));
   keep += 100 - (great + success + keep + damage + shatter);
   return { great, success, keep, damage, shatter };
+}
+
+function spawnForgeImpact(res) {
+  const hm = $('ftHammer');
+  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); }
+  const wrap = $('ftAnvilWrap');
+  const big = !!(res && (res.outcome === 'great' || res.shattered || res.frenzyTriggered));
+  if (wrap) {
+    wrap.classList.remove('shake', 'shake-big'); void wrap.offsetWidth;
+    wrap.classList.add(big ? 'shake-big' : 'shake');
+  }
+  const img = $('ftItemImg');
+  if (img && !img.classList.contains('hidden')) {
+    img.classList.remove('hit'); void img.offsetWidth; img.classList.add('hit');
+  }
+  const box = $('ftSparks');
+  if (!box) return;
+  box.innerHTML = '';
+  const ring = document.createElement('div');
+  ring.className = 'ft-flash-ring';
+  const rc = res && res.shattered ? '#ff4d6d' : (res && res.inFrenzy ? '#00f5d4' : (res && res.outcome === 'great' ? '#fff3bf' : '#ffd43b'));
+  ring.style.setProperty('--rc', rc);
+  box.appendChild(ring);
+  const rainbow = ['#ff4d6d', '#ff922b', '#ffd43b', '#51cf66', '#339af0', '#cc5de8', '#00f5d4'];
+  const fire = ['#fff9db', '#ffe066', '#ffa94d', '#ff6b00', '#ff4d00'];
+  const cnt = big ? 28 : 20;
+  for (let i = 0; i < cnt; i++) {
+    const sp = document.createElement('div');
+    sp.className = 'ft-spark';
+    const ang = -Math.PI * (0.08 + Math.random() * 0.84); // upward/sideways fountain
+    const dist = (big ? 85 : 60) + Math.random() * (big ? 95 : 70);
+    const sx = Math.cos(ang) * dist;
+    const sy = Math.sin(ang) * dist + 28 + Math.random() * 24; // gravity arc
+    const deg = Math.atan2(sy, sx) * 180 / Math.PI;
+    const col = res && res.shattered ? (i % 2 ? '#ff4d6d' : '#ff8787')
+      : (res && res.inFrenzy ? rainbow[i % rainbow.length] : fire[i % fire.length]);
+    sp.style.setProperty('--sx', `${sx.toFixed(1)}px`);
+    sp.style.setProperty('--sy', `${sy.toFixed(1)}px`);
+    sp.style.setProperty('--sa', `${deg.toFixed(1)}deg`);
+    sp.style.setProperty('--sc', col);
+    sp.style.setProperty('--sd', `${(0.32 + Math.random() * 0.22).toFixed(2)}s`);
+    box.appendChild(sp);
+  }
 }
 
 function showForgeResult(res) {
@@ -584,9 +624,8 @@ function showForgeResult(res) {
       toast('🌈 ĐỦ 10 PHÁT! BÙA BẢO HỘ CẦU VỒNG KÍCH HOẠT — TỰ ĐẬP 7 PHÁT LIÊN TỤC KHÔNG VỠ!');
     }
   }
-  // Animate hammer swing!
-  const hm = $('ftHammer');
-  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+  // Animate heavy hammer smash + flying molten sparks + anvil shake!
+  spawnForgeImpact(res);
   renderForge();
   // Auto-hammer during 7-hit Rainbow Protection Frenzy!
   if (frenzyTimer) { clearTimeout(frenzyTimer); frenzyTimer = null; }
@@ -700,6 +739,7 @@ document.querySelectorAll('[data-shopcat]').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('[data-blank]').forEach(b => b.onclick = () => send({ t: 'buy_blank', slot: b.dataset.blank }));
 if ($('forgeStrikeBtn')) $('forgeStrikeBtn').onclick = () => { if (st.forgeUid) send({ t: 'forge_strike', uid: st.forgeUid }); };
+if ($('ftHammer')) $('ftHammer').onclick = () => { if (st.forgeUid && $('forgeStrikeBtn') && !$('forgeStrikeBtn').disabled) send({ t: 'forge_strike', uid: st.forgeUid }); };
 function getSalvageTargets() {
   const p = st.profile, C = st.cfg;
   if (!p || !C) return { uids: [], gold: 0, label: '' };

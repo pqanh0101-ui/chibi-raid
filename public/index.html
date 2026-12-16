@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=63">
+<link rel="stylesheet" href="style.css?v=67">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -237,12 +237,47 @@
             </div>
             <div class="ft-anvil-stage">
               <div id="forgeLog" class="forge-log hidden"></div>
-              <div class="ft-anvil-wrap">
+              <div class="ft-anvil-wrap" id="ftAnvilWrap">
                 <div class="ft-weapon-slot" id="ftWeaponSlot">
                   <img id="ftItemImg" class="ft-item-img hidden" src="" alt="Gear">
                 </div>
+                <div id="ftSparks" class="ft-sparks" aria-hidden="true"></div>
                 <div class="ft-anvil-iron"></div>
-                <div id="ftHammer" class="ft-hammer" title="Bấm ĐẬP BÚA">🔨</div>
+                <div id="ftHammer" class="ft-hammer" title="Bấm để ĐẬP BÚA!">
+                  <svg viewBox="0 0 120 120" width="118" height="118" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="hmHead" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#8b95a5"/>
+                        <stop offset="45%" stop-color="#3c424d"/>
+                        <stop offset="100%" stop-color="#191c22"/>
+                      </linearGradient>
+                      <linearGradient id="hmGlow" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ffd43b"/>
+                        <stop offset="100%" stop-color="#ff6b00"/>
+                      </linearGradient>
+                      <linearGradient id="hmHandle" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#6b4423"/>
+                        <stop offset="50%" stop-color="#9c6638"/>
+                        <stop offset="100%" stop-color="#4a2c14"/>
+                      </linearGradient>
+                    </defs>
+                    <!-- Heavy wooden/iron handle -->
+                    <rect x="53" y="42" width="14" height="72" rx="6" fill="url(#hmHandle)" stroke="#2b180a" stroke-width="2.5"/>
+                    <!-- Grip wraps -->
+                    <rect x="51" y="76" width="18" height="6" rx="2" fill="#c92a2a" stroke="#2b180a" stroke-width="1.5"/>
+                    <rect x="51" y="88" width="18" height="6" rx="2" fill="#c92a2a" stroke="#2b180a" stroke-width="1.5"/>
+                    <rect x="51" y="100" width="18" height="6" rx="2" fill="#c92a2a" stroke="#2b180a" stroke-width="1.5"/>
+                    <!-- Massive forged iron hammer head -->
+                    <polygon points="18,16 102,16 110,28 102,48 18,48 10,28" fill="url(#hmHead)" stroke="#111318" stroke-width="3"/>
+                    <!-- Top highlight bevel -->
+                    <polygon points="22,20 98,20 103,26 17,26" fill="rgba(255,255,255,0.22)"/>
+                    <!-- Heated glowing strike face -->
+                    <rect x="12" y="23" width="6" height="20" rx="2" fill="url(#hmGlow)"/>
+                    <rect x="102" y="23" width="6" height="20" rx="2" fill="url(#hmGlow)"/>
+                    <!-- Center iron collar -->
+                    <rect x="48" y="14" width="24" height="36" rx="4" fill="#2d323b" stroke="#6c757d" stroke-width="2"/>
+                  </svg>
+                </div>
               </div>
             </div>
             <div class="ft-actions">
@@ -504,7 +539,7 @@
 </div>
 
 <script src="js/art.js?v=66"></script>
-<script src="js/main.js?v=66"></script>
+<script src="js/main.js?v=67"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>
