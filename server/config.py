@@ -343,16 +343,26 @@ EVO_RECIPES = {
     "nova":      ("hp",     "Kỷ Băng Hà Vĩnh Cửu",   "Nổ băng diện rộng liên tục đóng băng đàn quái"),
 }
 
-# ---------------- Battle Pets (8 Thú Cưng Đồng Hành) ----------------
+# ---------------- Battle Pets (18 Thú Cưng Đồng Hành) ----------------
 PETS = {
-    "dog":     dict(name="Cún Vàng",        icon="🐶", color="#ffd43b", cost=500,   atk=0.8,  cd=2.4, kind="gold",  desc="+25% vàng nhặt được & bắn đạn vàng."),
-    "icecat":  dict(name="Mèo Băng",        icon="🐱", color="#74c0fc", cost=1500,  atk=1.1,  cd=2.3, kind="ice",   desc="Bắn mảnh băng làm chậm quái mỗi 2.3s."),
-    "firedrg": dict(name="Rồng Lửa Nhí",    icon="🐲", color="#ff6b6b", cost=3000,  atk=1.5,  cd=2.1, kind="fire",  desc="Phun cầu lửa nổ lan vào đám quái mỗi 2.1s."),
-    "healbun": dict(name="Thỏ Hồi Máu",     icon="🐰", color="#69db7c", cost=4000,  atk=0.9,  cd=4.0, kind="heal",  desc="Hồi 4% máu tối đa cho bạn mỗi 4 giây."),
-    "zapowl":  dict(name="Cú Sấm Sét",      icon="🦉", color="#4dabf7", cost=5000,  atk=2.0,  cd=1.9, kind="zap",   desc="Giáng sét trực tiếp xuống quái gần mỗi 1.9s."),
-    "voidfox": dict(name="Cáo Hư Không",    icon="🦊", color="#cc5de8", cost=8000,  atk=1.7,  cd=1.8, kind="homing",desc="+12% chí mạng & phóng đạn tầm nhiệt."),
-    "phoenix": dict(name="Phượng Hoàng Nhí",icon="🦅", color="#ff922b", cost=15000, atk=2.2,  cd=1.7, kind="tri",   desc="Bắn 3 cầu lửa nổ lan + hồi 2% máu mỗi đợt."),
-    "unicorn": dict(name="Kỳ Lân Vũ Trụ",   icon="🦄", color="#00f5d4", cost=30000, atk=3.0,  cd=1.6, kind="laser", desc="Bắn tia laser xuyên quái + tăng 15% Công & Máu!"),
+    "dog":         dict(name="Cún Vàng",          icon="🐶", color="#ffd43b", cost=500,   atk=0.8,  cd=2.4, kind="gold",  desc="+25% vàng nhặt được & bắn đạn vàng."),
+    "icecat":      dict(name="Mèo Băng",          icon="🐱", color="#74c0fc", cost=1500,  atk=1.1,  cd=2.3, kind="ice",   desc="Bắn mảnh băng làm chậm quái mỗi 2.3s."),
+    "firedrg":     dict(name="Rồng Lửa Nhí",      icon="🐲", color="#ff6b6b", cost=3000,  atk=1.5,  cd=2.1, kind="fire",  desc="Phun cầu lửa nổ lan vào đám quái mỗi 2.1s."),
+    "healbun":     dict(name="Thỏ Hồi Máu",       icon="🐰", color="#69db7c", cost=4000,  atk=0.9,  cd=4.0, kind="heal",  desc="Hồi 4% máu tối đa cho bạn mỗi 4 giây."),
+    "zapowl":      dict(name="Cú Sấm Sét",        icon="🦉", color="#4dabf7", cost=5000,  atk=2.0,  cd=1.9, kind="zap",   desc="Giáng sét trực tiếp xuống quái gần mỗi 1.9s."),
+    "voidfox":     dict(name="Cáo Hư Không",      icon="🦊", color="#cc5de8", cost=8000,  atk=1.7,  cd=1.8, kind="homing",desc="+12% chí mạng & phóng đạn tầm nhiệt."),
+    "phoenix":     dict(name="Phượng Hoàng Nhí",  icon="🦅", color="#ff922b", cost=15000, atk=2.2,  cd=1.7, kind="tri",   desc="Bắn 3 cầu lửa nổ lan + hồi 2% máu mỗi đợt."),
+    "unicorn":     dict(name="Kỳ Lân Vũ Trụ",     icon="🦄", color="#00f5d4", cost=30000, atk=3.0,  cd=1.6, kind="laser", desc="Bắn tia laser xuyên quái + tăng 15% Công & Máu!"),
+    "pandamk":     dict(name="Gấu Trúc Võ Sư",    icon="🐼", color="#51cf66", cost=4500,  atk=1.6,  cd=2.2, kind="quake", desc="Dậm sóng khí công gây choáng & sát thương diện rộng!"),
+    "shiba":       dict(name="Shiba Thần Kiếm",   icon="🐕", color="#fab005", cost=6500,  atk=1.9,  cd=1.9, kind="slash", desc="Chém kiếm khí vàng xuyên hàng quái mỗi 1.9s!"),
+    "slimepet":    dict(name="Slime Thủy Tinh",   icon="💧", color="#3bc9db", cost=2500,  atk=1.3,  cd=2.0, kind="ice",   desc="Phun bóng thủy tinh làm chậm & +10% Tốc chạy!"),
+    "batvamp":     dict(name="Dơi Ma Cà Rồng",    icon="🦇", color="#e64980", cost=7500,  atk=1.8,  cd=2.1, kind="drain", desc="Hút sinh lực quái gần nhất & hồi 3% máu cho bạn!"),
+    "mechbot":     dict(name="Robot Mini MK-9",   icon="🤖", color="#4dabf7", cost=9500,  atk=2.1,  cd=1.8, kind="tri",   desc="Bắn loạt 3 tên lửa plasma nổ lan chính xác!"),
+    "sakuradeer":  dict(name="Hươu Anh Đào",      icon="🦌", color="#ff8fab", cost=8500,  atk=1.2,  cd=3.4, kind="heal",  desc="Rải cánh hoa hồi 5% máu & +10% tốc đánh!"),
+    "thunderwolf": dict(name="Sói Lôi Điện",      icon="🐺", color="#339af0", cost=12000, atk=2.4,  cd=1.7, kind="zap",   desc="Giáng 2 tia sét liên hoàn xuống quái gần!"),
+    "abysskrak":   dict(name="Bạch Tuộc Vực Sâu", icon="🐙", color="#845ef7", cost=14000, atk=2.3,  cd=1.8, kind="homing",desc="Phóng cầu hư không tầm nhiệt & +15% chí mạng!"),
+    "celestlion":  dict(name="Sư Tử Hoàng Kim",   icon="🦁", color="#ffd43b", cost=22000, atk=2.8,  cd=1.7, kind="laser", desc="Gầm tia ánh sáng hoàng kim xuyên thấu & +12% Công!"),
+    "stardragon":  dict(name="Long Thần Tinh Tú", icon="🐉", color="#00f5d4", cost=38000, atk=3.4,  cd=1.6, kind="nova",  desc="Tinh vân bùng nổ diện rộng + +18% Công & +15% Máu!"),
 }
 
 # ---------------- Permanent Talents (Bảng Thiên Phú Vĩnh Viễn) ----------------

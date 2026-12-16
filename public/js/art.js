@@ -14,7 +14,8 @@ function _loadImg(map, key, src) {
 }
 ['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo',
  'h51', 'h52', 'h53', 'h54', 'h55', 'h56'].forEach(k => _loadImg(HERO_SPR, k, `assets/heroes/${k}.png`));
-['dog', 'icecat', 'firedrg', 'healbun', 'zapowl', 'voidfox', 'phoenix', 'unicorn']
+['dog', 'icecat', 'firedrg', 'healbun', 'zapowl', 'voidfox', 'phoenix', 'unicorn',
+ 'pandamk', 'shiba', 'slimepet', 'batvamp', 'mechbot', 'sakuradeer', 'thunderwolf', 'abysskrak', 'celestlion', 'stardragon']
   .forEach(k => _loadImg(PET_SPR, k, `assets/pets/${k}.png`));
 ['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo']
   .forEach(k => _loadImg(WEAP_SPR, k, `assets/weapons/${k}.png`));

@@ -1049,21 +1049,53 @@ class Game:
                           key=lambda m: (m.x - p.x) ** 2 + (m.y - p.y) ** 2, default=None)
                 pk = pd["kind"]
                 if pk == "heal":
-                    amt = min(p.mhp - p.hp, p.mhp * 0.04)
+                    frac = 0.05 if p.pet_id == "sakuradeer" else 0.04
+                    amt = min(p.mhp - p.hp, p.mhp * frac)
                     p.hp += amt
                     if amt > 0:
                         self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
                 elif tgt:
                     a = math.atan2(tgt.y - py, tgt.x - px)
                     if pk == "zap":
-                        self.fx.append(dict(k="zap", x=int(tgt.x), y=int(tgt.y)))
+                        targets = [tgt]
+                        if p.pet_id == "thunderwolf":
+                            extra = [m for m in self.mobs if not m.dead and m is not tgt and math.hypot(m.x - p.x, m.y - p.y) < 500]
+                            if extra:
+                                targets.append(random.choice(extra))
+                        for m in targets:
+                            self.fx.append(dict(k="zap", x=int(m.x), y=int(m.y)))
+                            self.hurt_mob(m, p.atk * pd["atk"], p)
+                    elif pk == "quake":
+                        for m in self.mobs:
+                            if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 185:
+                                self.hurt_mob(m, p.atk * pd["atk"], p)
+                                m.stun = max(m.stun, 0.85)
+                        self.fx.append(dict(k="slam", x=int(p.x), y=int(p.y), r=185, col="#51cf66"))
+                    elif pk == "slash":
+                        x2, y2 = px + math.cos(a) * 320, py + math.sin(a) * 320
+                        for m in self.mobs:
+                            if not m.dead and seg_dist(m.x, m.y, px, py, x2, y2) < 42 + m.r:
+                                self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
+                        self.fx.append(dict(k="slash_chain", pts=[[int(px), int(py)], [int(x2), int(y2)]]))
+                    elif pk == "drain":
                         self.hurt_mob(tgt, p.atk * pd["atk"], p)
+                        amt = min(p.mhp - p.hp, p.mhp * 0.03)
+                        p.hp += amt
+                        self.fx.append(dict(k="drain_fx", x=int(px), y=int(py), r=110, pts=[[int(tgt.x), int(tgt.y)]]))
+                        if amt > 0:
+                            self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(amt)))
+                    elif pk == "nova":
+                        for m in self.mobs:
+                            if not m.dead and math.hypot(m.x - tgt.x, m.y - tgt.y) < 190:
+                                self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
+                        self.fx.append(dict(k="nova", x=int(tgt.x), y=int(tgt.y), r=190))
                     elif pk == "laser":
                         x2, y2 = px + math.cos(a) * 520, py + math.sin(a) * 520
                         for m in self.mobs:
                             if not m.dead and seg_dist(m.x, m.y, px, py, x2, y2) < 30 + m.r:
                                 self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
-                        self.fx.append(dict(k="laser", x1=int(px), y1=int(py), x2=int(x2), y2=int(y2), w=24, col="#00f5d4"))
+                        lcol = "#ffd43b" if p.pet_id == "celestlion" else "#00f5d4"
+                        self.fx.append(dict(k="laser", x1=int(px), y1=int(py), x2=int(x2), y2=int(y2), w=24, col=lcol))
                     elif pk == "tri":
                         amt = min(p.mhp - p.hp, p.mhp * 0.02)
                         p.hp += amt

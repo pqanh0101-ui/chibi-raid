@@ -232,6 +232,20 @@ class Store:
             acc["gold"] = acc.get("gold", 0) + 5000000
             got.append("gift_anh26464864_5m")
             changed = True
+        if "gift_starter_6_blanks" not in got:
+            inv = acc.setdefault("inv", [])
+            nuid = acc.get("nextUid", 1)
+            for slot, sdef in C.GEAR_SLOTS.items():
+                if len(inv) >= C.MAX_INVENTORY:
+                    break
+                base_main = max(3, round(random.randint(5, 7) * sdef["scale"]))
+                base_name = C.ITEM_NAMES[slot][0][0]
+                inv.append(dict(uid=nuid, slot=slot, r=0, lv=0, baseMain=base_main, baseName=base_name,
+                                name=f"Phôi {sdef['name']} +0", main=base_main, subs={}))
+                nuid += 1
+            acc["nextUid"] = nuid
+            got.append("gift_starter_6_blanks")
+            changed = True
         return changed
 
     # ---------- persistence ----------
@@ -435,7 +449,7 @@ class Store:
             return None, "Trang bị đã đạt cấp tối đa +30 Thần Khí Tối Thượng!"
 
         in_frenzy = acc.get("frenzyLeft", 0) > 0
-        tax = 0 if in_frenzy else (500 + lv * 350)
+        tax = 0 if in_frenzy else 1000
         if acc["gold"] < tax:
             return None, f"Không đủ vàng đóng Thuế Rèn ({tax:,} vàng)!"
         acc["gold"] -= tax
@@ -554,6 +568,34 @@ class Store:
         return f"✨ Cường hóa thành công {pd['name']} lên +{cur + 1} (+{(cur + 1) * 12}% sức mạnh Pet)!", None
 
     def shop_buy(self, acc, item_id):
+        if item_id == "pet_egg":
+            cost = 100000
+            if acc["gold"] < cost:
+                return None, f"Cần {cost:,} vàng để mua 🥚 Trứng Pet Bí Ẩn!"
+            acc["gold"] -= cost
+            stars = random.choices([1, 2, 3, 4, 5], weights=[34, 30, 20, 11, 5])[0]
+            pid = random.choice(list(C.PETS.keys()))
+            pd = C.PETS[pid]
+            pets = acc.setdefault("pets", [])
+            pstars = acc.setdefault("petStars", {k: 1 for k in pets})
+            cur = pstars.get(pid, 0)
+            star_txt = "★" * stars
+            if pid not in pets:
+                pets.append(pid)
+                pstars[pid] = stars
+                if not acc.get("pet"):
+                    acc["pet"] = pid
+                self.mark()
+                return f"🥚 Nở trứng thành công! Nhận Pet MỚI: {pd['icon']} {pd['name']} ({star_txt})!", None
+            elif stars > cur:
+                pstars[pid] = stars
+                self.mark()
+                return f"🥚 Trứng nở {pd['icon']} {pd['name']} ({star_txt}) — Đột phá sao từ {cur}★ → {stars}★!", None
+            else:
+                crys = stars * 3
+                acc["petCrystal"] = acc.get("petCrystal", 0) + crys
+                self.mark()
+                return f"🥚 Trứng nở trùng {pd['icon']} {pd['name']} ({star_txt}) → Quy đổi +{crys} 💎 Tinh Thể Cường Hóa Pet!", None
         if item_id == "crystal_1":
             cost, qty = 3000, 1
             if acc["gold"] < cost:

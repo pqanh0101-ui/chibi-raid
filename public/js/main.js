@@ -366,6 +366,7 @@ function renderPetsAndTalents() {
   // Render Shop (Genshin Sidebar + Rarity Card Grid!)
   if ($('shopGrid')) {
     const SHOP_ITEMS = [
+      { id: 'pet_egg',      cat: 'crystal', r: 4, ic: '🥚', name: 'Trứng Pet Bí Ẩn',      sub: 'Nở 18 Pet (1★–5★)', cost: 100000 },
       { id: 'crystal_1',    cat: 'crystal', r: 1, ic: '💎', name: 'Tinh Thể Pet ×1',      sub: '+1 Cường Hóa Pet', cost: 3000 },
       { id: 'crystal_10',   cat: 'crystal', r: 3, ic: '💎', name: 'Gói Tinh Thể ×10',     sub: 'Tiết kiệm 10%',    cost: 27000 },
       { id: 'blank_weapon', cat: 'blank',   r: 2, img: 'assets/forge/weapon_0.png', name: 'Phôi Vũ Khí +0',    sub: 'Rèn lên +30', cost: 10000 },
@@ -645,7 +646,7 @@ function renderForge() {
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
-    const tax = frenzy > 0 ? 0 : (500 + lv * 350);
+    const tax = frenzy > 0 ? 0 : 1000;
     const skinTier = Math.min(5, Math.floor(lv / 5));
     const skinNames = ['Phôi Thô', 'Tôi Luyện', 'Tinh Rèn', 'Đại Sư', 'Thần Thoại', 'Thần Khí Tối Thượng'];
     $('ftName').textContent = it.name;
