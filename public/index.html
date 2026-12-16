@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=60">
+<link rel="stylesheet" href="style.css?v=61">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -262,38 +262,59 @@
           <div id="forgePickGrid" class="inv-grid" style="max-height:135px"></div>
         </div>
         <div id="bagPanel" class="hidden">
-          <div class="inv-tools">
-            <select id="invFilter">
-              <option value="all">Tất cả (6 loại)</option>
-              <option value="weapon">Vũ Khí</option>
-              <option value="armor">Giáp</option>
-              <option value="helmet">Mũ</option>
-              <option value="boots">Giày</option>
-              <option value="ring">Nhẫn</option>
-              <option value="amulet">Dây Chuyền</option>
-            </select>
-            <select id="salvageRarity" title="Chọn cấp đồ cần phân tách hàng loạt">
-              <option value="<=1">Thường &amp; Hiếm</option>
-              <option value="0">Chỉ Thường (Xám)</option>
-              <option value="1">Chỉ Hiếm (Xanh)</option>
-              <option value="2">Chỉ Sử Thi (Tím)</option>
-              <option value="3">Chỉ Huyền Thoại (Vàng)</option>
-              <option value="4">Chỉ Thần Thoại (Đỏ)</option>
-              <option value="<=2">Từ Tím trở xuống</option>
-              <option value="<=3">Từ Vàng trở xuống</option>
-            </select>
-            <button class="btn tiny gold" id="salvageLow">Phân tách</button>
+          <div class="gi-layout">
+            <aside class="gi-sidebar" id="invSideTabs">
+              <button class="gi-nav active" data-invcat="all">✦ Tất cả</button>
+              <button class="gi-nav" data-invcat="weapon">⚔️ Vũ Khí</button>
+              <button class="gi-nav" data-invcat="armor">🛡️ Giáp</button>
+              <button class="gi-nav" data-invcat="helmet">🪖 Mũ</button>
+              <button class="gi-nav" data-invcat="boots">🥾 Giày</button>
+              <button class="gi-nav" data-invcat="ring">💍 Nhẫn</button>
+              <button class="gi-nav" data-invcat="amulet">📿 Dây Chuyền</button>
+            </aside>
+            <div class="gi-main">
+              <div class="gi-topbar">
+                <select id="invFilter" class="hidden">
+                  <option value="all">all</option><option value="weapon">weapon</option><option value="armor">armor</option>
+                  <option value="helmet">helmet</option><option value="boots">boots</option><option value="ring">ring</option><option value="amulet">amulet</option>
+                </select>
+                <span class="gi-count" id="invCountTxt">🎒 Kho trang bị</span>
+                <div class="gi-bulk">
+                  <select id="salvageRarity" title="Chọn cấp đồ cần phân tách hàng loạt">
+                    <option value="<=1">Thường &amp; Hiếm</option>
+                    <option value="0">Chỉ Thường</option>
+                    <option value="1">Chỉ Hiếm</option>
+                    <option value="2">Chỉ Sử Thi</option>
+                    <option value="3">Chỉ Huyền Thoại</option>
+                    <option value="4">Chỉ Thần Thoại</option>
+                    <option value="<=2">≤ Sử Thi</option>
+                    <option value="<=3">≤ Huyền Thoại</option>
+                  </select>
+                  <button class="btn tiny gold" id="salvageLow">Phân tách</button>
+                </div>
+              </div>
+              <div id="invGrid" class="gi-grid"></div>
+              <div id="invDetail" class="gi-detail muted">Chọn một món đồ để xem chi tiết, mặc lên tướng hoặc đem lên Đe Rèn.</div>
+            </div>
           </div>
-          <div id="invGrid" class="inv-grid"></div>
-          <div id="invDetail" class="inv-detail muted">Chọn một món đồ để xem chi tiết.</div>
         </div>
       </div>
       <div class="tab-body hidden" id="tab-shop">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <h3 style="margin:0">🏪 Cửa Hàng Vật Phẩm</h3>
-          <span class="pill" style="font-size:12px;padding:3px 10px">💎 Tinh Thể Pet: <b id="shopCrystalTxt">0</b></span>
+        <div class="gi-layout">
+          <aside class="gi-sidebar" id="shopSideTabs">
+            <button class="gi-nav active" data-shopcat="all">✦ Tất cả</button>
+            <button class="gi-nav" data-shopcat="crystal">💎 Tinh Thể Pet</button>
+            <button class="gi-nav" data-shopcat="blank">⚒️ Phôi Rèn Đồ</button>
+            <button class="gi-nav" data-shopcat="ticket">🎫 Vé Triệu Hồi</button>
+          </aside>
+          <div class="gi-main">
+            <div class="gi-topbar">
+              <span class="gi-count">🏪 Cửa Hàng Vật Phẩm</span>
+              <span class="pill" style="font-size:11.5px;padding:3px 10px">💎 Tinh Thể Pet: <b id="shopCrystalTxt">0</b></span>
+            </div>
+            <div id="shopGrid" class="gi-grid"></div>
+          </div>
         </div>
-        <div id="shopGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px"></div>
       </div>
       <div class="tab-body hidden" id="tab-pet">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
@@ -482,7 +503,7 @@
 </div>
 
 <script src="js/art.js?v=55"></script>
-<script src="js/main.js?v=60"></script>
+<script src="js/main.js?v=61"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

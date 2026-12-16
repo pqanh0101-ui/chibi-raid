@@ -363,25 +363,30 @@ function renderPetsAndTalents() {
   $('petGrid').querySelectorAll('[data-pet]').forEach(b => b.onclick = () => send({ t: 'pet', id: b.dataset.pet }));
   $('petGrid').querySelectorAll('[data-enhpet]').forEach(b => b.onclick = () => send({ t: 'enhance_pet', id: b.dataset.enhpet }));
 
-  // Render Shop (Cửa Hàng Vật Phẩm)
+  // Render Shop (Genshin Sidebar + Rarity Card Grid!)
   if ($('shopGrid')) {
     const SHOP_ITEMS = [
-      { id: 'crystal_1',  ic: '💎', name: 'Tinh Thể Cường Hóa ×1',  desc: 'Dùng cường hóa Pet (+12%/cấp, tối đa +20)', cost: 3000 },
-      { id: 'crystal_10', ic: '💎', name: 'Gói Tinh Thể ×10',       desc: 'Tiết kiệm 10% · Cường hóa Pet nhanh',       cost: 27000 },
-      { id: 'blank_weapon', ic: '⚔️', name: 'Phôi Vũ Khí (+0)',     desc: 'Đem vào Tiệm Rèn đập lên +30 Thần Khí',    cost: 10000 },
-      { id: 'blank_armor',  ic: '🛡️', name: 'Phôi Giáp (+0)',       desc: 'Phôi giáp thô để rèn tăng Máu tối đa',     cost: 10000 },
-      { id: 'blank_helmet', ic: '🪖', name: 'Phôi Mũ (+0)',         desc: 'Phôi mũ thô để rèn tăng Máu tối đa',       cost: 10000 },
-      { id: 'blank_boots',  ic: '🥾', name: 'Phôi Giày (+0)',       desc: 'Phôi giày thô để rèn tăng Tốc chạy',       cost: 10000 },
-      { id: 'blank_ring',   ic: '💍', name: 'Phôi Nhẫn (+0)',       desc: 'Phôi nhẫn thô để rèn tăng Chí mạng',       cost: 10000 },
-      { id: 'blank_amulet', ic: '📿', name: 'Phôi Dây Chuyền (+0)', desc: 'Phôi dây chuyền để rèn Giảm hồi chiêu',    cost: 10000 },
-      { id: 'ticket_1',   ic: '🎫', name: 'Vé Triệu Hồi ×1',        desc: 'Dùng quay Tướng tại Đài Triệu Hồi',        cost: 1500 },
-      { id: 'ticket_10',  ic: '🎫', name: 'Gói Vé Triệu Hồi ×10',   desc: 'Tiết kiệm 10% · Quay x10 chắc chắn B+',    cost: 13500 },
+      { id: 'crystal_1',    cat: 'crystal', r: 1, ic: '💎', name: 'Tinh Thể Pet ×1',      sub: '+1 Cường Hóa Pet', cost: 3000 },
+      { id: 'crystal_10',   cat: 'crystal', r: 3, ic: '💎', name: 'Gói Tinh Thể ×10',     sub: 'Tiết kiệm 10%',    cost: 27000 },
+      { id: 'blank_weapon', cat: 'blank',   r: 2, img: 'assets/forge/weapon_0.png', name: 'Phôi Vũ Khí +0',    sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'blank_armor',  cat: 'blank',   r: 2, img: 'assets/forge/armor_0.png',  name: 'Phôi Giáp +0',      sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'blank_helmet', cat: 'blank',   r: 2, img: 'assets/forge/helmet_0.png', name: 'Phôi Mũ +0',        sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'blank_boots',  cat: 'blank',   r: 2, img: 'assets/forge/boots_0.png',  name: 'Phôi Giày +0',      sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'blank_ring',   cat: 'blank',   r: 2, img: 'assets/forge/ring_0.png',   name: 'Phôi Nhẫn +0',      sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'blank_amulet', cat: 'blank',   r: 2, img: 'assets/forge/amulet_0.png', name: 'Phôi Dây Chuyền',   sub: 'Rèn lên +30', cost: 10000 },
+      { id: 'ticket_1',     cat: 'ticket',  r: 1, ic: '🎫', name: 'Vé Triệu Hồi ×1',      sub: 'Quay Tướng',       cost: 1500 },
+      { id: 'ticket_10',    cat: 'ticket',  r: 3, ic: '🎫', name: 'Gói Vé ×10',           sub: 'Tiết kiệm 10%',    cost: 13500 },
     ];
-    $('shopGrid').innerHTML = SHOP_ITEMS.map(it => `
-      <div style="padding:9px;border-radius:14px;background:rgba(14,18,32,.72);border:1.5px solid rgba(255,212,59,.28);display:flex;flex-direction:column;justify-content:space-between;gap:5px">
-        <div><b style="color:#ffe066;font-size:13px">${it.ic} ${it.name}</b><div class="muted small" style="margin-top:2px">${it.desc}</div></div>
-        <button class="btn tiny gold" data-shop="${it.id}" ${p.gold < it.cost ? 'disabled' : ''} style="width:100%">Mua ${fmt(it.cost)} vàng</button>
-      </div>`).join('');
+    const sf = st.shopCat || 'all';
+    const list = SHOP_ITEMS.filter(it => sf === 'all' || it.cat === sf);
+    $('shopGrid').innerHTML = list.map(it => {
+      const can = p.gold >= it.cost;
+      const art = it.img ? `<img class="gi-card-img" src="${it.img}" alt="${it.name}">` : `<span class="gi-card-ic">${it.ic}</span>`;
+      return `<div class="gi-card r${it.r}${can ? '' : ' disabled'}" data-shop="${it.id}">
+        <div class="gi-card-top">${art}<div class="gi-card-name">${it.name}</div></div>
+        <div class="gi-card-foot">💰 ${fmt(it.cost)}</div>
+      </div>`;
+    }).join('');
     $('shopGrid').querySelectorAll('[data-shop]').forEach(b => b.onclick = () => send({ t: 'shop_buy', id: b.dataset.shop }));
   }
 
@@ -492,16 +497,24 @@ function renderInventory() {
   const p = st.profile, C = st.cfg;
   const f = $('invFilter').value;
   const eq = new Set(Object.values(p.eq));
-  const items = p.inv.filter(i => f === 'all' || i.slot === f).sort((a, b) => b.r - a.r || b.main - a.main);
+  const items = p.inv.filter(i => f === 'all' || i.slot === f).sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.r - a.r || b.main - a.main);
+  if ($('invCountTxt')) $('invCountTxt').textContent = `🎒 Kho trang bị (${items.length} món)`;
   const grid = $('invGrid');
   grid.innerHTML = '';
-  if (!items.length) grid.innerHTML = '<div class="muted small" style="grid-column:1/-1">Kho trống. Quay gacha thôi!</div>';
+  if (!items.length) grid.innerHTML = '<div class="muted small" style="grid-column:1/-1;padding:18px;text-align:center">Kho trống — hãy vào ⚒️ Lò Rèn hoặc 🏪 Cửa Hàng mua Phôi trang bị!</div>';
   for (const it of items) {
+    const lv = it.lv || 0, tier = Math.min(5, Math.max(it.r || 0, Math.floor(lv / 5)));
+    const sd = C.gearSlots[it.slot] || { statName: '' };
     const d = document.createElement('div');
-    d.className = 'inv-item' + (eq.has(it.uid) ? ' eq' : '') + (st.selItem === it.uid ? ' sel' : '');
-    d.innerHTML = '<canvas width="96" height="96"></canvas>';
-    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), it.slot, it.r, 96, 0, it.lv || 0);
-    d.title = it.name;
+    d.className = `gi-card r${tier}` + (st.selItem === it.uid ? ' sel' : '');
+    d.innerHTML = `
+      <div class="gi-card-top">
+        <span class="gi-card-lv">+${lv}</span>
+        ${eq.has(it.uid) ? '<span class="gi-card-eq">✓ Mặc</span>' : ''}
+        <img class="gi-card-img" src="assets/forge/${it.slot}_${tier}.png?v=55" alt="${it.name}">
+        <div class="gi-card-name" title="${it.name}">${it.name}</div>
+      </div>
+      <div class="gi-card-foot">+${it.main}% ${sd.statName}</div>`;
     d.onclick = () => { st.selItem = it.uid; renderInventory(); };
     grid.appendChild(d);
   }
@@ -676,6 +689,16 @@ document.querySelectorAll('[data-invtab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-invtab]').forEach(x => x.classList.toggle('active', x === b));
   $('forgePanel').classList.toggle('hidden', b.dataset.invtab !== 'forge');
   $('bagPanel').classList.toggle('hidden', b.dataset.invtab !== 'bag');
+});
+document.querySelectorAll('[data-invcat]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-invcat]').forEach(x => x.classList.toggle('active', x === b));
+  if ($('invFilter')) $('invFilter').value = b.dataset.invcat;
+  renderInventory();
+});
+document.querySelectorAll('[data-shopcat]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-shopcat]').forEach(x => x.classList.toggle('active', x === b));
+  st.shopCat = b.dataset.shopcat;
+  renderPetsAndTalents();
 });
 document.querySelectorAll('[data-blank]').forEach(b => b.onclick = () => send({ t: 'buy_blank', slot: b.dataset.blank }));
 if ($('forgeStrikeBtn')) $('forgeStrikeBtn').onclick = () => { if (st.forgeUid) send({ t: 'forge_strike', uid: st.forgeUid }); };

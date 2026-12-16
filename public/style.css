@@ -569,6 +569,43 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
   border: 1.5px solid rgba(246, 231, 193, .42) !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 250, 235, .15) !important;
 }
+/* ============ GENSHIN SIDEBAR + RARITY CARD GRID (INVENTORY & SHOP) ============ */
+.gi-layout { display: grid; grid-template-columns: 152px 1fr; gap: 12px; min-height: 360px; }
+.gi-sidebar { background: rgba(24, 30, 48, .72); border: 1px solid rgba(246, 231, 193, .22); border-radius: 16px; padding: 8px 6px; display: flex; flex-direction: column; gap: 5px; }
+.gi-nav { width: 100%; border: none; border-radius: 10px; padding: 9px 10px; text-align: left; font-size: 12.5px; font-weight: 800; color: #d5dce8; background: transparent; cursor: pointer; transition: all .14s; font-family: inherit; }
+.gi-nav:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.gi-nav.active { background: linear-gradient(90deg, #f7f1e1, #e8d9b8); color: #2b2738; box-shadow: 0 3px 12px rgba(246, 231, 193, .35); }
+.gi-main { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.gi-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 2px 2px 6px; border-bottom: 1px solid rgba(246, 231, 193, .2); }
+.gi-count { font-size: 13.5px; font-weight: 900; color: #f6e7c1; }
+.gi-bulk { display: flex; align-items: center; gap: 6px; }
+.gi-bulk select { border-radius: 999px; border: 1px solid rgba(211,188,142,.45); background: rgba(14,18,32,.85); color: #f6e7c1; font-weight: 700; padding: 4px 10px; font-size: 12px; font-family: inherit; }
+.gi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; max-height: 310px; overflow-y: auto; padding: 3px; }
+.gi-card { position: relative; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255, 255, 255, .2); background: #263042; cursor: pointer; display: flex; flex-direction: column; transition: transform .13s, border-color .15s, box-shadow .15s; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+.gi-card:hover { transform: translateY(-3px); border-color: #ffe066; box-shadow: 0 10px 24px rgba(255, 212, 59, .28); }
+.gi-card.sel { border-color: #fff3bf; box-shadow: 0 0 0 2px #ffd43b, 0 10px 24px rgba(255, 212, 59, .4); }
+.gi-card.disabled { opacity: 0.55; }
+.gi-card-top { position: relative; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 6px 4px; }
+.gi-card.r0 .gi-card-top { background: linear-gradient(180deg, #5c6b7a, #7d8fa1); }
+.gi-card.r1 .gi-card-top { background: linear-gradient(180deg, #3c6ea8, #639cd9); }
+.gi-card.r2 .gi-card-top { background: linear-gradient(180deg, #6b529c, #9a7bc9); }
+.gi-card.r3 .gi-card-top { background: linear-gradient(180deg, #b57a28, #de9e43); }
+.gi-card.r4 .gi-card-top { background: linear-gradient(180deg, #9c2848, #d94c70); }
+.gi-card.r5 .gi-card-top { background: linear-gradient(135deg, #0d8a8a, #3b6fd9 52%, #b53872); }
+.gi-card-img { width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .55)); }
+.gi-card-ic { font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
+.gi-card-lv { position: absolute; top: 5px; left: 6px; background: rgba(16, 20, 34, .75); color: #ffe066; font-size: 10.5px; font-weight: 900; padding: 1px 6px; border-radius: 6px; }
+.gi-card-eq { position: absolute; top: 5px; right: 6px; background: #51cf66; color: #0b2410; font-size: 9.5px; font-weight: 900; padding: 1px 6px; border-radius: 6px; }
+.gi-card-name { font-size: 11.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.65); text-align: center; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.gi-card-foot { background: #2c3547; color: #f6e7c1; font-size: 11.5px; font-weight: 900; text-align: center; padding: 6px 4px; border-top: 1px solid rgba(255,255,255,.1); }
+.gi-detail { background: rgba(16, 22, 38, .86); border: 1.5px solid rgba(246, 231, 193, .38); border-radius: 14px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; }
+@media (max-width: 720px) {
+  .gi-layout { grid-template-columns: 112px 1fr; gap: 8px; }
+  .gi-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .gi-card-top { height: 88px; }
+  .gi-card-img { width: 54px; height: 54px; }
+}
+
 /* ============ FULL-ART SUMMONING ALTAR STAGE ============ */
 .summon-room { display: flex; flex-direction: column; gap: 10px; }
 .summon-stage-wrap { display: flex; flex-direction: column; gap: 10px; }
