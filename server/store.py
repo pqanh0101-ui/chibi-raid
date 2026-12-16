@@ -139,7 +139,7 @@ def _save(path, data):
     os.replace(tmp, path)
 
 
-GIFTS = []
+GIFTS = [("gift_all_500k_v1", 500000)]
 
 
 class Store:
