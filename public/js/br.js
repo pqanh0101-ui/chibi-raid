@@ -3,14 +3,24 @@
 
 window.BR = (() => {
   const cv = $('brCv'), ctx = cv.getContext('2d');
-  const LOOT_KEYS = ['pistol', 'smg', 'shotgun', 'ar', 'sniper', 'ammo', 'bandage', 'medkit', 'soda', 'vest1', 'vest2', 'vest3'];
+  const LOOT_KEYS = [
+    'pistol', 'smg', 'vector', 'shotgun', 'spas', 'ar', 'm249', 'sniper',
+    'ammo', 'bandage', 'medkit', 'soda', 'frag',
+    'vest1', 'vest2', 'vest3', 'helm1', 'helm2', 'helm3',
+    'scope2', 'scope4', 'scope8',
+  ];
   const LOOT_LBL = {
-    pistol: ['M9', '#ffd43b'], smg: ['MP5', '#4dabf7'], shotgun: ['M870', '#ff6b6b'], ar: ['AK-47', '#cc5de8'], sniper: ['AWM', '#ff922b'],
-    ammo: ['Đạn', '#fab005'], bandage: ['Băng', '#f8f9fa'], medkit: ['Cứu thương', '#ff6b6b'], soda: ['Tăng lực', '#3bc9db'],
+    pistol: ['M9', '#ffd43b'], smg: ['MP5', '#4dabf7'], vector: ['Vector', '#3bc9db'],
+    shotgun: ['M870', '#ff6b6b'], spas: ['SPAS-12', '#fa5252'], ar: ['AK-47', '#cc5de8'],
+    m249: ['M249', '#00f5d4'], sniper: ['AWM-S', '#ff922b'],
+    ammo: ['Đạn', '#fab005'], bandage: ['Băng', '#f8f9fa'], medkit: ['Cứu thương', '#ff6b6b'],
+    soda: ['Tăng lực', '#3bc9db'], frag: ['Lựu đạn', '#ff4d6d'],
     vest1: ['Giáp 1', '#ced4da'], vest2: ['Giáp 2', '#4fa8ff'], vest3: ['Giáp 3', '#ffd43b'],
+    helm1: ['Mũ 1', '#ced4da'], helm2: ['Mũ 2', '#4fa8ff'], helm3: ['Mũ 3', '#ffd43b'],
+    scope2: ['Ngắm 2x', '#69db7c'], scope4: ['Ngắm 4x', '#4dabf7'], scope8: ['Ngắm 8x', '#ff4f8b'],
   };
 
-  let W = 0, H = 0, dpr = 1, zoom = 1, S = null, now = 0, cam = { x: 1300, y: 1300 }, bg = null;
+  let W = 0, H = 0, dpr = 1, zoom = 1, curZoom = 1, S = null, now = 0, cam = { x: 1800, y: 1800 }, bg = null;
   const disp = new Map(), parts = [], flashes = [], shells = [], banners = [], nums = [], obsHit = new Map(), lootBorn = new Map(), rings = [];
   const keys = {};
   let mouse = { x: 0, y: 0, down: false, moved: -1e9 }, aim = 0, hurtFlash = 0, shakeT = 0;
@@ -66,9 +76,15 @@ window.BR = (() => {
       burst(f.x, f.y - 8, '#fff3bf', 8, 120, 3);
       shakeT = Math.max(shakeT, 0.12);
     } else if (f.k === 'hit') {
-      burst(f.x, f.y - 14, '#ff6b6b', 9, 150, 3.5);
-      nums.push({ x: f.x + (Math.random() - 0.5) * 14, y: f.y - 36, v: '-' + f.v, col: '#ff8787', t: 0 });
+      burst(f.x, f.y - 14, f.hs ? '#ffd43b' : '#ff6b6b', f.hs ? 14 : 9, 160, 3.8);
+      nums.push({ x: f.x + (Math.random() - 0.5) * 14, y: f.y - 36, v: (f.hs ? '💥 ' : '-') + f.v, col: f.hs ? '#ffd43b' : '#ff8787', t: 0 });
       const m = me(); if (m && Math.hypot(m.x - f.x, m.y - f.y) < 30) { hurtFlash = 0.35; shakeT = Math.max(shakeT, 0.15); }
+    } else if (f.k === 'boom') {
+      rings.push({ x: f.x, y: f.y, r0: 14, r1: f.r || 155, t: 0, T: 0.42, col: '#ff6b6b' });
+      rings.push({ x: f.x, y: f.y, r0: 8, r1: (f.r || 155) * 0.7, t: 0, T: 0.35, col: '#ffe066' });
+      burst(f.x, f.y - 10, '#ff922b', 28, 300, 5.5);
+      burst(f.x, f.y - 10, '#fff3bf', 14, 220, 4);
+      shakeT = Math.max(shakeT, 0.3);
     } else if (f.k === 'heal') {
       nums.push({ x: f.x, y: f.y - 40, v: '+' + f.v, col: '#51cf66', t: 0 });
       burst(f.x, f.y - 18, '#8ce99a', 12, 110, 4);
@@ -156,7 +172,8 @@ window.BR = (() => {
     if (e.code === 'Digit1') send({ t: 'br_act', a: 'slot', i: 0 });
     if (e.code === 'Digit2') send({ t: 'br_act', a: 'slot', i: 1 });
     if (e.code === 'Digit3' || e.code === 'KeyH' || e.code === 'KeyE') send({ t: 'br_act', a: 'heal' });
-    if (e.code === 'Digit4' || e.code === 'KeyQ' || e.code === 'KeyG') send({ t: 'br_act', a: 'soda' });
+    if (e.code === 'Digit4' || e.code === 'KeyQ') send({ t: 'br_act', a: 'soda' });
+    if (e.code === 'Digit5' || e.code === 'KeyG') send({ t: 'br_act', a: 'frag' });
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = performance.now(); });
@@ -339,9 +356,10 @@ window.BR = (() => {
     ctx.fillStyle = hair;
     ctx.beginPath(); ctx.arc(0, -42, 18, Math.PI * 0.95, Math.PI * 2.05);
     ctx.lineTo(17, -37); ctx.quadraticCurveTo(8, -45, 2, -39); ctx.quadraticCurveTo(-6, -46, -12, -37); ctx.closePath(); ctx.fill();
-    if (p.v >= 2) { // tactical helmet rim for vest lv 2-3
-      ctx.fillStyle = p.v === 3 ? '#ffd43b' : '#4fa8ff';
-      ctx.beginPath(); ctx.arc(0, -44, 18.5, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); ctx.fill();
+    if (p.hl > 0) { // tactical helmet rim (Lv 1-3!)
+      ctx.fillStyle = ['', '#ced4da', '#4fa8ff', '#ffd43b'][p.hl];
+      ctx.strokeStyle = '#2b2340'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, -44, 18.5, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
 
@@ -401,6 +419,21 @@ window.BR = (() => {
       ctx.fillStyle = '#8ce99a'; ctx.beginPath(); ctx.arc(-r * 0.18, -r * 0.2, r * 0.32, 0, 7); ctx.fill();
       ctx.fillStyle = '#ff6b6b';
       for (const [bx, by, br] of [[-10, -4, 3.5], [11, 6, 3.5], [2, -12, 3]]) { ctx.beginPath(); ctx.arc(bx, by, br, 0, 7); ctx.fill(); }
+    } else if (ki === 5) { // Explosive Red Barrel!
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(2, 6, r, r * 0.72, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#e03131'; ctx.strokeStyle = '#7a1212'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#ffe066'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('☢', 0, 5);
+    } else if (ki === 6) { // Glowing Supply Air Drop!
+      const s = r * 1.9;
+      ctx.fillStyle = `rgba(0,245,212,${0.25 + Math.sin(now * 6) * 0.1})`;
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1864ab'; ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3.5;
+      ART.rr(ctx, -s / 2, -s / 2, s, s, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff4d6d'; ctx.fillRect(-s / 2 + 4, -5, s - 8, 10);
+      ctx.fillStyle = '#fff'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', 0, 5);
     } else { // detailed supply crate (3) or golden airdrop chest (4)
       const s = r * 1.85, gold = ki === 4;
       if (gold) {
@@ -508,8 +541,11 @@ window.BR = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#2d5a3c'; ctx.fillRect(0, 0, W, H);
     ctx.save();
+    const scFactor = (m && C.scopes && C.scopes[m.sc || 1]) || 1.0;
+    const targetZ = zoom * scFactor;
+    curZoom += (targetZ - curZoom) * (1 - Math.exp(-dt * 6));
     ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
-    ctx.scale(zoom, zoom); ctx.translate(-cam.x, -cam.y);
+    ctx.scale(curZoom, curZoom); ctx.translate(-cam.x, -cam.y);
 
     // pre-rendered lush map
     ctx.drawImage(bg, 0, 0);
@@ -522,9 +558,9 @@ window.BR = (() => {
       ctx.save(); ctx.translate(sh2.x, sh2.y); ctx.rotate(sh2.rot + sh2.life * 10);
       ctx.fillStyle = '#ffd43b'; ctx.fillRect(-3, -1.2, 6, 2.4); ctx.restore();
     }
-    // y-sorted rocks, crates, and survivors
+    // y-sorted rocks, crates, barrels, airdrops, and survivors
     const ents = [];
-    for (const o of S.o) if (o[1] === 0 || o[1] === 3 || o[1] === 4) ents.push([o[3], 0, o, null]);
+    for (const o of S.o) if (o[1] === 0 || o[1] >= 3) ents.push([o[3], 0, o, null]);
     for (const p of S.p) {
       const d = p.i === st.id ? md : smooth(p.i, p.x, p.y, dt);
       if (p.i !== st.id && md && Math.hypot(d.x - md.x, d.y - md.y) > 160) {
@@ -554,6 +590,17 @@ window.BR = (() => {
       tg.addColorStop(0, 'rgba(255,255,255,0)'); tg.addColorStop(0.6, col); tg.addColorStop(1, '#fff');
       ctx.strokeStyle = tg; ctx.lineWidth = sn ? 5 : 3.2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(4, 0); ctx.stroke();
+      ctx.restore();
+    }
+    // bouncing Frag Grenades with danger fuse ring
+    for (const nd of (S.nd || [])) {
+      const [, nx2, ny2, nt] = nd;
+      ctx.save(); ctx.translate(nx2, ny2);
+      ctx.fillStyle = `rgba(255,45,85,${0.18 + Math.sin(now * 24) * 0.1})`;
+      ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 26 + (1.65 - nt) * 18, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2b2d42'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -4, 8, 0, 7); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
     // trees & bushes OVER players
@@ -618,6 +665,11 @@ window.BR = (() => {
     const VW = W / hs, VH = H / hs;
     // minimap
     const ms = 148, mx = 14, my = 14;
+    // draw Scope / Helmet / Grenade quick pill next to minimap
+    if (m) {
+      panel(mx + ms + 10, my, 240, 34, 0.72);
+      txt(`🔭 ${m.sc || 1}x · 🛡G${m.v} · 🪖M${m.hl || 0} · 💣${m.fg || 0} (G)`, mx + ms + 20, my + 22, 13, '#ffe066');
+    }
     panel(mx - 4, my - 4, ms + 8, ms + 28);
     ctx.fillStyle = 'rgba(118,199,121,.45)'; ctx.fillRect(mx, my, ms, ms);
     const sc = ms / C.w, [zx, zy, zr, nx, ny, nr, shrinking, zt] = S.z;

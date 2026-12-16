@@ -5,9 +5,14 @@ import random
 import br_config as B
 
 TAU = math.tau
-OBS_KINDS = ["rock", "tree", "bush", "crate", "goldcrate"]
-LOOT_KINDS = ["pistol", "smg", "shotgun", "ar", "sniper", "ammo", "bandage", "medkit", "soda", "vest1", "vest2", "vest3"]
-GUN_KEYS = ("pistol", "smg", "shotgun", "ar", "sniper")
+OBS_KINDS = ["rock", "tree", "bush", "crate", "goldcrate", "barrel", "airdrop"]
+LOOT_KINDS = [
+    "pistol", "smg", "vector", "shotgun", "spas", "ar", "m249", "sniper",
+    "ammo", "bandage", "medkit", "soda", "frag",
+    "vest1", "vest2", "vest3", "helm1", "helm2", "helm3",
+    "scope2", "scope4", "scope8",
+]
+GUN_KEYS = ("pistol", "smg", "vector", "shotgun", "spas", "ar", "m249", "sniper")
 
 
 def clamp(v, lo, hi):
@@ -34,6 +39,8 @@ class BRPlayer:
         self.spd_mult = 1.0
         self.boost = 0.0             # 0..100 adrenaline (regen + speed)
         self.vest = 0                # 0..3
+        self.helm = 0                # 0..3
+        self.scope = 1               # 1, 2, 4, 8
         # 2 weapon slots: each is dict(k, mag)
         self.slots = [dict(k="fist", mag=0), dict(k="fist", mag=0)]
         self.slot = 0
@@ -41,6 +48,7 @@ class BRPlayer:
         self.bandages = 2
         self.medkits = 0
         self.sodas = 1
+        self.frags = 1               # start with 1 Frag Grenade!
         # timers
         self.atk_cd = 0.0
         self.reload_t = 0.0
@@ -83,6 +91,8 @@ class BRGame:
         self.obs = []
         self.loot = []
         self.proj = []
+        self.nades = []
+        self.airdrop_times = [35.0, 85.0]
         self.fx = []
         self.kills_feed = []
         self.nid = 100
@@ -211,6 +221,10 @@ class BRGame:
         self.elapsed += dt
         self.timer = self.elapsed
         self.update_zone(dt)
+        # Air Drops!
+        while self.airdrop_times and self.elapsed >= self.airdrop_times[0]:
+            self.airdrop_times.pop(0)
+            self.spawn_airdrop()
         for p in list(self.players.values()):
             if p.dead:
                 continue
@@ -218,6 +232,7 @@ class BRGame:
                 self.update_bot(p, dt)
             self.update_player(p, dt)
         self.update_proj(dt)
+        self.update_nades(dt)
 
         # check for newly dead humans to settle immediately, or last survivor win!
         settled = []
@@ -377,6 +392,23 @@ class BRGame:
                 p.vest = lv
                 return True
             return False
+        if k == "frag":
+            if p.frags < 5:
+                p.frags += 1
+                return True
+            return False
+        if k.startswith("helm"):
+            lv = int(k[-1])
+            if lv > p.helm:
+                p.helm = lv
+                return True
+            return False
+        if k.startswith("scope"):
+            sc = int(k[5:])
+            if sc > p.scope:
+                p.scope = sc
+                return True
+            return False
         if k in GUN_KEYS:
             # auto-pickup only into an empty (fist) slot, or if auto=False swap active slot
             wd = B.WEAPONS[k]
@@ -438,6 +470,54 @@ class BRGame:
             p.slot = idx
             p.reload_t = 0.0
 
+    def throw_grenade(self, p):
+        if p.dead or p.frags <= 0:
+            return
+        p.frags -= 1
+        ca, sa = math.cos(p.a), math.sin(p.a)
+        sp = B.GRENADE["speed"]
+        self.nades.append(dict(id=self.new_id(), x=p.x + ca * 22, y=p.y + sa * 22,
+                               vx=ca * sp, vy=sa * sp, t=B.GRENADE["fuse"], T=B.GRENADE["fuse"], owner=p))
+        self.fx.append(dict(k="punch", id=p.id, a=round(p.a, 2)))
+
+    def spawn_airdrop(self):
+        ang = random.uniform(0, TAU)
+        dist = random.uniform(0, max(120, self.zr * 0.55))
+        ax = clamp(self.zx + math.cos(ang) * dist, 180, B.BR_W - 180)
+        ay = clamp(self.zy + math.sin(ang) * dist, 180, B.BR_H - 180)
+        od = B.OBS_DEF["airdrop"]
+        self.obs.append(dict(id=self.new_id(), k="airdrop", ki=OBS_KINDS.index("airdrop"),
+                             x=ax, y=ay, r=od["r"], hp=float(od["hp"]), mhp=float(od["hp"]), solid=True))
+        self.fx.append(dict(k="banner", text="📦 HÒM THÍNH VỪA RƠI! Chứa M249, AWM-S, Giáp/Mũ Lv3 & Ống Ngắm 8x!"))
+        self.fx.append(dict(k="boom", x=int(ax), y=int(ay), r=140))
+
+    def explode(self, x, y, r, dmg, owner=None):
+        self.fx.append(dict(k="boom", x=int(x), y=int(y), r=r))
+        for q in list(self.players.values()):
+            if not q.dead:
+                d = math.hypot(q.x - x, q.y - y)
+                if d < r + B.PLAYER_R:
+                    falloff = max(0.35, 1 - d / (r + B.PLAYER_R))
+                    self.hurt_player(q, dmg * falloff, owner)
+        for o in list(self.obs):
+            if o["hp"] > 0 and math.hypot(o["x"] - x, o["y"] - y) < r + o["r"]:
+                self.hurt_obs(o, dmg * 1.2, owner)
+
+    def update_nades(self, dt):
+        keep = []
+        for nd in self.nades:
+            nd["t"] -= dt
+            nd["x"] = clamp(nd["x"] + nd["vx"] * dt, 20, B.BR_W - 20)
+            nd["y"] = clamp(nd["y"] + nd["vy"] * dt, 20, B.BR_H - 20)
+            drag = math.exp(-dt * 3.2)
+            nd["vx"] *= drag
+            nd["vy"] *= drag
+            if nd["t"] <= 0:
+                self.explode(nd["x"], nd["y"], B.GRENADE["radius"], B.GRENADE["dmg"], nd["owner"])
+            else:
+                keep.append(nd)
+        self.nades = keep
+
     def fire(self, p):
         w, wd = p.wep, p.wdef
         p.use_kind = None
@@ -469,7 +549,7 @@ class BRGame:
             self.start_reload(p)
 
     # ------------------------------------------------------------ damage & obstacles
-    def hurt_obs(self, o, dmg):
+    def hurt_obs(self, o, dmg, attacker=None):
         if o["hp"] <= 0:
             return
         o["hp"] -= dmg
@@ -478,27 +558,44 @@ class BRGame:
             if o in self.obs:
                 self.obs.remove(o)
             self.fx.append(dict(k="obreak", x=int(o["x"]), y=int(o["y"]), k2=o["ki"]))
-            if o["k"] == "crate":
+            if o["k"] == "barrel":
+                self.explode(o["x"], o["y"], B.BARREL_BOOM["radius"], B.BARREL_BOOM["dmg"], attacker)
+            elif o["k"] == "crate":
                 for _ in range(random.randint(1, 2)):
-                    k = random.choices(["pistol", "smg", "shotgun", "ar", "ammo", "bandage", "soda", "vest1", "vest2"],
-                                       weights=[4, 3.5, 3, 2, 5, 4, 3, 2.5, 1.2])[0]
+                    k = random.choices(
+                        ["pistol", "smg", "vector", "shotgun", "spas", "ar", "ammo", "bandage", "soda", "frag",
+                         "vest1", "vest2", "helm1", "helm2", "scope2", "scope4"],
+                        weights=[3.5, 3, 2, 2.5, 1.5, 2, 5, 3.5, 2.5, 2.5, 2, 1, 2, 1, 2.8, 1.4]
+                    )[0]
                     self.spawn_loot(o["x"] + random.uniform(-16, 16), o["y"] + random.uniform(-16, 16), k)
             elif o["k"] == "goldcrate":
-                g = random.choices(["ar", "sniper", "shotgun"], weights=[4, 3.5, 2.5])[0]
-                self.spawn_loot(o["x"] - 14, o["y"], g)
-                self.spawn_loot(o["x"] + 14, o["y"], random.choice(["vest2", "vest3", "medkit"]))
-                self.spawn_loot(o["x"], o["y"] + 14, "ammo")
+                g = random.choices(["ar", "sniper", "m249", "spas", "vector"], weights=[3, 3, 2, 2.5, 2.5])[0]
+                self.spawn_loot(o["x"] - 16, o["y"], g)
+                self.spawn_loot(o["x"] + 16, o["y"], random.choice(["vest2", "vest3", "helm2", "helm3", "medkit"]))
+                self.spawn_loot(o["x"], o["y"] + 16, random.choice(["scope4", "scope8", "frag", "ammo"]))
+            elif o["k"] == "airdrop":
+                self.spawn_loot(o["x"] - 20, o["y"], random.choice(["m249", "sniper"]))
+                self.spawn_loot(o["x"] + 20, o["y"], random.choice(["vest3", "helm3"]))
+                self.spawn_loot(o["x"], o["y"] - 20, "scope8")
+                self.spawn_loot(o["x"], o["y"] + 20, "medkit")
+                self.spawn_loot(o["x"] - 14, o["y"] + 14, "frag")
 
-    def hurt_player(self, p, dmg, attacker, ignore_vest=False):
+    def hurt_player(self, p, dmg, attacker, ignore_vest=False, sniper=0):
         if p.dead:
             return
+        headshot = False
         if not ignore_vest:
-            dmg *= 1 - B.VEST_REDUCE[p.vest]
+            hs_chance = 0.30 if sniper else 0.14
+            if attacker and random.random() < hs_chance:
+                headshot = True
+                dmg *= 1.5 * (1 - B.HELM_REDUCE[p.helm])
+            else:
+                dmg *= 1 - B.VEST_REDUCE[p.vest]
         p.hp -= dmg
         p.hurt_t = 0.2
         if attacker:
             attacker.dmg += dmg
-        self.fx.append(dict(k="hit", x=int(p.x), y=int(p.y), v=int(dmg)))
+        self.fx.append(dict(k="hit", x=int(p.x), y=int(p.y), v=int(dmg), hs=1 if headshot else 0))
         if p.hp <= 0:
             self.kill_player(p, attacker)
 
@@ -523,6 +620,12 @@ class BRGame:
                 self.spawn_loot(p.x + random.uniform(-22, 22), p.y + random.uniform(-22, 22), sl["k"])
         if p.vest > 0:
             self.spawn_loot(p.x + random.uniform(-20, 20), p.y + random.uniform(-20, 20), f"vest{p.vest}")
+        if p.helm > 0:
+            self.spawn_loot(p.x + random.uniform(-20, 20), p.y + random.uniform(-20, 20), f"helm{p.helm}")
+        if p.scope > 1:
+            self.spawn_loot(p.x + random.uniform(-18, 18), p.y + random.uniform(-18, 18), f"scope{p.scope}")
+        if p.frags > 0:
+            self.spawn_loot(p.x - 16, p.y + 14, "frag")
         self.spawn_loot(p.x, p.y, "ammo")
         if p.medkits > 0:
             self.spawn_loot(p.x + 12, p.y - 12, "medkit")
@@ -634,7 +737,7 @@ class BRGame:
                 continue
             pls.append(dict(
                 i=p.id, n=p.name, h=p.hair, x=int(p.x), y=int(p.y), a=round(p.a, 2),
-                hp=int(math.ceil(p.hp)), mhp=int(p.mhp), lv=p.lvl, bo=int(p.boost), v=p.vest, k=p.kills,
+                hp=int(math.ceil(p.hp)), mhp=int(p.mhp), lv=p.lvl, bo=int(p.boost), v=p.vest, hl=p.helm, sc=p.scope, fg=p.frags, k=p.kills,
                 s=p.slot, s0=p.slots[0]["k"], m0=p.slots[0]["mag"], s1=p.slots[1]["k"], m1=p.slots[1]["mag"],
                 am=p.ammo, ba=p.bandages, me=p.medkits, so=p.sodas,
                 rl=round(p.reload_t / p.reload_T, 2) if p.reload_t > 0 and p.reload_T else 0,
@@ -650,6 +753,7 @@ class BRGame:
                for o in self.obs],
             l=[[l["id"], l["ki"], int(l["x"]), int(l["y"])] for l in self.loot],
             pr=[[pr["id"], int(pr["x"]), int(pr["y"]), round(pr["a"], 2), pr["col"], pr["sniper"]] for pr in self.proj],
+            nd=[[nd["id"], int(nd["x"]), int(nd["y"]), round(nd["t"], 2)] for nd in self.nades],
             kf=self.kills_feed[-4:],
             fx=self.fx,
         )

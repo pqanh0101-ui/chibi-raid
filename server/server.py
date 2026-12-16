@@ -226,6 +226,8 @@ def handle(c, msg):
                 br_game.start_use(p, "soda")
             elif a == "slot":
                 br_game.switch_slot(p, msg.get("i"))
+            elif a == "frag":
+                br_game.throw_grenade(p)
     elif t == "leave":
         leave_match(c)
         broadcast_lobby()
