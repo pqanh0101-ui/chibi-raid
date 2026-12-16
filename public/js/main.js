@@ -633,7 +633,8 @@ function showForgeResult(res) {
   if (res.frenzyLeft > 0 && curIt && (curIt.lv || 0) < 30) {
     frenzyTimer = setTimeout(() => {
       frenzyTimer = null;
-      if (st.forgeUid && st.profile && st.profile.frenzyLeft > 0) {
+      const latest = st.profile && st.profile.inv.find(i => i.uid === st.forgeUid);
+      if (latest && (latest.frenzyLeft || 0) > 0) {
         send({ t: 'forge_strike', uid: st.forgeUid });
       }
     }, 300);
@@ -645,7 +646,7 @@ function renderForge() {
   if (!p || !C || !$('ftCols')) return;
   const it = p.inv.find(i => i.uid === st.forgeUid) || null;
   const lv = it ? (it.lv || 0) : 0;
-  const hits = p.forgeHits || 0, frenzy = p.frenzyLeft || 0;
+  const hits = it ? (it.forgeHits || 0) : 0, frenzy = it ? (it.frenzyLeft || 0) : 0;
 
   // 10-pip Rainbow Protection Gauge (exact ForgeTax style!)
   const anvil = $('forgeAnvilBox');

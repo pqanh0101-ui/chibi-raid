@@ -444,11 +444,11 @@ class Store:
             return None, "Không tìm thấy trang bị."
         lv = it.get("lv", 0)
         if lv >= 30:
-            acc["frenzyLeft"] = 0
+            it["frenzyLeft"] = 0
             self.mark()
             return None, "Trang bị đã đạt cấp tối đa +30 Thần Khí Tối Thượng!"
 
-        in_frenzy = acc.get("frenzyLeft", 0) > 0
+        in_frenzy = it.get("frenzyLeft", 0) > 0
         tax = 0 if in_frenzy else 1000
         if acc["gold"] < tax:
             return None, f"Không đủ vàng đóng Thuế Rèn ({tax:,} vàng)!"
@@ -473,12 +473,12 @@ class Store:
         frenzy_triggered = False
 
         if in_frenzy:
-            acc["frenzyLeft"] = max(0, acc.get("frenzyLeft", 0) - 1)
+            it["frenzyLeft"] = max(0, it.get("frenzyLeft", 0) - 1)
         else:
-            acc["forgeHits"] = acc.get("forgeHits", 0) + 1
-            if acc["forgeHits"] >= 10:
-                acc["forgeHits"] = 0
-                acc["frenzyLeft"] = 7
+            it["forgeHits"] = it.get("forgeHits", 0) + 1
+            if it["forgeHits"] >= 10:
+                it["forgeHits"] = 0
+                it["frenzyLeft"] = 7
                 frenzy_triggered = True
 
         if outcome == "great":
@@ -503,12 +503,12 @@ class Store:
                 acc["eq"][it["slot"]] = None
             self.mark()
             return dict(outcome=outcome, shattered=True, wardUsed=False, inFrenzy=in_frenzy,
-                        frenzyTriggered=frenzy_triggered, frenzyLeft=acc.get("frenzyLeft", 0),
-                        forgeHits=acc.get("forgeHits", 0), oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
+                        frenzyTriggered=False, frenzyLeft=0,
+                        forgeHits=0, oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
 
         new_lv = max(0, min(30, lv + delta))
         if new_lv >= 30:
-            acc["frenzyLeft"] = 0
+            it["frenzyLeft"] = 0
         it["lv"] = new_lv
         new_r = min(4, new_lv // 5)
         it["r"] = max(it.get("r", 0), new_r) if delta < 0 else new_r
@@ -532,8 +532,8 @@ class Store:
         it["name"] = f"{tier_name} +{new_lv}" if new_lv > 0 else f"Phôi {sdef['name']} +0"
         self.mark()
         return dict(outcome=outcome, shattered=False, wardUsed=ward_used, inFrenzy=in_frenzy,
-                    frenzyTriggered=frenzy_triggered, frenzyLeft=acc.get("frenzyLeft", 0),
-                    forgeHits=acc.get("forgeHits", 0), oldLv=lv, newLv=new_lv, tax=tax, item=it), None
+                    frenzyTriggered=frenzy_triggered, frenzyLeft=it.get("frenzyLeft", 0),
+                    forgeHits=it.get("forgeHits", 0), oldLv=lv, newLv=new_lv, tax=tax, item=it), None
 
     # ---------- pets (dungeon boss drops 1★..5★ only, no gold purchase!), talents, quests, giftcodes ----------
     def buy_or_equip_pet(self, acc, pid):
