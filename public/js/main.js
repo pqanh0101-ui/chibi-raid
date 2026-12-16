@@ -947,7 +947,7 @@ function renderPreMatch() {
   const crit = Math.round(ch.crit * 100 + g.crit);
   $('pmStats').textContent = `❤️ ${fmt(hp)} · ⚔️ ${atk} · 👟 ${spd} · 🎯 ${crit}%`;
   const sk1 = gh ? gh.skill : ch.skill, sk2 = gh ? gh.skill2 : ch.skill2;
-  $('pmSkills').innerHTML = `<div><b style="color:#ff4f8b">Chiêu 1 (L): ${sk1.name}</b> (${sk1.cd}s)<br><span class="muted">${sk1.desc}</span></div><div><b style="color:#5c7cfa">Chiêu 2 (Q): ${sk2.name}</b> (${sk2.cd}s)<br><span class="muted">${sk2.desc}</span></div>`;
+  $('pmSkills').innerHTML = `<div><b style="color:#ff4f8b">Chiêu 1 (E): ${sk1.name}</b> (${sk1.cd}s)<br><span class="muted">${sk1.desc}</span></div><div><b style="color:#5c7cfa">Chiêu 2 (R): ${sk2.name}</b> (${sk2.cd}s)<br><span class="muted">${sk2.desc}</span></div>`;
   // Right grid
   const grid = $('pmGrid');
   grid.innerHTML = '';
@@ -1208,6 +1208,7 @@ const G = (() => {
   const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
   let W = 0, H = 0, dpr = 1, zoom = 1, baseZoom = 1, zoomMul = 1, letterbox = 0, startCineAt = 0, lastPhase = '', bg = null;
   let lowFx = localStorage.getItem('cr_lowfx') !== '0'; // default ON for locked 60 FPS!
+  window._CR_LOWFX = lowFx;
   let fpsAvg = 60, fpsFrames = 0, fpsAcc = 0;
   let S = null;                       // latest snapshot
   const disp = new Map();             // entity key -> smoothed display state
@@ -1277,9 +1278,9 @@ const G = (() => {
 
   const MOB_COL = ['#7ee081', '#5fbf4a', '#845ef7', '#20c997'];
   function burst(x, y, color, n, speed = 160, size = 4, kind = '') {
-    const cap = lowFx ? 55 : 130;
+    const cap = lowFx ? 34 : 110;
     if (parts.length >= cap) return;
-    n = Math.min(lowFx ? Math.ceil(n * 0.45) : n, cap - parts.length);
+    n = Math.min(lowFx ? Math.ceil(n * 0.35) : n, cap - parts.length);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.45 + Math.random() * 0.95);
       parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (kind === 'star' ? 55 : 25), life: 0.42 + Math.random() * 0.28, max: 0.7, color, size: size * (0.65 + Math.random() * 0.75), g: kind === 'star' ? 90 : kind === 'spark' ? 180 : 300, kind });
@@ -1395,11 +1396,11 @@ const G = (() => {
     if (st.screen !== 'game') return;
     if (e.repeat) { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true;
-    if (['Space', 'KeyK', 'ShiftLeft', 'ShiftRight'].includes(e.code)) dashSeq++;
-    if (['KeyL', 'KeyE'].includes(e.code)) skSeq++;
-    if (['KeyQ', 'KeyU'].includes(e.code)) sk2Seq++;
+    if (['KeyQ', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) dashSeq++;
+    if (['KeyE'].includes(e.code)) skSeq++;
+    if (['KeyR'].includes(e.code)) sk2Seq++;
     if (e.code === 'KeyT') { autoFire = !autoFire; toast(autoFire ? '⚡ Tự động bắn: BẬT' : '🎯 Tự động bắn: TẮT'); }
-    if (e.code === 'KeyP') { lowFx = !lowFx; localStorage.setItem('cr_lowfx', lowFx ? '1' : '0'); resize(); toast(lowFx ? '⚡ Chế độ Siêu Mượt: BẬT (60 FPS)' : '✨ Chế độ Đồ Họa Cao: BẬT'); }
+    if (e.code === 'KeyP') { lowFx = !lowFx; window._CR_LOWFX = lowFx; localStorage.setItem('cr_lowfx', lowFx ? '1' : '0'); resize(); toast(lowFx ? '⚡ Chế độ Siêu Mượt: BẬT (60 FPS)' : '✨ Chế độ Đồ Họa Cao: BẬT'); }
     const pk = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
     if (pk !== undefined) pickUp(pk);
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -1646,34 +1647,20 @@ const G = (() => {
 
   function drawMagicRune(x, y, r, col, rot) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    ctx.strokeStyle = col; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
-    ctx.globalAlpha *= 0.72; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, 7); ctx.stroke();
-    // 12 rune ticks around outer track
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 7);
+    if (!lowFx) {
+      ctx.moveTo(r * 0.88, 0); ctx.arc(0, 0, r * 0.88, 0, 7);
     }
-    // Dual counter-rotated sacred triangles (hexagram)
-    for (let k = 0; k < 2; k++) {
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = k * Math.PI / 3 + i * Math.PI * 2 / 3;
-        const px = Math.cos(a) * r * 0.84, py = Math.sin(a) * r * 0.84;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath(); ctx.stroke();
+    // Single-path sacred star / triangle (10x fewer GPU draw calls!)
+    const pts = lowFx ? 4 : 6;
+    for (let i = 0; i <= pts; i++) {
+      const a = i * Math.PI * 2 / pts;
+      const px = Math.cos(a) * r * 0.84, py = Math.sin(a) * r * 0.84;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
-    // Glowing diamond vertices
-    ctx.fillStyle = col;
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3, px = Math.cos(a) * r * 0.88, py = Math.sin(a) * r * 0.88;
-      ctx.beginPath(); ctx.arc(px, py, 3, 0, 7); ctx.fill();
-    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2160,16 +2147,17 @@ const G = (() => {
       drawStarFlare(tr.x2, tr.y2 - 18, 22 * f, '#e599f7', tr.t * 8);
       ctx.restore();
     }
-    // Laser beams, slash chains, drain tethers, heaven spears (additive anime VFX, zero shadowBlur!)
-    if (lasers.length > 28) lasers.splice(0, lasers.length - 28);
-    if (rings.length > 36) rings.splice(0, rings.length - 36);
+    // Laser beams, slash chains, drain tethers, heaven spears (capped for locked 60 FPS!)
+    const maxL = lowFx ? 12 : 24, maxR = lowFx ? 14 : 32;
+    if (lasers.length > maxL) lasers.splice(0, lasers.length - maxL);
+    if (rings.length > maxR) rings.splice(0, rings.length - maxR);
     for (let i = lasers.length - 1; i >= 0; i--) {
       const l = lasers[i]; l.t += dt;
       if (l.t < 0) continue;
       if (l.t > l.T) { lasers.splice(i, 1); continue; }
       const f = 1 - l.t / l.T, col = l.col || '#be4bdb';
       const dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      ctx.save(); if (!lowFx) ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       if (l.kind === 'slash') {
         // Razor-tapered anime flash-slash + X-impact glint!
         ctx.translate(l.x1, l.y1); ctx.rotate(ang);
@@ -2228,11 +2216,15 @@ const G = (() => {
       if (r.t > r.T) { rings.splice(i, 1); continue; }
       const f = r.t / r.T, ease = 1 - (1 - f) * (1 - f);
       const rad = r.r0 + (r.r1 - r.r0) * ease, al = 1 - f;
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.save(); if (!lowFx) ctx.globalCompositeOperation = 'lighter';
       if (r.fill) {
-        const g = ctx.createRadialGradient(r.x, r.y, rad * 0.15, r.x, r.y, rad);
-        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, r.col); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = al * 0.32; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 7); ctx.fill();
+        if (lowFx) {
+          ctx.globalAlpha = al * 0.22; ctx.fillStyle = r.col; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 7); ctx.fill();
+        } else {
+          const g = ctx.createRadialGradient(r.x, r.y, rad * 0.15, r.x, r.y, rad);
+          g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, r.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = al * 0.32; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 7); ctx.fill();
+        }
       }
       ctx.globalAlpha = al * 0.4; ctx.strokeStyle = r.col; ctx.lineWidth = (10 * al + 2);
       ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 7); ctx.stroke();
@@ -2604,9 +2596,9 @@ const G = (() => {
       text(`${p.hp} / ${p.mhp}`, VW / 2, by + 15, 13, '#fff', 'center');
       const icons = [
         ['J', ch.attack.name, p.cd[0], null, '#74c0fc'],
-        ['K', 'Lướt', p.cd[1], null, '#20c997'],
-        ['L', ch.skill.name, p.cd[2], p.cd[3], '#ff4f8b'],
-        ['Q', ch.skill2.name, p.cd[4] || 0, p.cd[5] || 0, '#9775fa'],
+        ['Q', 'Lướt', p.cd[1], null, '#20c997'],
+        ['E', ch.skill.name, p.cd[2], p.cd[3], '#ff4f8b'],
+        ['R', ch.skill2.name, p.cd[4] || 0, p.cd[5] || 0, '#9775fa'],
       ];
       icons.forEach(([key, name, frac, secs, col], i) => {
         const cx = bx + 62 + i * 130, cy = by + 50;

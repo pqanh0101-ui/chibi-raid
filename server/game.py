@@ -199,7 +199,7 @@ class Game:
         self.crystal_mhp = 1500.0
 
     def drop_gem(self, x, y, v):
-        if self.gem_count >= C.MAX_GEMS:
+        if self.gem_count >= 45:
             gems = [c for c in self.coins if c["h"] == 2]
             if gems:
                 random.choice(gems)["v"] += v
@@ -1821,8 +1821,14 @@ class Game:
             self.drop_gem(m.x + random.uniform(-8, 8), m.y + random.uniform(-8, 8), xp)
         if not m.boss and random.random() < C.MAGNET_CORE_DROP:
             self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=0, h=3, life=C.GEM_LIFE))
-        coins = 1 if m.gold <= 4 else min(12, m.gold // 3)
+        coins = 6 if m.boss else 1
         val = m.gold / coins
+        if not m.boss and len(self.coins) >= 65:
+            golds = [c for c in self.coins if c["h"] == 0]
+            if golds:
+                golds[0]["v"] += m.gold
+                golds[0]["life"] = 20.0
+                coins = 0
         for _ in range(coins):
             a, d = random.uniform(0, TAU), random.uniform(0, m.r + 10)
             self.coins.append(dict(id=self.new_id(), x=m.x + math.cos(a) * d, y=m.y + math.sin(a) * d, v=val, h=0, life=20.0))

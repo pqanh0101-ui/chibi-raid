@@ -125,7 +125,7 @@ MOBS = {
 }
 MOB_WEIGHTS = {"slime": 5, "goblin": 4, "bat": 3, "orc": 1.4}
 MOB_ATTACK_CD = 0.7
-MAX_MOBS = 110
+MAX_MOBS = 65
 SPAWN_BASE = 0.9          # seconds between spawn waves at t=0 (solo)
 SPAWN_MIN = 0.16
 SPAWN_RAMP = 0.005        # interval shrinks this much per elapsed second

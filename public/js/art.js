@@ -710,15 +710,21 @@ ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind, tier) {
       ? Math.sin(t * 3.2) * 7 : 0;
     const tierMul = isHell ? 1.15 : (isHard ? 1.07 : 1.0);
     const sz = meta.sz * tierMul * (rage ? 1.07 : 1.0);
-    // Soft elemental backlight halo behind boss (radial gradient, zero shadowBlur!)
+    // Soft elemental backlight halo behind boss (ultra-fast in lowFx mode, zero shadowBlur!)
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const rg = ctx.createRadialGradient(0, -10 + hover, 10, 0, -10 + hover, sz * 0.62);
-    rg.addColorStop(0, rage || isHell ? 'rgba(255,55,90,.52)' : (isHard ? 'rgba(255,212,59,.48)' : meta.glow));
-    rg.addColorStop(0.55, state === 'windup' ? 'rgba(255,224,102,.34)' : 'rgba(255,255,255,.08)');
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg;
-    ctx.beginPath(); ctx.arc(0, -10 + hover, sz * 0.62, 0, 7); ctx.fill();
+    if (window._CR_LOWFX) {
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = sealCol;
+      ctx.beginPath(); ctx.arc(0, -10 + hover, sz * 0.46, 0, 7); ctx.fill();
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(0, -10 + hover, 10, 0, -10 + hover, sz * 0.62);
+      rg.addColorStop(0, rage || isHell ? 'rgba(255,55,90,.52)' : (isHard ? 'rgba(255,212,59,.48)' : meta.glow));
+      rg.addColorStop(0.55, state === 'windup' ? 'rgba(255,224,102,.34)' : 'rgba(255,255,255,.08)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, -10 + hover, sz * 0.62, 0, 7); ctx.fill();
+    }
     // Orbiting elemental / apocalyptic shards for Hard & Hell tier evolution!
     if (isHard || isHell) {
       const nShards = isHell ? 6 : 4;
