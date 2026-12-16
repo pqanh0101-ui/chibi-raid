@@ -45,7 +45,7 @@
   </header>
   <div class="town-stage">
     <button class="hub-spot" data-hub="gacha" style="left:30%;top:22%"><span class="hub-tag"><b>🎰 Đài Triệu Hồi</b><small>Quay Gacha Đồ &amp; 56 Tướng</small></span></button>
-    <button class="hub-spot hot" data-hub="battle" style="left:56%;top:20%"><span class="hub-tag"><b>⚔️ Phòng Game</b><small>20 Boss · 5 Màn Đặc Biệt · 5 Chế Độ</small></span></button>
+    <button class="hub-spot hot" data-hub="battle" style="left:56%;top:20%"><span class="hub-tag"><b>⚔️ Phòng Game</b><small>30 Màn Boss (Thường · Khó · Địa Ngục)</small></span></button>
     <button class="hub-spot" data-hub="inv" style="left:79%;top:27%"><span class="hub-tag"><b>⚒️ Tiệm Rèn</b><small>Kho Đồ &amp; Phân Tách</small></span></button>
     <button class="hub-spot" data-hub="hero" style="left:20%;top:47%"><span class="hub-tag"><b>🏰 Điện Anh Hùng</b><small>Chọn Tướng &amp; Màu Tóc</small></span></button>
     <button class="hub-spot hot" data-hub="slotbound" style="left:50%;top:48%"><span class="hub-tag"><b>🎰 Đấu Trường Slotbound</b><small>Quay 3×3 · Nuôi Carry · Boss Phán Quyết</small></span></button>
@@ -124,7 +124,12 @@
           <button class="mode-btn" data-mode="slotbound">🎰 Slotbound</button>
         </div>
         <div id="raidBox">
-          <div class="boss-sel-title">Chọn boss (20 màn Boss + 5 ★ Màn Đặc Biệt mở sẵn)</div>
+          <div class="boss-sel-title">Chọn Ải Boss (3 Mức Độ × 10 Màn = 30 Màn · Mỗi Boss bộ chiêu riêng!)</div>
+          <div class="subtabs" id="bossTierTabs" style="margin-bottom:6px">
+            <button class="subtab active" data-btier="normal">🟢 Thường (1–10)</button>
+            <button class="subtab" data-btier="hard">🔥 Khó (1–10)</button>
+            <button class="subtab" data-btier="hell">💀 Địa Ngục (1–10)</button>
+          </div>
           <div id="bossSel" class="boss-sel"></div>
         </div>
         <div id="brBox" class="br-box hidden">
@@ -421,9 +426,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=40"></script>
-<script src="js/main.js?v=40"></script>
-<script src="js/br.js?v=40"></script>
-<script src="js/slot.js?v=40"></script>
+<script src="js/art.js?v=41"></script>
+<script src="js/main.js?v=41"></script>
+<script src="js/br.js?v=41"></script>
+<script src="js/slot.js?v=41"></script>
 </body>
 </html>

@@ -710,12 +710,24 @@ class Game:
 
     def roll_upgrades(self, p):
         owned_skills = [k for k, v in p.ups.items() if v > 0 and C.UPGRADES.get(k, {}).get("kind") == "skill"]
+        maxed_skills = [k for k in owned_skills if p.ups.get(k, 0) >= C.UPGRADES[k]["max"]]
+        can_mix = len(maxed_skills) >= 4
         full_skills = len(owned_skills) >= 4
         pool = [k for k, u in C.UPGRADES.items()
                 if not u.get("filler") and p.ups.get(k, 0) < u["max"]
-                and (u["kind"] != "skill" or not full_skills or k in owned_skills)]
-        weights = [1.0 if C.UPGRADES[k]["kind"] == "stat" else 1.15 for k in pool]
+                and (u["kind"] != "skill" or not full_skills or k in owned_skills)
+                and (u["kind"] != "fusion" or can_mix or p.ups.get(k, 0) > 0)]
+        weights = [3.2 if C.UPGRADES[k]["kind"] == "fusion" else (1.0 if C.UPGRADES[k]["kind"] == "stat" else 1.15) for k in pool]
         picks = []
+        # Guarantee at least 1 Fusion (Mix) card when player has 4 maxed skills!
+        if can_mix:
+            fusions = [k for k in pool if C.UPGRADES[k]["kind"] == "fusion" and p.ups.get(k, 0) == 0]
+            if fusions:
+                fk = random.choice(fusions)
+                picks.append(fk)
+                idx = pool.index(fk)
+                pool.pop(idx)
+                weights.pop(idx)
         while pool and len(picks) < 3:
             k = random.choices(pool, weights=weights)[0]
             i = pool.index(k)
@@ -734,7 +746,19 @@ class Game:
         if k == "gold" or p.ups.get(k, 0) >= C.UPGRADES[k]["max"]:
             p.gold += 25
         else:
-            p.ups[k] = min(C.UPGRADES[k]["max"], p.ups.get(k, 0) + 1)
+            is_new_fusion = C.UPGRADES[k].get("kind") == "fusion" and p.ups.get(k, 0) == 0
+            if is_new_fusion:
+                # Consume 2 maxed base skills to fuse into the new Lv.1 Fused Skill!
+                maxed = [sk for sk, v in list(p.ups.items()) if C.UPGRADES.get(sk, {}).get("kind") == "skill" and v >= C.UPGRADES[sk]["max"]]
+                sacrificed = []
+                for sk in maxed[:2]:
+                    del p.ups[sk]
+                    sacrificed.append(C.UPGRADES[sk]["name"])
+                p.ups[k] = 1
+                self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=300, pts=[[int(p.x), int(p.y)]]))
+                self.fx.append(dict(k="banner", text=f"✨ DUNG HỢP ({' + '.join(sacrificed)}) → {C.UPGRADES[k]['name']} Cấp 1!", boss=1))
+            else:
+                p.ups[k] = min(C.UPGRADES[k]["max"], p.ups.get(k, 0) + 1)
             p.recompute(self.bdef.get("special"))
             if k == "hp" and not p.dead:
                 p.hp = min(p.mhp, p.hp + p.mhp * 0.20)
@@ -756,6 +780,63 @@ class Game:
         p.thorn_cd = max(0.0, p.thorn_cd - dt)
         if u.get("regen"):
             p.hp = min(p.mhp, p.hp + p.mhp * 0.015 * u["regen"] * dt)
+        # ---- Fused Skills (Mix from 4 maxed skills -> Lv 1..3 ultra-powerful!) ----
+        mix_t = getattr(p, "_mix_t", 0.0) - dt
+        if mix_t <= 0:
+            fired = False
+            lv_sn = u.get("mix_supernova", 0)
+            if lv_sn:
+                fired = True
+                mult = [4.2, 6.0, 8.5][min(lv_sn, 3) - 1]
+                pts = []
+                for i in range(4):
+                    a = self.elapsed + i * TAU / 4
+                    sx, sy = clamp(p.x + math.cos(a) * 165, 30, C.ARENA_W - 30), clamp(p.y + math.sin(a) * 165, 30, C.ARENA_H - 30)
+                    pts.append([int(sx), int(sy)])
+                    self.fx.append(dict(k="spear_hit", x=int(sx), y=int(sy), r=110))
+                self.fx.append(dict(k="genesis_fx", x=int(p.x), y=int(p.y), r=320, pts=pts))
+                for m in self.mobs:
+                    if not m.dead and math.hypot(m.x - p.x, m.y - p.y) <= 320 + m.r:
+                        self.hurt_mob(m, p.atk * mult, p, crit=True)
+            lv_ab = u.get("mix_abyss_storm", 0)
+            if lv_ab:
+                fired = True
+                mult = [3.6, 5.2, 7.4][min(lv_ab, 3) - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 480]
+                if near:
+                    cx, cy = near[0].x, near[0].y
+                    self.zones.append(dict(k=5, x=cx, y=cy, r=165, t=2.2, T=2.2, acc=0.0, tick=0.45, dmg=p.atk * 1.1, owner=p.id))
+                    for m in random.sample(near, min(len(near), 4 + lv_ab * 3)):
+                        self.fx.append(dict(k="zap", x=int(m.x), y=int(m.y)))
+                        self.hurt_mob(m, p.atk * mult, p, crit=True)
+            lv_bt = u.get("mix_blade_tempest", 0)
+            if lv_bt:
+                fired = True
+                mult = [3.4, 5.0, 7.2][min(lv_bt, 3) - 1]
+                cnt = 6 + lv_bt * 3
+                for i in range(cnt):
+                    a = self.elapsed * 2 + i * TAU / cnt
+                    self.projs.append(Proj(self.new_id(), p.id, "wave", p.x, p.y, math.cos(a) * 620, math.sin(a) * 620, p.atk * mult, 18, 0.95, pierce=True))
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 340][:4]
+                if near:
+                    pts = [[int(p.x), int(p.y)]] + [[int(m.x), int(m.y)] for m in near]
+                    self.fx.append(dict(k="slash_chain", pts=pts))
+                    for m in near:
+                        self.hurt_mob(m, p.atk * mult, p, crit=True)
+            lv_be = u.get("mix_blood_eclipse", 0)
+            if lv_be:
+                fired = True
+                mult = [3.8, 5.5, 8.0][min(lv_be, 3) - 1]
+                near = [m for m in self.mobs if not m.dead and math.hypot(m.x - p.x, m.y - p.y) < 380][:5 + lv_be * 3]
+                if near:
+                    self.fx.append(dict(k="drain_fx", x=int(p.x), y=int(p.y), r=380, pts=[[int(m.x), int(m.y)] for m in near]))
+                    for m in near:
+                        self.hurt_mob(m, p.atk * mult, p, crit=True)
+                    heal = p.mhp * ([0.12, 0.16, 0.22][min(lv_be, 3) - 1])
+                    p.hp = min(p.mhp, p.hp + heal)
+                    self.fx.append(dict(k="heal", x=int(p.x), y=int(p.y), v=int(heal)))
+            mix_t = 1.9 if fired else 0.4
+        p._mix_t = mix_t
         lv = u.get("orbit", 0)
         if lv:
             O = C.ORBIT
@@ -2182,6 +2263,54 @@ class Game:
                 elif atk == "spiral":
                     b.state, b.t, b.acc = "spiral", B["spiral"]["time"], 0.0
                     b.spin = random.uniform(0, TAU)
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "quake":       # Expanding 3-wave seismic shockwave rings!
+                    for wi, (rad, dly) in enumerate([(155, 0.75), (275, 1.15), (395, 1.55)]):
+                        self.tele.append(dict(k=0, x=m.x, y=m.y, r=rad, t=dly, T=dly, dmg=1.35 * m.dmg, src=m))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "vortex_pull": # Gravity pull toward Boss + massive void detonation!
+                    for p in self.players.values():
+                        if not p.dead and math.hypot(p.x - m.x, p.y - m.y) < 520:
+                            dx2, dy2 = norm(m.x - p.x, m.y - p.y)
+                            p.x = clamp(p.x + dx2 * 165, 24, C.ARENA_W - 24)
+                            p.y = clamp(p.y + dy2 * 165, 24, C.ARENA_H - 24)
+                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=245, t=0.95, T=0.95, dmg=1.8 * m.dmg, src=m, bomb=10))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "lightning_storm": # Rapid sky lightning bolts tracking players!
+                    alive = [p for p in self.players.values() if not p.dead]
+                    for i in range(6 + (3 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        lx = clamp(p.x + random.uniform(-160, 160), 40, C.ARENA_W - 40)
+                        ly = clamp(p.y + random.uniform(-160, 160), 40, C.ARENA_H - 40)
+                        dly = 0.6 + i * 0.12
+                        self.tele.append(dict(k=0, x=lx, y=ly, r=72, t=dly, T=dly, dmg=1.45 * m.dmg, src=m))
+                        self.fx.append(dict(k="zap", x=int(lx), y=int(ly)))
+                elif atk == "blink_ambush": # Teleport behind target + 360° ambush burst!
+                    ox, oy = m.x, m.y
+                    ang = random.uniform(0, TAU)
+                    m.x = clamp(tgt.x + math.cos(ang) * 150, m.r, C.ARENA_W - m.r)
+                    m.y = clamp(tgt.y + math.sin(ang) * 150, m.r, C.ARENA_H - m.r)
+                    self.fx.append(dict(k="blink_fx", x1=int(ox), y1=int(oy), x2=int(m.x), y2=int(m.y), r=110))
+                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=175, t=0.72, T=0.72, dmg=1.55 * m.dmg, src=m, bomb=8))
+                elif atk == "cross_grid":  # Crisscrossing laser grid around target player!
+                    span = 680
+                    for off in ([-110, 0, 110] if rage else [-80, 80]):
+                        self.tele.append(dict(k=2, x=clamp(tgt.x - span, 10, C.ARENA_W - 10), y=clamp(tgt.y + off, 10, C.ARENA_H - 10),
+                                              x2=clamp(tgt.x + span, 10, C.ARENA_W - 10), y2=clamp(tgt.y + off, 10, C.ARENA_H - 10),
+                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m))
+                        self.tele.append(dict(k=2, x=clamp(tgt.x + off, 10, C.ARENA_W - 10), y=clamp(tgt.y - span, 10, C.ARENA_H - 10),
+                                              x2=clamp(tgt.x + off, 10, C.ARENA_W - 10), y2=clamp(tgt.y + span, 10, C.ARENA_H - 10),
+                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "meteor_rain": # Fiery meteors that explode + leave burning magma pools!
+                    alive = [p for p in self.players.values() if not p.dead]
+                    for i in range(5 + (3 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        mx = clamp(p.x + random.uniform(-240, 240), 50, C.ARENA_W - 50)
+                        my = clamp(p.y + random.uniform(-240, 240), 50, C.ARENA_H - 50)
+                        dly = 0.85 + i * 0.14
+                        self.tele.append(dict(k=0, x=mx, y=my, r=105, t=dly, T=dly, dmg=1.6 * m.dmg, src=m))
+                        self.zones.append(dict(k=3, x=mx, y=my, r=82, t=5.0, T=5.0, acc=0.0, tick=0.45, dmg=0.42 * m.dmg, owner=None))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
                 else:
                     hp, dmg = self.scale()

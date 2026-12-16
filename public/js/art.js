@@ -525,16 +525,241 @@ function drawStars(ctx, x, y, t) {
 }
 ART.drawStars = drawStars;
 
-// ---------------------------------------------------------------- bosses (20 levels + 5 special)
+// ---------------------------------------------------------------- Monstrous Bosses (10 fierce monster archetypes, 0 shadowBlur!)
+function drawMonsterJaws(ctx, x, y, w, h, fangCol = '#fff', jawCol = '#1b0812') {
+  ctx.fillStyle = jawCol;
+  ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = fangCol;
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const fx = x - w * 0.72 + (w * 1.44) * i / (n - 1);
+    ctx.beginPath(); ctx.moveTo(fx - 5, y - h * 0.75); ctx.lineTo(fx, y + h * 0.1); ctx.lineTo(fx + 5, y - h * 0.75); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(fx - 4, y + h * 0.78); ctx.lineTo(fx, y + h * 0.05); ctx.lineTo(fx + 4, y + h * 0.78); ctx.closePath(); ctx.fill();
+  }
+}
+function drawPredatorEyes(ctx, sep, ey, sz, col) {
+  ctx.fillStyle = col;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(s * (sep + sz), ey - sz * 0.6);
+    ctx.lineTo(s * (sep - sz * 0.8), ey + sz * 0.35);
+    ctx.lineTo(s * (sep + sz * 0.5), ey + sz * 0.55);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#fff';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * sep, ey, sz * 0.25, 0, 7); ctx.fill(); }
+}
+
 ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind) {
-  const f = {
-    slime: drawSlimeKing, goblin: drawGoblinChief, pumpkin: drawPumpkin, dragon: drawIceDragon, demon: drawDemonLord,
-    lava: drawLavaTitan, thunder: drawThunderEmp, void: drawVoidEater, seraph: drawFallenSeraph, cosmos: drawCosmosLord,
-    eclipse: drawEclipseDragon, kronos: drawKronos, abyss: drawAbyssLord, nemesis: drawNemesis, omega: drawOmegaEntity,
-    astral: drawAstralDragon, valkyrie: drawValkyrieBoss, titan_x: drawTitanX, null: drawNullBoss, eternity: drawEternityBoss,
-  }[kind] || drawPumpkin;
-  f(ctx, x, y, t, flags, rage, state);
+  ctx.save(); ctx.translate(x, y);
+  const hit = flags & 1;
+  const breath = 1 + Math.sin(t * (rage ? 7 : 3.5)) * 0.04;
+  const wob = state === 'windup' ? Math.sin(t * 42) * 4 : 0;
+  ctx.translate(wob, 0);
+  // Menacing ground shadow + rage aura ring
+  ellipse(ctx, 0, 68, 78, 20, 'rgba(0,0,0,.38)');
+  if (rage) {
+    ctx.strokeStyle = 'rgba(255,45,85,.7)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(0, 66, 86 + Math.sin(t * 10) * 5, 24, 0, 0, 7); ctx.stroke();
+  }
+  ctx.scale(1 / breath, breath);
+
+  if (kind === 'slime') { // Oozing Toxic Acid Blob Monster with 3 eyes, fangs & skulls inside
+    ctx.fillStyle = rage ? '#a61e4d' : '#2b8a3e';
+    ctx.beginPath();
+    ctx.moveTo(-66, 54);
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI + i * Math.PI / 10;
+      const rr = 64 + Math.sin(t * 6 + i * 1.9) * 7 + (i % 2 ? 6 : -3);
+      ctx.lineTo(Math.cos(a) * rr, 14 + Math.sin(a) * rr * 0.92);
+    }
+    ctx.lineTo(66, 54); ctx.quadraticCurveTo(32, 68, 0, 60); ctx.quadraticCurveTo(-32, 68, -66, 54); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#94d82d'; ctx.lineWidth = 3; ctx.stroke();
+    // Floating acid bubbles & trapped skull
+    ctx.fillStyle = 'rgba(216,245,162,.55)';
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-32 + i * 22, 32 + Math.sin(t * 4 + i) * 6, 6 + i % 3 * 2, 0, 7); ctx.fill(); }
+    // Bone spike crown
+    ctx.fillStyle = '#f1f3f5'; ctx.strokeStyle = '#495057'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-30, -42); ctx.lineTo(-34, -70); ctx.lineTo(-14, -52); ctx.lineTo(0, -78); ctx.lineTo(14, -52); ctx.lineTo(34, -70); ctx.lineTo(30, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+    drawPredatorEyes(ctx, 22, -10, 11, rage ? '#ff2d55' : '#ffe066');
+    ctx.fillStyle = rage ? '#ff2d55' : '#ffe066'; ctx.beginPath(); ctx.arc(0, -24, 7, 0, 7); ctx.fill();
+    drawMonsterJaws(ctx, 0, 20, 32, 16, '#d8f5a2', '#122b18');
+  } else if (kind === 'goblin') { // Hulking Scarred Goblin Warlord Beast with tusks & giant cleaver
+    // Muscular torso & spiked pauldrons
+    ctx.fillStyle = '#3d4c26'; ctx.beginPath(); ctx.ellipse(0, 16, 56, 48, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#5c6e38';
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(s * 54, 4, 22, 0, 7); ctx.fill();
+      ctx.fillStyle = '#dee2e6';
+      ctx.beginPath(); ctx.moveTo(s * 60, -10); ctx.lineTo(s * 82, -26); ctx.lineTo(s * 68, 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5c6e38';
+    }
+    // Giant blood-stained cleaver axe in right hand
+    ctx.save(); ctx.translate(64, 18); ctx.rotate(-0.35 + Math.sin(t * 6) * 0.14);
+    ctx.fillStyle = '#6b4423'; ctx.fillRect(-5, -56, 10, 96);
+    ctx.fillStyle = '#adb5bd'; ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(4, -54); ctx.quadraticCurveTo(46, -42, 42, -4); ctx.lineTo(4, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // Beast head + pointed ears + mohawk spikes
+    ctx.fillStyle = rage ? '#8c2d19' : '#66a80f';
+    ctx.beginPath(); ctx.arc(0, -26, 36, 0, 7); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 30, -34); ctx.lineTo(s * 70, -48); ctx.lineTo(s * 34, -14); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#2b2d42';
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 10 - 5, -56); ctx.lineTo(i * 11, -82 + Math.abs(i) * 5); ctx.lineTo(i * 10 + 5, -56); ctx.closePath(); ctx.fill(); }
+    drawPredatorEyes(ctx, 15, -30, 9, '#ff2d55');
+    drawMonsterJaws(ctx, 0, -6, 22, 11, '#fff3bf', '#2b0909');
+    // Huge upward boar tusks
+    ctx.fillStyle = '#fff9db';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 18, -2); ctx.lineTo(s * 28, -24); ctx.lineTo(s * 11, -8); ctx.closePath(); ctx.fill(); }
+  } else if (kind === 'pumpkin') { // Thorny Cursed Jack-o'-Lantern Fiend with gnarled claws
+    // Tattered shadow cape & thorny vine arms
+    ctx.fillStyle = '#240b36';
+    ctx.beginPath(); ctx.moveTo(-48, -6); ctx.lineTo(-76, 62); ctx.lineTo(-32, 50); ctx.lineTo(0, 66); ctx.lineTo(32, 50); ctx.lineTo(76, 62); ctx.lineTo(48, -6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#37b24d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 44, 16); ctx.quadraticCurveTo(s * 82, 4, s * 76, 36 + Math.sin(t * 6) * 6); ctx.stroke();
+    }
+    // Ribbed monstrous pumpkin skull
+    const base = rage ? '#e8590c' : '#f76707';
+    for (const [ox, rx] of [[-32, 24], [32, 24], [-14, 28], [14, 28], [0, 28]]) {
+      ctx.fillStyle = ox === 0 ? '#ff922b' : base;
+      ctx.beginPath(); ctx.ellipse(ox, -10, rx, 44, 0, 0, 7); ctx.fill();
+    }
+    // Twisted spiked stem
+    ctx.fillStyle = '#2b580c'; ctx.beginPath(); ctx.moveTo(-10, -50); ctx.quadraticCurveTo(0, -82, 22, -74); ctx.lineTo(10, -50); ctx.closePath(); ctx.fill();
+    drawPredatorEyes(ctx, 20, -18, 13, rage ? '#ff2d55' : '#ffe066');
+    drawMonsterJaws(ctx, 0, 14, 34, 16, '#ffe066', '#210707');
+  } else if (kind === 'dragon') { // Winged Frost Wyrm Monster with jagged crystal horns & fangs
+    const fl = Math.sin(t * 5) * 10;
+    // Serrated frost dragon wings
+    ctx.fillStyle = '#1864ab'; ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 3;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 24, -8); ctx.lineTo(s * 106, -64 + fl); ctx.lineTo(s * 90, -16 + fl); ctx.lineTo(s * 102, 24 + fl); ctx.lineTo(s * 54, 16); ctx.lineTo(s * 26, 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // Armored dragon body + icy belly plates
+    ctx.fillStyle = '#1c7ed6'; ctx.beginPath(); ctx.ellipse(0, 16, 46, 46, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#a5f3fc';
+    for (let i = 0; i < 4; i++) { ctx.fillRect(-20, -6 + i * 14, 40, 8); }
+    // Fierce horned dragon head
+    ctx.fillStyle = '#1971c2'; ctx.beginPath(); ctx.moveTo(-36, -32); ctx.lineTo(0, -58); ctx.lineTo(36, -32); ctx.lineTo(28, 6); ctx.lineTo(0, 18); ctx.lineTo(-28, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e7f5ff';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 18, -46); ctx.lineTo(s * 56, -86); ctx.lineTo(s * 34, -36); ctx.closePath(); ctx.fill(); }
+    drawPredatorEyes(ctx, 16, -26, 10, rage ? '#ff2d55' : '#00f5d4');
+    drawMonsterJaws(ctx, 0, 0, 24, 12, '#e7f5ff', '#091a33');
+  } else if (kind === 'demon') { // Towering Horned Pit-Fiend with bat wings & 4 obsidian horns
+    const fl = Math.sin(t * 6) * 8;
+    ctx.fillStyle = '#3b0a45'; ctx.strokeStyle = '#ff4f8b'; ctx.lineWidth = 2.5;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 26, -12); ctx.lineTo(s * 102, -62 + fl); ctx.lineTo(s * 84, 28 + fl); ctx.lineTo(s * 30, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#5f196e'; ctx.beginPath(); ctx.ellipse(0, 14, 48, 48, 0, 0, 7); ctx.fill();
+    // Glowing abyssal chest core
+    ctx.fillStyle = rage ? '#ff2d55' : '#ff8fab';
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(14, 14); ctx.lineTo(0, 34); ctx.lineTo(-14, 14); ctx.closePath(); ctx.fill();
+    // Skull head + 4 curved horns
+    ctx.fillStyle = '#7048e8'; ctx.beginPath(); ctx.arc(0, -34, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1a1228';
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 18, -56); ctx.quadraticCurveTo(s * 68, -78, s * 58, -112); ctx.quadraticCurveTo(s * 42, -78, s * 10, -64); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(s * 28, -42); ctx.lineTo(s * 58, -56); ctx.lineTo(s * 32, -26); ctx.closePath(); ctx.fill();
+    }
+    drawPredatorEyes(ctx, 15, -38, 10, rage ? '#ff2d55' : '#ffe066');
+    drawMonsterJaws(ctx, 0, -14, 22, 11, '#fff', '#14031c');
+  } else if (kind === 'lava') { // Cracked Obsidian Magma Behemoth with flaming shoulders
+    ctx.fillStyle = '#2b1818'; ctx.strokeStyle = '#ff6b00'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-64, 52); ctx.lineTo(-76, -10); ctx.lineTo(-42, -56); ctx.lineTo(0, -68); ctx.lineTo(42, -56); ctx.lineTo(76, -10); ctx.lineTo(64, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Glowing lava veins
+    ctx.strokeStyle = rage ? '#ffe066' : '#ff922b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-40, -34); ctx.lineTo(-16, -6); ctx.lineTo(-32, 34); ctx.moveTo(40, -34); ctx.lineTo(16, -6); ctx.lineTo(32, 34); ctx.stroke();
+    // Flaming magma shoulders
+    ctx.fillStyle = '#ff6b00';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 54, -26); ctx.lineTo(s * 74, -62 + Math.sin(t * 10) * 6); ctx.lineTo(s * 82, -18); ctx.closePath(); ctx.fill(); }
+    drawPredatorEyes(ctx, 20, -24, 11, '#ffe066');
+    drawMonsterJaws(ctx, 0, 12, 34, 16, '#ffe066', '#5c0f00');
+  } else if (kind === 'thunder') { // Ferocious Storm-Beast with crackling lightning antlers & mane
+    // Jagged electric mane
+    ctx.fillStyle = '#1864ab'; ctx.strokeStyle = '#74d9f7'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8 + Math.sin(t * 8) * 0.05;
+      const rr = i % 2 ? 78 : 50;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Lightning antlers
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 5;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 22, -40); ctx.lineTo(s * 48, -68); ctx.lineTo(s * 34, -78); ctx.lineTo(s * 62, -102); ctx.stroke();
+    }
+    ctx.fillStyle = '#0b1e45'; ctx.beginPath(); ctx.arc(0, -4, 44, 0, 7); ctx.fill();
+    drawPredatorEyes(ctx, 17, -14, 10, '#00f5d4');
+    drawMonsterJaws(ctx, 0, 14, 26, 13, '#a5f3fc', '#050c24');
+  } else if (kind === 'void') { // Eldritch Abyssal Horror with 6 writhing tentacles & giant eye
+    // 6 Writhing void tentacles
+    ctx.strokeStyle = '#5f3dc4'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + t * 0.5;
+      const wv = Math.sin(t * 5 + i * 1.4) * 18;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * 34, Math.sin(a) * 34);
+      ctx.quadraticCurveTo(Math.cos(a) * 66 + wv, Math.sin(a) * 66 - wv, Math.cos(a) * 96, Math.sin(a) * 92);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#120826'; ctx.strokeStyle = '#cc5de8'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, 7); ctx.fill(); ctx.stroke();
+    // Giant unblinking eldritch eye
+    ctx.fillStyle = rage ? '#ff2d55' : '#ff8fab';
+    ctx.beginPath(); ctx.ellipse(0, -10, 30, 18, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#120826'; ctx.beginPath(); ctx.ellipse(Math.sin(t * 2) * 5, -10, 8, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, -15, 4, 0, 7); ctx.fill();
+    drawMonsterJaws(ctx, 0, 22, 28, 12, '#e599f7', '#0a0214');
+  } else if (kind === 'seraph') { // Corrupted 6-Winged Fallen Arch-Fiend with shattered halo
+    const fl = Math.sin(t * 5) * 9;
+    ctx.fillStyle = '#2b1320'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
+    for (const s of [-1, 1]) {
+      for (const wy of [-36, -6, 22]) {
+        ctx.beginPath(); ctx.moveTo(s * 20, wy); ctx.lineTo(s * 98, wy - 28 + fl); ctx.lineTo(s * 82, wy + 12 + fl); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+    // Armored demon-seraph body & horned helm
+    ctx.fillStyle = '#3b0d1e'; ctx.strokeStyle = '#ff4f8b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-40, 48); ctx.lineTo(-48, -26); ctx.lineTo(0, -56); ctx.lineTo(48, -26); ctx.lineTo(40, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Shattered glowing halo
+    ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, -72, 26, 0.3, 2.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -72, 26, 3.5, 5.9); ctx.stroke();
+    drawPredatorEyes(ctx, 16, -20, 10, '#ffd43b');
+    drawMonsterJaws(ctx, 0, 12, 24, 12, '#ffe066', '#1a040c');
+  } else { // cosmos: Colossal Cosmic Leviathan with 4 astral eyes & orbiting jagged shards
+    ctx.fillStyle = '#1b0b38'; ctx.strokeStyle = '#ff4f8b'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const rr = i % 2 ? 72 : 54;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Orbiting jagged asteroid crystals
+    for (let i = 0; i < 6; i++) {
+      const a = t * 2.2 + i * Math.PI / 3;
+      ctx.fillStyle = i % 2 ? '#00f5d4' : '#ffd43b';
+      ctx.beginPath(); ctx.arc(Math.cos(a) * 84, Math.sin(a) * 52, 7, 0, 7); ctx.fill();
+    }
+    drawPredatorEyes(ctx, 22, -22, 10, '#00f5d4');
+    drawPredatorEyes(ctx, 14, -4, 7, '#ffd43b');
+    drawMonsterJaws(ctx, 0, 22, 34, 16, '#00f5d4', '#0c031c');
+  }
+
+  if (hit) {
+    ctx.globalAlpha = 0.4; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, 66, 0, 7); ctx.fill();
+  }
+  if (flags & 2) drawStars(ctx, 0, -86, t);
+  ctx.restore();
 };
+
+function _unusedOldBosses() {
 
 function drawAstralDragon(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y);
@@ -987,6 +1212,8 @@ function drawPumpkin(ctx, x, y, t, flags, rage, state) {
   if (flags & 2) drawStars(ctx, 0, -86, t);
   ctx.restore();
 };
+
+} // end _unusedOldBosses
 
 // ---------------------------------------------------------------- items & icons
 ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0) {

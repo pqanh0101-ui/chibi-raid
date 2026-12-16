@@ -346,38 +346,46 @@ function renderQuests() {
   $('questList').querySelectorAll('[data-q]').forEach(b => b.onclick = () => send({ t: 'quest', id: b.dataset.q }));
 }
 
+let bossTier = 'normal';
+document.querySelectorAll('[data-btier]').forEach(b => b.onclick = () => {
+  bossTier = b.dataset.btier;
+  document.querySelectorAll('[data-btier]').forEach(x => x.classList.toggle('active', x === b));
+  renderBossSel();
+});
+
 function renderBossSel() {
   const C = st.cfg, p = st.profile, L = st.lobby;
   if (!C || !p) return;
   const box = $('bossSel');
-  const unlock = p.unlock || 1;
+  const unlock = p.unlock || 10;
   const busy = !!(L && L.ph !== 'idle');
   const curB = C.bosses[st.bossLv - 1];
-  if (!curB || (!curB.special && st.bossLv > unlock)) st.bossLv = Math.max(1, Math.min(st.bossLv, unlock));
+  if (!curB || st.bossLv > unlock) st.bossLv = Math.max(1, Math.min(st.bossLv, unlock));
   const active = busy ? L.lv + 1 : st.bossLv;
   if (!box.children.length) {
     C.bosses.forEach((b, i) => {
       const el = document.createElement('button');
       el.className = 'boss-btn';
-      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${b.special ? b.diff : `${i + 1}. ${b.diff}`}</small>`;
+      el.dataset.tier = b.tier || 'normal';
+      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${b.diff}</small>`;
       el.onclick = () => {
-        if (!b.special && i + 1 > (st.profile.unlock || 1)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa boss này!`);
+        if (i + 1 > (st.profile.unlock || 10)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa ải này!`);
         if (st.lobby && st.lobby.ph !== 'idle') return;
         st.bossLv = i + 1; localStorage.setItem('cr_boss', i + 1); renderBossSel(); updateMatchState();
-        if (b.specialDesc) toast(b.specialDesc);
       };
       const ctx = el.querySelector('canvas').getContext('2d');
-      ctx.translate(64, 74); ctx.scale(0.42, 0.42);
+      ctx.translate(64, 74); ctx.scale(0.46, 0.46);
       ART.drawBoss(ctx, 0, 0, 0.5, 0, 0, 'move', b.key);
       box.appendChild(el);
     });
   }
   [...box.children].forEach((el, i) => {
     const b = C.bosses[i];
-    const locked = !b.special && i + 1 > unlock;
+    const locked = i + 1 > unlock;
+    el.classList.toggle('hidden', (b.tier || 'normal') !== bossTier);
     el.classList.toggle('sel', i + 1 === active);
     el.classList.toggle('locked', locked);
-    el.classList.toggle('done', !b.special && i + 1 < unlock);
+    el.classList.toggle('done', i + 1 < unlock);
     el.title = locked ? `Hạ ${C.bosses[i - 1].name} để mở khóa` : (b.specialDesc ? `${b.specialDesc} | Thắng: +${b.reward[0]}g, +${b.reward[1]} vé` : `Thắng: +${b.reward[0]} vàng, +${b.reward[1]} vé`);
   });
 }
@@ -1174,6 +1182,7 @@ const G = (() => {
       orbit: '☄️', zap: '⚡', nova: '❄️', double: '✨', thorns: '🌵', blade: '🗡️', boom: '🪃', star: '🌠', poison: '☠️',
       shield: '🛡️', revive: '🦅', blackhole: '🌀', autobeam: '🔮', drone: '🤖', vamp: '🦇', skyspear: '🔱',
       shockwave: '💥', chain_crit: '⚡', timestop: '⏱️',
+      mix_supernova: '🌌', mix_abyss_storm: '🌀', mix_blade_tempest: '⚔️', mix_blood_eclipse: '🩸',
     };
     const cards = $('lvlCards');
     cards.innerHTML = '';
