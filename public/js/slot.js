@@ -49,6 +49,27 @@ window.SLOT = (() => {
   const UNIT_CAP = 10;
   const MAX_WAVES = 20;
   const BOSS_KEYS = ['pumpkin', 'slime', 'golem', 'demon'];
+  const DIFFS = {
+    normal: {
+      id: 'normal', name: '🟢 Ải Thường', short: 'Thường',
+      hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0, goldMul: 1.0, rewardMul: 1.0, tkMul: 1,
+      startGold: 45, startHearts: 10, bg: ['#182436', '#1f3640', '#1a2a2e'],
+      wall: '#2d3748', portal: 'rgba(138,77,255,.18)', next: 'hard', nextLabel: '🔥 Chinh Phục Ải Khó (20 Màn)!',
+    },
+    hard: {
+      id: 'hard', name: '🔥 Ải Khó', short: 'Khó',
+      hpMul: 2.25, dmgMul: 1.7, spdMul: 1.15, goldMul: 1.35, rewardMul: 2.0, tkMul: 2,
+      startGold: 60, startHearts: 10, bg: ['#2b1414', '#3d1c16', '#241218'],
+      wall: '#4a2525', portal: 'rgba(255,107,0,.26)', next: 'hell', nextLabel: '💀 Thử Thách Ải Địa Ngục (20 Màn)!',
+    },
+    hell: {
+      id: 'hell', name: '💀 Ải Địa Ngục', short: 'Địa Ngục',
+      hpMul: 4.8, dmgMul: 2.8, spdMul: 1.28, goldMul: 1.75, rewardMul: 3.5, tkMul: 3,
+      startGold: 85, startHearts: 8, bg: ['#1c0924', '#380920', '#14051a'],
+      wall: '#3b1026', portal: 'rgba(255,30,80,.36)', next: null, nextLabel: '',
+    },
+  };
+  let curDiff = 'normal';
 
   let active = false, raf = 0, lastT = 0, now = 0;
   let sendFn = null, onExitFn = null, toastFn = null;
@@ -57,15 +78,18 @@ window.SLOT = (() => {
   // Game State
   let st = null;
 
-  function makeState() {
+  function makeState(diffId = curDiff) {
+    curDiff = DIFFS[diffId] ? diffId : 'normal';
+    const D = DIFFS[curDiff];
     return {
+      diff: curDiff,
       wave: 1,
       inWave: false,
-      gold: 45,
+      gold: D.startGold,
       freeSpins: 1,
       spinCountWave: 0,
-      hearts: 10,
-      maxHearts: 10,
+      hearts: D.startHearts,
+      maxHearts: D.startHearts,
       speed: 1,
       autoWave: false,
       autoWaveTimer: 0,
@@ -315,39 +339,44 @@ window.SLOT = (() => {
       st.hearts = Math.min(st.maxHearts, st.hearts + 1);
     }
 
-    const w = st.wave;
+    const w = st.wave, D = DIFFS[st.diff];
     const judge = isJudgmentWave(w);
     if (judge) {
       st.judgmentFlash = 2.6;
-      const bKey = BOSS_KEYS[(Math.floor(w / 5) - 1) % BOSS_KEYS.length];
-      st.spawnQ.push({ delay: 1.4, kind: 9, isBoss: true, bossKey: bKey });
-      // Add escort minions
-      for (let i = 0; i < 6 + w; i++) {
-        st.spawnQ.push({ delay: 0.65, kind: i % 4, isBoss: false, elite: i % 4 === 3 });
+      const bossCount = st.diff === 'hell' ? (w === 20 ? 3 : 2) : (st.diff === 'hard' && (w === 10 || w === 20) ? 2 : 1);
+      for (let b = 0; b < bossCount; b++) {
+        const bKey = BOSS_KEYS[(Math.floor(w / 5) - 1 + b) % BOSS_KEYS.length];
+        st.spawnQ.push({ delay: b === 0 ? 1.2 : 1.5, kind: 9, isBoss: true, bossKey: bKey });
+      }
+      // Add escort minions (more elites on Hard & Hell!)
+      const escort = 6 + w + (st.diff === 'hell' ? 8 : st.diff === 'hard' ? 4 : 0);
+      for (let i = 0; i < escort; i++) {
+        st.spawnQ.push({ delay: 0.52, kind: i % 4, isBoss: false, elite: st.diff === 'hell' ? (i % 2 === 0) : (i % 3 === 2) });
       }
     } else {
-      const count = 8 + w * 2;
+      const count = 8 + w * 2 + (st.diff === 'hell' ? 6 : st.diff === 'hard' ? 3 : 0);
       for (let i = 0; i < count; i++) {
-        st.spawnQ.push({ delay: Math.max(0.28, 0.78 - w * 0.02), kind: (i + w) % 4, isBoss: false, elite: w >= 4 && i % 6 === 5 });
+        const isEl = st.diff === 'hell' ? (i % 3 === 2) : st.diff === 'hard' ? (w >= 2 && i % 4 === 3) : (w >= 4 && i % 6 === 5);
+        st.spawnQ.push({ delay: Math.max(0.22, (0.76 - w * 0.02) / D.spdMul), kind: (i + w) % 4, isBoss: false, elite: isEl });
       }
     }
     renderUI();
   }
 
   function spawnMobFromQ(item) {
-    const w = st.wave;
+    const w = st.wave, D = DIFFS[st.diff];
     const row = Math.floor(Math.random() * ROWS);
     const y = GRID_Y + row * CELL_H + CELL_H / 2 + (Math.random() - 0.5) * 26;
-    const baseHp = (52 + w * 26 + w * w * 5.2);
+    const baseHp = (52 + w * 26 + w * w * 5.2) * D.hpMul;
     const hp = Math.round(item.isBoss ? baseHp * 11.5 : item.elite ? baseHp * 2.4 : baseHp);
-    const spd = item.isBoss ? 34 : item.kind === 2 ? 78 : item.kind === 1 ? 64 : 52;
-    const dmg = Math.round(item.isBoss ? (28 + w * 6) : item.elite ? (16 + w * 3) : (9 + w * 2));
+    const spd = Math.round((item.isBoss ? 34 : item.kind === 2 ? 78 : item.kind === 1 ? 64 : 52) * D.spdMul);
+    const dmg = Math.round((item.isBoss ? (28 + w * 6) : item.elite ? (16 + w * 3) : (9 + w * 2)) * D.dmgMul);
     st.mobs.push({
       id: st.nextMid++, kind: item.kind, x: AW + 36, y, hp, mhp: hp, spd, dmg, atkCd: 0,
       r: item.isBoss ? 44 : item.elite ? 24 : 18,
       isBoss: item.isBoss, bossKey: item.bossKey, elite: item.elite,
       slowT: 0, vulnT: 0, poisonT: 0, poisonDps: 0, stunT: 0, hitT: 0,
-      gold: item.isBoss ? 65 : item.elite ? 12 : 5,
+      gold: Math.round((item.isBoss ? 65 : item.elite ? 12 : 5) * D.goldMul),
     });
   }
 
@@ -591,7 +620,8 @@ window.SLOT = (() => {
       if (isJudgmentWave(st.wave)) st.freeSpins += 1;
       toastFn && toastFn(`✅ Qua Đợt ${st.wave}! Thưởng +${bonus} vàng` + (isJudgmentWave(st.wave) ? ' & +1 Quay Miễn Phí!' : ''));
       if (st.wave >= MAX_WAVES) {
-        endGame(true, '🏆 CHIẾN THẮNG TOÀN BỘ 20 ĐỢT SLOTBOUND!');
+        const D = DIFFS[st.diff];
+        endGame(true, `🏆 CHIẾN THẮNG TOÀN BỘ 20 MÀN ${D.name.toUpperCase()}!`);
         return;
       }
       st.wave++;
@@ -617,16 +647,25 @@ window.SLOT = (() => {
   function endGame(won, title) {
     st.ended = true;
     st.won = won;
+    const D = DIFFS[st.diff];
     const cleared = won ? MAX_WAVES : Math.max(0, st.wave - 1);
-    const estGold = Math.min(6000, cleared * 140 + (won ? 1000 : 0));
-    const estTk = Math.min(10, Math.floor(cleared / 5) + (won ? 2 : 0));
+    const estGold = Math.min(20000, Math.round((cleared * 140 + (won ? 1000 : 0)) * D.rewardMul));
+    const estTk = Math.min(25, Math.floor((Math.floor(cleared / 5) + (won ? 2 : 0)) * D.tkMul));
     if (!st.rewarded && sendFn && cleared > 0) {
       st.rewarded = true;
-      sendFn({ t: 'slot_reward', wave: cleared, won });
+      sendFn({ t: 'slot_reward', wave: cleared, won, diff: st.diff });
     }
     const ov = $('slotEndOverlay');
     $('slotEndTitle').textContent = title;
-    $('slotEndDesc').innerHTML = `Đạt tới: <b>Đợt ${st.wave}/${MAX_WAVES}</b> · Đội hình: <b>${st.units.length} tướng</b><br><span style="color:#ffd43b;font-weight:900">Phần thưởng tài khoản: +${estGold.toLocaleString()} vàng` + (estTk ? ` · +${estTk} vé gacha` : '') + `</span>`;
+    $('slotEndDesc').innerHTML = `Độ khó: <b>${D.name}</b> · Đạt tới: <b>Đợt ${st.wave}/${MAX_WAVES}</b> · Đội hình: <b>${st.units.length} tướng</b><br><span style="color:#ffd43b;font-weight:900">Phần thưởng tài khoản: +${estGold.toLocaleString()} vàng` + (estTk ? ` · +${estTk} vé gacha` : '') + `</span>`;
+    const nxtBtn = $('slotNextDiffBtn');
+    if (won && D.next) {
+      nxtBtn.classList.remove('hidden');
+      nxtBtn.textContent = D.nextLabel;
+      nxtBtn.onclick = () => { ov.classList.add('hidden'); st = makeState(D.next); renderUI(); };
+    } else {
+      nxtBtn.classList.add('hidden');
+    }
     ov.classList.remove('hidden');
   }
 
@@ -660,13 +699,14 @@ window.SLOT = (() => {
   function draw() {
     if (!cv || !ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Arena sky/grass gradient
+    // Arena sky/ground gradient themed by difficulty (Normal / Hard / Hell)
+    const D = DIFFS[st.diff];
     const bg = ctx.createLinearGradient(0, 0, AW, AH);
-    bg.addColorStop(0, '#182436'); bg.addColorStop(0.5, '#1f3640'); bg.addColorStop(1, '#1a2a2e');
+    bg.addColorStop(0, D.bg[0]); bg.addColorStop(0.5, D.bg[1]); bg.addColorStop(1, D.bg[2]);
     ctx.fillStyle = bg; ctx.fillRect(0, 0, AW, AH);
 
     // Castle defense wall on left (x = 0..76)
-    ctx.fillStyle = '#2d3748'; ctx.fillRect(0, 0, 76, AH);
+    ctx.fillStyle = D.wall; ctx.fillRect(0, 0, 76, AH);
     ctx.fillStyle = '#4a5568'; ctx.fillRect(64, 0, 12, AH);
     for (let y = 20; y < AH; y += 54) {
       ctx.fillStyle = '#718096'; ctx.fillRect(54, y, 22, 28);
@@ -676,7 +716,7 @@ window.SLOT = (() => {
     ctx.fillStyle = '#ff6b6b'; ctx.fillText(`♥ ${st.hearts}`, 34, AH / 2 + 14);
 
     // Spawn portal on right
-    ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.22)' : 'rgba(138,77,255,.18)';
+    ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.34)' : D.portal;
     ctx.beginPath(); ctx.ellipse(AW - 22, AH / 2, 26, 170, 0, 0, 7); ctx.fill();
 
     // 6x4 Tactical Grid
@@ -837,11 +877,12 @@ window.SLOT = (() => {
   }
 
   function renderTopStats() {
-    const judge = isJudgmentWave(st.wave);
-    $('slotWave').innerHTML = judge ? `<span style="color:#ff4d6d">⚠️ Đợt ${st.wave}/${MAX_WAVES} (PHÁN QUYẾT)</span>` : `Đợt ${st.wave}/${MAX_WAVES}`;
+    const judge = isJudgmentWave(st.wave), D = DIFFS[st.diff];
+    $('slotWave').innerHTML = judge ? `<span style="color:#ff4d6d">⚠️ ${D.short} · Đợt ${st.wave}/${MAX_WAVES} (PHÁN QUYẾT)</span>` : `${D.short} · Đợt ${st.wave}/${MAX_WAVES}`;
     $('slotGold').textContent = `💰 ${st.gold}`;
     $('slotHearts').textContent = `♥ ${st.hearts}/${st.maxHearts}`;
     $('slotCap').textContent = `👥 ${st.units.length}/${UNIT_CAP}`;
+    document.querySelectorAll('[data-sdiff]').forEach(b => b.classList.toggle('active', b.dataset.sdiff === st.diff));
   }
 
   function renderUI() {
@@ -948,8 +989,19 @@ window.SLOT = (() => {
     $('slotSpeedBtn').onclick = () => { st.speed = st.speed === 1 ? 2 : 1; renderUI(); };
     $('slotAutoBtn').onclick = () => { st.autoWave = !st.autoWave; renderUI(); };
     $('slotLeaveBtn').onclick = stop;
-    $('slotRetryBtn').onclick = () => { $('slotEndOverlay').classList.add('hidden'); st = makeState(); renderUI(); };
+    $('slotRetryBtn').onclick = () => { $('slotEndOverlay').classList.add('hidden'); st = makeState(st.diff); renderUI(); };
     $('slotBackBtn').onclick = stop;
+    document.querySelectorAll('[data-sdiff]').forEach(b => {
+      b.onclick = () => {
+        const d = b.dataset.sdiff;
+        if (d === st.diff && !st.ended) return;
+        $('slotEndOverlay').classList.add('hidden');
+        $('slotPromoOverlay').classList.add('hidden');
+        st = makeState(d);
+        toastFn && toastFn(`Đã chuyển sang ${DIFFS[d].name} (20 Màn)!`);
+        renderUI();
+      };
+    });
   }
 
   function start(opts = {}) {

@@ -392,6 +392,11 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .slot-side { background: linear-gradient(180deg, #1b2238, #121728); border-right: 2px solid rgba(255,212,59,.28); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .slot-head { display: flex; align-items: center; justify-content: space-between; }
 .slot-title { font-size: 18px; font-weight: 900; color: #ffe066; letter-spacing: 0.5px; }
+.slot-diffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.slot-diff { background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.16); border-radius: 9px; padding: 5px 2px; font-size: 11px; font-weight: 900; color: #ced4da; cursor: pointer; transition: all .15s; }
+.slot-diff.active[data-sdiff="normal"] { background: rgba(81,207,102,.25); border-color: #51cf66; color: #b2f2bb; }
+.slot-diff.active[data-sdiff="hard"] { background: rgba(255,146,43,.28); border-color: #ff922b; color: #ffd8a8; }
+.slot-diff.active[data-sdiff="hell"] { background: rgba(255,45,85,.32); border-color: #ff2d55; color: #ffc9c9; }
 .slot-topbar { display: flex; flex-wrap: wrap; gap: 5px; }
 .slot-pill { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 800; color: #fff; }
 .slot-pill.gold { color: #ffd43b; border-color: rgba(255,212,59,.45); }

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -261,6 +261,11 @@
         <div class="slot-title">🎰 SLOTBOUND</div>
         <button id="slotLeaveBtn" class="btn tiny alt">Rời trận</button>
       </div>
+      <div class="slot-diffs" id="slotDiffs">
+        <button class="slot-diff active" data-sdiff="normal">🟢 Thường</button>
+        <button class="slot-diff" data-sdiff="hard">🔥 Khó (x2)</button>
+        <button class="slot-diff" data-sdiff="hell">💀 Địa Ngục (x3.5)</button>
+      </div>
       <div class="slot-topbar">
         <span id="slotWave" class="slot-pill">Đợt 1/20</span>
         <span id="slotGold" class="slot-pill gold">💰 45</span>
@@ -299,7 +304,8 @@
     <div class="slot-modal">
       <h2 id="slotEndTitle">🏁 KẾT THÚC</h2>
       <p id="slotEndDesc"></p>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <button id="slotNextDiffBtn" class="btn hidden" style="background:#e03131">🔥 Lên Ải Tiếp Theo!</button>
         <button id="slotRetryBtn" class="btn gold">🔄 Chơi Lại</button>
         <button id="slotBackBtn" class="btn alt">🏠 Về Sảnh</button>
       </div>
@@ -334,9 +340,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=34"></script>
-<script src="js/main.js?v=34"></script>
-<script src="js/br.js?v=34"></script>
-<script src="js/slot.js?v=34"></script>
+<script src="js/art.js?v=35"></script>
+<script src="js/main.js?v=35"></script>
+<script src="js/br.js?v=35"></script>
+<script src="js/slot.js?v=35"></script>
 </body>
 </html>
