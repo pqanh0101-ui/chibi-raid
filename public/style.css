@@ -42,9 +42,12 @@ button { font-family: inherit; }
 /* ---------- Gunny-style Floating Island Town Hub ---------- */
 #lobby {
   display: flex; flex-direction: column;
-  background: url("assets/town_hub.png") center/cover no-repeat;
+  background: #1a2d4a;
 }
-.town-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.town-stage {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: url("assets/town_hub.png?v=30") center / 100% 100% no-repeat;
+}
 .hub-spot {
   position: absolute; transform: translate(-50%, -50%);
   width: 170px; height: 110px; background: transparent; border: none; cursor: pointer;
@@ -339,7 +342,11 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 }
 
 @media (max-width: 1100px) {
-  #lobby { overflow-y: auto; display: block; }
+  #lobby { display: flex; flex-direction: column; overflow: hidden; }
+  .town-stage { flex: 1; min-height: 0; }
+  .hub-title { font-size: 13px; }
+  .hub-sub { font-size: 9px; }
+  .hub-sign { padding: 4px 10px 5px; }
   .lobby-grid { grid-template-columns: 1fr 1fr; }
   .lobby-grid > .panel { overflow: visible; }
   .hero-panel { grid-row: 1; grid-column: span 2; }
@@ -348,9 +355,16 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 @media (max-width: 700px) {
   .lobby-grid { grid-template-columns: 1fr; padding: 0 10px 14px; gap: 10px; }
   .hero-panel, .lobby-grid > .panel:last-child { grid-column: auto; }
-  .topbar { flex-direction: column; gap: 6px; padding: 8px 10px; }
-  .top-stats { justify-content: center; gap: 6px; }
-  .pill { padding: 4px 10px; font-size: 13px; }
+  .topbar { flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 4px 8px; }
+  .top-stats { justify-content: center; gap: 4px; }
+  .pill { padding: 3px 8px; font-size: 11px; }
+  .hub-title { font-size: 11px; }
+  .hub-sub { display: none; }
+  .hub-sign { padding: 3px 8px; border-radius: 10px; }
+  .town-hero-dock { left: 8px; bottom: 8px; padding: 6px 10px; max-width: 220px; }
+  .town-hero-dock canvas { width: 42px; height: 42px; }
+  .town-dock { right: 8px; bottom: 8px; padding: 4px 6px; gap: 4px; }
+  .dock-btn { padding: 4px 6px; font-size: 10px; min-width: 44px; }
   #heroCanvas { width: 200px; height: 178px; }
   .char-card canvas { width: 72px; height: 72px; }
   .logo { font-size: 44px; }
@@ -361,7 +375,11 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
   .btn.huge { font-size: 24px; }
 }
 @media (max-height: 500px) and (pointer: coarse) {
-  #lobby { overflow-y: auto; display: block; }
+  #lobby { display: flex; flex-direction: column; overflow: hidden; }
+  .town-stage { flex: 1; min-height: 0; }
+  .hub-title { font-size: 11px; }
+  .hub-sub { display: none; }
+  .hub-sign { padding: 3px 8px; }
   .lobby-grid { grid-template-columns: 1fr 1fr; }
   .lobby-grid > .panel { overflow: visible; }
   .hero-panel { grid-row: 1; grid-column: span 2; }
