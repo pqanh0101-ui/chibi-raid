@@ -271,9 +271,9 @@ function renderPetsAndTalents() {
   const owned = new Set(p.pets || []);
   $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
     const has = owned.has(id), eq = p.pet === id;
-    return `<div style="padding:8px;border-radius:14px;background:${eq ? 'linear-gradient(135deg,#fff9db,#ffe8cc)' : 'rgba(255,255,255,.92)'};border:2px solid ${eq ? d.color : '#e9ecef'};text-align:center">
-      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18))">
-      <div style="font-weight:900;font-size:13px">${d.name}</div>
+    return `<div style="padding:8px;border-radius:14px;background:${eq ? 'rgba(211,188,142,.26)' : 'rgba(14,18,32,.65)'};border:1.5px solid ${eq ? '#f6e7c1' : 'rgba(211,188,142,.28)'};text-align:center">
+      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))">
+      <div style="font-weight:900;font-size:13px;color:#f6e7c1">${d.name}</div>
       <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
       <button class="btn tiny ${eq ? 'alt' : 'gold'}" data-pet="${id}" style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : `Mua ${fmt(d.cost)}g`}</button>
     </div>`;
@@ -283,8 +283,8 @@ function renderPetsAndTalents() {
   const tl = p.talents || {};
   $('talentGrid').innerHTML = Object.entries(C.talents).map(([id, d]) => {
     const lv = tl[id] || 0, max = lv >= d.max, cost = d.base + lv * d.step;
-    return `<div style="padding:8px;border-radius:12px;background:#f8f9fa;border:2px solid #e5dbff">
-      <div style="font-weight:900;font-size:13px">${d.icon} ${d.name} <span style="color:#7048e8">Lv.${lv}/${d.max}</span></div>
+    return `<div style="padding:8px;border-radius:14px;background:rgba(14,18,32,.65);border:1.5px solid rgba(211,188,142,.28)">
+      <div style="font-weight:900;font-size:13px;color:#f6e7c1">${d.icon} ${d.name} <span style="color:#74d9f7">Lv.${lv}/${d.max}</span></div>
       <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
       <button class="btn tiny ${max ? '' : 'gold'}" data-tal="${id}" ${max || p.gold < cost ? 'disabled' : ''} style="width:100%">${max ? 'MAX' : `Nâng (${fmt(cost)}g)`}</button>
     </div>`;
@@ -299,8 +299,8 @@ function renderQuests() {
   $('questList').innerHTML = C.quests.map(q => {
     const cur = q.stat === 'matches' ? (p.matches || 0) : (qs[q.stat] || 0);
     const done = cur >= q.goal, got = cl.has(q.id);
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:${got ? '#f1f3f5' : done ? '#fff3bf' : '#f8f9fa'};border:2px solid ${done && !got ? '#ffd43b' : '#e9ecef'}">
-      <div><b>${q.name}</b> <small class="muted">(${Math.min(cur, q.goal)}/${q.goal})</small><div class="small" style="color:#e67700">+${fmt(q.gold)} vàng · +${q.tickets} vé</div></div>
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:14px;background:${got ? 'rgba(14,18,32,.4)' : done ? 'rgba(211,188,142,.24)' : 'rgba(14,18,32,.65)'};border:1.5px solid ${done && !got ? '#f6e7c1' : 'rgba(211,188,142,.25)'}">
+      <div><b style="color:#f6e7c1">${q.name}</b> <small class="muted">(${Math.min(cur, q.goal)}/${q.goal})</small><div class="small" style="color:#ffe49e">+${fmt(q.gold)} vàng · +${q.tickets} vé</div></div>
       <button class="btn tiny ${done && !got ? 'gold' : ''}" data-q="${q.id}" ${!done || got ? 'disabled' : ''}>${got ? '✓ Đã nhận' : done ? 'Nhận!' : 'Chưa xong'}</button>
     </div>`;
   }).join('');
