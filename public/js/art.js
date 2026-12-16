@@ -4,7 +4,9 @@
 const ART = {};
 
 // ---------------- Preloaded Transparent Anime Chibi PNG Sprites ----------------
-const HERO_SPR = {}, PET_SPR = {}, WEAP_SPR = {};
+const HERO_SPR = {}, PET_SPR = {}, WEAP_SPR = {}, GEAR_SPR = {}, MOB_SPR = {};
+const ARENA_TILE = new Image();
+ARENA_TILE.src = 'assets/arena_tile.png';
 function _loadImg(map, key, src) {
   const im = new Image();
   im.src = src;
@@ -16,6 +18,11 @@ function _loadImg(map, key, src) {
   .forEach(k => _loadImg(PET_SPR, k, `assets/pets/${k}.png`));
 ['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo']
   .forEach(k => _loadImg(WEAP_SPR, k, `assets/weapons/${k}.png`));
+['weapon', 'armor', 'helmet', 'boots', 'ring', 'amulet']
+  .forEach(k => _loadImg(GEAR_SPR, k, `assets/gear/${k}.png`));
+ART.gearReady = () => Object.values(GEAR_SPR).every(im => im.complete && im.naturalWidth);
+['slime', 'goblin', 'bat', 'orc']
+  .forEach((k, i) => _loadImg(MOB_SPR, i, `assets/mobs/${k}.png`));
 
 ART.drawPet = function (ctx, petId, x, y, t, s = 1) {
   const im = PET_SPR[petId];
@@ -419,6 +426,30 @@ ART.drawMob = function (ctx, kind, x, y, id, t, flags, hpPct) {
   ctx.translate(x, y);
   const hit = flags & 1, stun = flags & 2;
   const w = Math.sin(t * 8 + id) * 0.08;
+  const spr = MOB_SPR[kind];
+  if (spr && spr.complete && spr.naturalWidth) {
+    const sz = kind === 3 ? 68 : kind === 2 ? 48 : 50;
+    const shR = kind === 3 ? 25 : 16;
+    ellipse(ctx, 0, kind === 3 ? 22 : 14, shR, shR * 0.3, 'rgba(0,0,0,.24)');
+    ctx.save();
+    if (kind === 2) ctx.translate(0, -10 + Math.sin(t * 14 + id) * 5);
+    else ctx.scale(1 + w * 0.8, 1 - w * 0.8);
+    ctx.drawImage(spr, -sz / 2, -sz + (kind === 3 ? 24 : 16), sz, sz);
+    if (hit) {
+      ctx.globalAlpha = 0.55; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(0, -sz * 0.32, sz * 0.36, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    if (flags & 4) { ctx.strokeStyle = '#74d9f7'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, shR + 4, 0, 7); ctx.stroke(); }
+    if (stun) drawStars(ctx, 0, -sz + 10, t);
+    if (hpPct < 100) {
+      const bw = kind === 3 ? 46 : 32, by = -sz + 10;
+      ctx.fillStyle = 'rgba(16,20,36,.75)'; rr(ctx, -bw / 2, by, bw, 5, 2.5); ctx.fill();
+      ctx.fillStyle = hpPct > 35 ? '#ff6b6b' : '#ffe066'; rr(ctx, -bw / 2, by, Math.max(2, bw * hpPct / 100), 5, 2.5); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
   if (kind === 0) { // slime
     const c = SLIME_COLORS[id % SLIME_COLORS.length];
     ellipse(ctx, 0, 14, 18, 5, 'rgba(0,0,0,.2)');
@@ -965,10 +996,17 @@ ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0) {
   const g = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size * 0.7);
   g.addColorStop(0, shade(c, 0.35)); g.addColorStop(1, shade(c, -0.45));
   ctx.fillStyle = g; rr(ctx, 1, 1, size - 2, size - 2, size * 0.18); ctx.fill();
+  ctx.strokeStyle = 'rgba(246,231,193,.7)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.translate(size / 2, size / 2);
   const s = size / 64;
   ctx.scale(s, s);
   if (rarity >= 3) { ctx.save(); ctx.rotate(t); ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -30); ctx.lineTo(4, -30); ctx.fill(); } ctx.restore(); }
+  const gim = GEAR_SPR[slot];
+  if (gim && gim.complete && gim.naturalWidth) {
+    ctx.drawImage(gim, -26, -26, 52, 52);
+    ctx.restore();
+    return;
+  }
   ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 4;
   if (slot === 'weapon') {
     ctx.rotate(-Math.PI / 4);
@@ -1009,46 +1047,29 @@ ART.makeBackground = function (W, H) {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#9be3a0'); g.addColorStop(0.5, '#86d993'); g.addColorStop(1, '#a5e6a2');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // checker tiles
-  const T = 80;
-  for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) {
-    if (((x / T) + (y / T)) % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(x, y, T, T); }
-  }
-  // soft patches
-  for (let i = 0; i < 40; i++) {
-    const x = rnd() * W, y = rnd() * H, r = 60 + rnd() * 140;
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, rnd() < 0.5 ? 'rgba(120,200,120,.35)' : 'rgba(190,240,170,.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  }
-  // grass tufts
-  ctx.strokeStyle = 'rgba(46,138,74,.45)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  for (let i = 0; i < 900; i++) {
-    const x = rnd() * W, y = rnd() * H;
-    ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x - 5, y - 6); ctx.moveTo(x, y); ctx.lineTo(x, y - 8); ctx.moveTo(x + 3, y); ctx.lineTo(x + 5, y - 6); ctx.stroke();
-  }
-  // flowers
-  const fc = ['#ff8fab', '#ffd166', '#ffffff', '#b388ff', '#7bdff2', '#ff6b6b'];
-  for (let i = 0; i < 420; i++) {
-    const x = rnd() * W, y = rnd() * H, c = fc[(rnd() * fc.length) | 0];
-    ctx.fillStyle = c;
-    for (let k = 0; k < 5; k++) { const a = k * 1.2566; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 3.2, y + Math.sin(a) * 3.2, 2.4, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill();
-  }
-  // stones path circle in middle
-  ctx.fillStyle = 'rgba(255,240,210,.55)';
-  for (let i = 0; i < 48; i++) {
-    const a = i / 48 * Math.PI * 2, r = 230;
-    ctx.beginPath(); ctx.ellipse(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r * 0.75, 16, 10, a, 0, 7); ctx.fill();
-  }
-  // bushes along the border
-  for (let x = 0; x < W; x += 46) { bush(ctx, x + rnd() * 10, 8 + rnd() * 8, rnd); bush(ctx, x + rnd() * 10, H - 8 - rnd() * 8, rnd); }
-  for (let y = 0; y < H; y += 46) { bush(ctx, 8 + rnd() * 8, y + rnd() * 10, rnd); bush(ctx, W - 8 - rnd() * 8, y + rnd() * 10, rnd); }
+  const paint = () => {
+    if (ARENA_TILE.complete && ARENA_TILE.naturalWidth) {
+      const pat = ctx.createPattern(ARENA_TILE, 'repeat');
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, W, H);
+      // Soft atmospheric domain tint + glowing central Genshin runic arena ring
+      const vg = ctx.createRadialGradient(W / 2, H / 2, 180, W / 2, H / 2, Math.max(W, H) * 0.65);
+      vg.addColorStop(0, 'rgba(255,248,225,0.06)'); vg.addColorStop(1, 'rgba(18,22,42,0.34)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(W / 2, H / 2);
+      ctx.strokeStyle = 'rgba(116,217,247,0.45)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 240, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(246,231,193,0.42)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 215, 0, 7); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#9be3a0'); g.addColorStop(0.5, '#86d993'); g.addColorStop(1, '#a5e6a2');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  };
+  paint();
+  if (!ARENA_TILE.complete) ARENA_TILE.addEventListener('load', paint, { once: true });
   return cv;
 };
 function bush(ctx, x, y, rnd) {
