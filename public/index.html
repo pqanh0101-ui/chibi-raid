@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -166,26 +166,40 @@
             </button>
           </div>
 
-          <!-- Standard Summon Stage -->
+          <!-- Standard Summon Stage (Live Animated Floating Chibi Raid Hero Cards!) -->
           <div id="wishBannerStd" class="summon-stage-wrap">
-            <div class="summon-stage">
-              <img class="summon-art" src="assets/rooms/summon_altar.jpg?v=58" alt="Đài Triệu Hồi">
+            <div class="summon-stage altar-live">
+              <div class="altar-circle"></div>
+              <div class="altar-beam"></div>
+              <div class="altar-cards">
+                <div class="acard c-green" style="--rot:-14deg;--dy:16px;--del:0s"><img src="assets/heroes/archer.png" alt="Archer"><span>Cung Thủ</span></div>
+                <div class="acard c-purple" style="--rot:-7deg;--dy:-6px;--del:.35s"><img src="assets/heroes/mage.png" alt="Mage"><span>Pháp Sư</span></div>
+                <div class="acard c-gold mid" style="--rot:0deg;--dy:-22px;--del:.15s"><img src="assets/heroes/h51.png" alt="UR"><span>UR Sáng Thế</span></div>
+                <div class="acard c-blue" style="--rot:7deg;--dy:-6px;--del:.5s"><img src="assets/heroes/assassin.png" alt="Assassin"><span>Sát Thủ</span></div>
+                <div class="acard c-red" style="--rot:14deg;--dy:16px;--del:.25s"><img src="assets/heroes/berserker.png" alt="Berserker"><span>Cuồng Chiến</span></div>
+              </div>
               <div class="summon-pity-corner" id="heroPityTxt"></div>
               <button type="button" class="summon-rate-btn" id="stdRateToggle" title="Xem tỷ lệ rơi">ⓘ Tỷ lệ</button>
               <div id="heroRates" class="summon-rate-pop hidden"></div>
             </div>
-            <div class="summon-btn-bar">
+            <div class="summon-btn-bar two">
               <button class="wish-btn" id="hg1"><b>✨ Triệu Hồi 1 Lần</b><small id="hg1c"></small></button>
               <button class="wish-btn gold" id="hg10"><b>🌟 Triệu Hồi 10 Lần</b><small id="hg10c"></small></button>
-              <button class="wish-btn ticket" id="ht1"><b>🎫 Vé ×1</b><small>1 vé</small></button>
-              <button class="wish-btn ticket" id="ht10"><b>🎫 Vé ×10</b><small>10 vé</small></button>
             </div>
           </div>
 
-          <!-- VIP God Summon Stage -->
+          <!-- VIP God Summon Stage (Live Animated Mythic UR/UUR/UUUR Cards!) -->
           <div id="wishBannerVip" class="summon-stage-wrap hidden">
-            <div class="summon-stage vip">
-              <img class="summon-art" src="assets/rooms/summon_altar.jpg?v=58" alt="Đài Thần Tướng">
+            <div class="summon-stage altar-live vip">
+              <div class="altar-circle vip"></div>
+              <div class="altar-beam vip"></div>
+              <div class="altar-cards">
+                <div class="acard c-blue" style="--rot:-14deg;--dy:16px;--del:.1s"><img src="assets/heroes/h52.png" alt="UR"><span>UR Lôi Đế</span></div>
+                <div class="acard c-purple" style="--rot:-7deg;--dy:-6px;--del:.4s"><img src="assets/heroes/h54.png" alt="UUR"><span>UUR Tinh Vân</span></div>
+                <div class="acard c-mythic mid" style="--rot:0deg;--dy:-22px;--del:0s"><img src="assets/heroes/h56.png" alt="UUUR"><span>UUUR Vô Cực</span></div>
+                <div class="acard c-gold" style="--rot:7deg;--dy:-6px;--del:.55s"><img src="assets/heroes/h55.png" alt="UUR"><span>UUR Vĩnh Hằng</span></div>
+                <div class="acard c-red" style="--rot:14deg;--dy:16px;--del:.25s"><img src="assets/heroes/h53.png" alt="UR"><span>UR Hư Không</span></div>
+              </div>
               <div class="summon-vip-tag">👑 CHỈ RA S → UUUR</div>
               <button type="button" class="summon-rate-btn" id="vipRateToggle" title="Xem tỷ lệ rơi">ⓘ Tỷ lệ</button>
               <div id="vipHeroRates" class="summon-rate-pop hidden"></div>
@@ -464,7 +478,7 @@
 </div>
 
 <script src="js/art.js?v=55"></script>
-<script src="js/main.js?v=58"></script>
+<script src="js/main.js?v=59"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

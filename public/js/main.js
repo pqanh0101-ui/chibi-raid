@@ -306,10 +306,12 @@ function renderLobby() {
     const txt = pct < 0.001 ? pct.toFixed(4) : pct < 0.01 ? pct.toFixed(3) : pct < 1 ? parseFloat(pct.toFixed(3)) : parseFloat(pct.toFixed(1));
     return `<span class="wr-chip" style="border-color:${r.color}88"><span class="wr-dot" style="background:${r.color}"></span><span style="color:${r.color}">${r.rank}</span><span class="wr-pct">${txt}%</span></span>`;
   }).join('');
-  $('heroPityTxt').textContent = `✦ Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
-  $('hg1c').textContent = `${fmt(C.heroCost1)} vàng`; $('hg10c').textContent = `${fmt(C.heroCost10)} vàng`;
-  $('hg1').disabled = p.gold < C.heroCost1; $('hg10').disabled = p.gold < C.heroCost10;
-  $('ht1').disabled = p.tickets < 1; $('ht10').disabled = p.tickets < 10;
+  $('heroPityTxt').textContent = `✦ Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra S+`;
+  const useTk1 = p.tickets >= 1, useTk10 = p.tickets >= 10;
+  $('hg1c').textContent = useTk1 ? `🎫 1 vé (đang có ${p.tickets})` : `💰 ${fmt(C.heroCost1)} vàng`;
+  $('hg10c').textContent = useTk10 ? `🎫 10 vé (đang có ${p.tickets})` : `💰 ${fmt(C.heroCost10)} vàng`;
+  $('hg1').disabled = !useTk1 && p.gold < C.heroCost1;
+  $('hg10').disabled = !useTk10 && p.gold < C.heroCost10;
   if (C.vipHeroWeights && $('vipHeroRates')) {
     const vtot = C.vipHeroWeights.reduce((a, b) => a + b, 0);
     $('vipHeroRates').innerHTML = C.heroRanks.map((r, i) => {
@@ -887,10 +889,8 @@ function setMode(m) {
 }
 document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 setMode(st.mode);
-$('hg1').onclick = () => send({ t: 'gacha_hero', n: 1 });
-$('hg10').onclick = () => send({ t: 'gacha_hero', n: 10 });
-$('ht1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: 1 });
-$('ht10').onclick = () => send({ t: 'gacha_hero', n: 10, ticket: 1 });
+$('hg1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: (st.profile && st.profile.tickets >= 1) ? 1 : 0 });
+$('hg10').onclick = () => send({ t: 'gacha_hero', n: 10, ticket: (st.profile && st.profile.tickets >= 10) ? 1 : 0 });
 $('vhg1').onclick = () => send({ t: 'gacha_hero', n: 1, vip: 1 });
 $('vhg10').onclick = () => send({ t: 'gacha_hero', n: 10, vip: 1 });
 document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {

@@ -573,6 +573,57 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .summon-stage-wrap { display: flex; flex-direction: column; gap: 10px; }
 .summon-stage { position: relative; border-radius: 18px; overflow: hidden; border: 2px solid rgba(246, 231, 193, .75); box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(255, 212, 59, .22); background: #0d1224; }
 .summon-stage.vip { border-color: #ffd43b; box-shadow: 0 14px 40px rgba(0, 0, 0, .6), 0 0 28px rgba(255, 79, 139, .35); }
+.summon-stage.altar-live {
+  height: 300px;
+  background: radial-gradient(ellipse at 50% 85%, rgba(255,212,59,.35), rgba(30,40,80,.7) 52%, rgba(12,16,34,.92) 100%), url("assets/rooms/gacha.jpg?v=56") center / cover no-repeat;
+  display: flex; align-items: center; justify-content: center;
+}
+.summon-stage.altar-live.vip {
+  background: radial-gradient(ellipse at 50% 85%, rgba(255,79,139,.4), rgba(54,18,76,.78) 52%, rgba(14,8,28,.95) 100%), url("assets/rooms/gacha.jpg?v=56") center / cover no-repeat;
+}
+.altar-circle {
+  position: absolute; bottom: -26px; left: 50%; width: 340px; height: 90px; transform: translateX(-50%);
+  border-radius: 50%; border: 3px solid rgba(255,224,102,.85);
+  box-shadow: 0 0 28px rgba(255,212,59,.7), inset 0 0 24px rgba(116,217,247,.65);
+  background: radial-gradient(ellipse, rgba(116,217,247,.38), rgba(255,212,59,.14) 60%, transparent 75%);
+  animation: altarPulse 2.2s ease-in-out infinite alternate;
+}
+.altar-circle.vip { border-color: #00f5d4; box-shadow: 0 0 32px rgba(255,79,139,.85), inset 0 0 28px rgba(0,245,212,.7); }
+.altar-beam {
+  position: absolute; bottom: 10px; left: 50%; width: 220px; height: 260px; transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, rgba(255,243,191,.18) 45%, rgba(255,212,59,.45) 100%);
+  filter: blur(12px); pointer-events: none;
+}
+.altar-beam.vip { background: linear-gradient(180deg, transparent, rgba(0,245,212,.22) 45%, rgba(255,79,139,.45) 100%); }
+@keyframes altarPulse { from { opacity: 0.72; transform: translateX(-50%) scale(0.97); } to { opacity: 1; transform: translateX(-50%) scale(1.04); } }
+.altar-cards { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding-bottom: 14px; }
+.acard {
+  width: 96px; height: 146px; border-radius: 14px; padding: 6px 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  background: linear-gradient(180deg, rgba(24,28,52,.9), rgba(12,14,28,.95));
+  border: 2.5px solid #ffd43b;
+  animation: cardFloat 2.8s ease-in-out infinite;
+  animation-delay: var(--del, 0s);
+}
+.acard.mid { width: 122px; height: 184px; z-index: 3; border-width: 3px; }
+.acard img { width: 82%; height: 76%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.65)); }
+.acard span { font-size: 10px; font-weight: 900; color: #fff9db; text-shadow: 0 1px 3px #000; }
+.acard.c-green  { border-color: #51cf66; box-shadow: 0 0 18px rgba(81,207,102,.6), inset 0 0 14px rgba(81,207,102,.25); }
+.acard.c-purple { border-color: #cc5de8; box-shadow: 0 0 20px rgba(204,93,232,.65), inset 0 0 16px rgba(204,93,232,.25); }
+.acard.c-gold   { border-color: #ffd43b; box-shadow: 0 0 28px rgba(255,212,59,.85), inset 0 0 20px rgba(255,212,59,.32); }
+.acard.c-blue   { border-color: #4dabf7; box-shadow: 0 0 20px rgba(77,171,247,.65), inset 0 0 16px rgba(77,171,247,.25); }
+.acard.c-red    { border-color: #ff6b6b; box-shadow: 0 0 18px rgba(255,107,107,.6), inset 0 0 14px rgba(255,107,107,.25); }
+.acard.c-mythic { border-color: #00f5d4; box-shadow: 0 0 30px rgba(0,245,212,.9), 0 0 46px rgba(255,45,85,.6), inset 0 0 22px rgba(255,224,102,.35); }
+@keyframes cardFloat {
+  0%, 100% { transform: translateY(var(--dy, 0px)) rotate(var(--rot, 0deg)); }
+  50%      { transform: translateY(calc(var(--dy, 0px) - 10px)) rotate(var(--rot, 0deg)); }
+}
+@media (max-width: 720px) {
+  .summon-stage.altar-live { height: 220px; }
+  .acard { width: 64px; height: 102px; }
+  .acard.mid { width: 82px; height: 128px; }
+  .acard span { font-size: 8.5px; }
+}
 .summon-art { width: 100%; max-height: 360px; object-fit: cover; display: block; }
 .summon-stage.vip .summon-art { filter: saturate(1.18) contrast(1.06); }
 .summon-vip-tag { position: absolute; top: 10px; left: 12px; background: linear-gradient(90deg, rgba(255,45,85,.88), rgba(255,146,43,.88)); color: #fff9db; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,243,191,.6); }
