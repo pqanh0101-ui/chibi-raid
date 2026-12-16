@@ -88,7 +88,7 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
   const glow = rarity >= 0 ? ART.RARITY[rarity] : null;
   const metal = glow ? shade(glow, 0.45) : '#e3e8f0';
   ctx.save();
-  if (glow && rarity >= 2) { ctx.shadowColor = glow; ctx.shadowBlur = 6 + rarity * 3; }
+  if (glow && rarity >= 2) { ctx.shadowColor = glow; ctx.shadowBlur = 0; }
   ctx.lineCap = 'round';
   if (char === 'sword') {
     ctx.fillStyle = '#8b5a2b'; rr(ctx, -4, -2.5, 10, 5, 2); ctx.fill();
@@ -111,7 +111,7 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
   } else if (char === 'mage') {
     ctx.strokeStyle = '#7a4b2a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(28, 0); ctx.stroke();
     const oc = glow || '#ff8a3d';
-    ctx.fillStyle = oc; ctx.shadowColor = oc; ctx.shadowBlur = 12;
+    ctx.fillStyle = oc; ctx.shadowColor = oc; ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.arc(33, 0, 6.5 + Math.sin(t * 6) * 0.8, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(31, -2, 2, 0, 7); ctx.fill();
   } else if (char === 'assassin') {
@@ -124,7 +124,7 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
   } else if (char === 'priest') {
     ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(26, 0); ctx.stroke();
     const sc = glow || '#ffd43b';
-    ctx.fillStyle = sc; ctx.shadowColor = sc; ctx.shadowBlur = 10;
+    ctx.fillStyle = sc; ctx.shadowColor = sc; ctx.shadowBlur = 0;
     ctx.save(); ctx.translate(31, 0); ctx.rotate(t * 2);
     ctx.beginPath();
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 3 : 7.5, a = i * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -145,7 +145,7 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
   } else if (char === 'cryo') {
     ctx.strokeStyle = '#a5d8ff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(28, 0); ctx.stroke();
     const ic = glow || '#74c0fc';
-    ctx.fillStyle = ic; ctx.shadowColor = ic; ctx.shadowBlur = 12;
+    ctx.fillStyle = ic; ctx.shadowColor = ic; ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.moveTo(30, -8); ctx.lineTo(40, 0); ctx.lineTo(30, 8); ctx.lineTo(24, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(31, -2, 2, 0, 7); ctx.fill();
   }
@@ -155,7 +155,7 @@ function drawWeapon(ctx, char, rarity, t, attackT) {
 function drawShield(ctx, rarity) {
   const c = rarity >= 0 ? ART.RARITY[rarity] : '#7d8bb0';
   ctx.save();
-  if (rarity >= 2) { ctx.shadowColor = c; ctx.shadowBlur = 8; }
+  if (rarity >= 2) { ctx.shadowColor = c; ctx.shadowBlur = 0; }
   ctx.beginPath(); ctx.moveTo(0, -13); ctx.quadraticCurveTo(12, -12, 12, -4); ctx.quadraticCurveTo(11, 9, 0, 15);
   ctx.quadraticCurveTo(-11, 9, -12, -4); ctx.quadraticCurveTo(-12, -12, 0, -13); ctx.closePath();
   ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffcf56'; ctx.stroke();
@@ -221,7 +221,7 @@ function drawHairFront(ctx, char, hair, t) {
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-12, -52, 4, 0, 7); ctx.fill();
     ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(-12, -52, 1.8, 0, 7); ctx.fill();
     // halo
-    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.ellipse(0, -68 + Math.sin(t * 3) * 1.5, 13, 4, 0, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
   } else if (char === 'gunner') {
     ctx.fillStyle = hair;
@@ -370,7 +370,7 @@ ART.drawChibi = function (ctx, x, y, s, o) {
   if (o.armor != null && o.armor >= 0) {
     const ac = ART.RARITY[o.armor];
     ctx.save();
-    if (o.armor >= 2) { ctx.shadowColor = ac; ctx.shadowBlur = 6 + o.armor * 2; }
+    if (o.armor >= 2) { ctx.shadowColor = ac; ctx.shadowBlur = 0; }
     ctx.fillStyle = ac;
     ctx.beginPath(); ctx.ellipse(-10, -27, 5.5, 3.8, -0.3, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.ellipse(10, -27, 5.5, 3.8, 0.3, 0, 7); ctx.fill();
@@ -544,7 +544,7 @@ function drawAstralDragon(ctx, x, y, t, flags, rage) {
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 22, -10); ctx.lineTo(s * 98, -58 + fl); ctx.lineTo(s * 88, 22 + fl); ctx.lineTo(s * 28, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   ctx.fillStyle = '#183a7a'; ctx.strokeStyle = rage ? '#ff4f8b' : '#74c0fc'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(0, -4, 60, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(-18, -10, 9, 0, 7); ctx.arc(18, -10, 9, 0, 7); ctx.fill();
   ctx.restore();
 }
@@ -565,14 +565,14 @@ function drawTitanX(ctx, x, y, t, flags, rage) {
   ctx.beginPath();
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const px = Math.cos(a) * 72, py = Math.sin(a) * 72 - 4; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = rage ? '#ff2d55' : '#00f5d4'; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 20;
+  ctx.fillStyle = rage ? '#ff2d55' : '#00f5d4'; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, -4, 24 + Math.sin(t * 6) * 4, 0, 7); ctx.fill();
   ctx.restore();
 }
 function drawNullBoss(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y);
   ellipse(ctx, 0, 80, 90, 20, 'rgba(0,0,0,.4)');
-  ctx.strokeStyle = '#be4bdb'; ctx.lineWidth = 5; ctx.shadowColor = '#e599f7'; ctx.shadowBlur = 24;
+  ctx.strokeStyle = '#be4bdb'; ctx.lineWidth = 5; ctx.shadowColor = '#e599f7'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, -4, 76, 0, 7); ctx.stroke();
   ctx.fillStyle = '#07030d'; ctx.beginPath(); ctx.arc(0, -4, 62, 0, 7); ctx.fill();
   ctx.fillStyle = rage ? '#ff2d55' : '#fff'; ctx.beginPath(); ctx.arc(0, -4, 14, 0, 7); ctx.fill();
@@ -582,7 +582,7 @@ function drawEternityBoss(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y);
   ellipse(ctx, 0, 86, 98, 24, 'rgba(0,0,0,.42)');
   const c1 = `hsl(${(t * 140) % 360}, 95%, 62%)`, c2 = `hsl(${(t * 140 + 180) % 360}, 95%, 62%)`;
-  ctx.save(); ctx.strokeStyle = c1; ctx.lineWidth = 5; ctx.shadowColor = c1; ctx.shadowBlur = 26;
+  ctx.save(); ctx.strokeStyle = c1; ctx.lineWidth = 5; ctx.shadowColor = c1; ctx.shadowBlur = 0;
   ctx.rotate(t * 1.4); ctx.beginPath(); ctx.ellipse(0, 0, 96, 34, 0, 0, 7); ctx.stroke();
   ctx.rotate(-t * 2.8 + 1.2); ctx.strokeStyle = c2; ctx.beginPath(); ctx.ellipse(0, 0, 92, 32, 0, 0, 7); ctx.stroke();
   ctx.restore();
@@ -599,7 +599,7 @@ function drawEclipseDragon(ctx, x, y, t, flags, rage) {
   ellipse(ctx, 0, 74, 82, 20, 'rgba(0,0,0,.35)');
   const fl = Math.sin(t * 5) * 6;
   // solar eclipse corona
-  ctx.strokeStyle = rage ? '#ff922b' : '#e03131'; ctx.lineWidth = 5; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 24;
+  ctx.strokeStyle = rage ? '#ff922b' : '#e03131'; ctx.lineWidth = 5; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, -10, 76 + Math.sin(t * 7) * 3, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
   // dark dragon wings
   ctx.fillStyle = '#240b14'; ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3;
@@ -612,7 +612,7 @@ function drawEclipseDragon(ctx, x, y, t, flags, rage) {
   ctx.fillStyle = '#ff4f4f';
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 20, -48); ctx.lineTo(s * 42, -88); ctx.lineTo(s * 36, -34); ctx.closePath(); ctx.fill(); }
   // glowing eclipse eyes
-  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ff922b'; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ff922b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.ellipse(-18, -8, 12, 6, 0.25, 0, 7); ctx.ellipse(18, -8, 12, 6, -0.25, 0, 7); ctx.fill();
   ctx.restore();
 }
@@ -621,7 +621,7 @@ function drawKronos(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y);
   ellipse(ctx, 0, 74, 78, 18, 'rgba(0,0,0,.3)');
   // giant clockwork ring
-  ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 5; ctx.shadowColor = '#3bc9db'; ctx.shadowBlur = 18;
+  ctx.strokeStyle = '#3bc9db'; ctx.lineWidth = 5; ctx.shadowColor = '#3bc9db'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, -6, 74, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
   ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5;
   for (let i = 0; i < 12; i++) {
@@ -654,7 +654,7 @@ function drawAbyssLord(ctx, x, y, t, flags, rage) {
   ctx.fillStyle = '#1b0726'; ctx.strokeStyle = rage ? '#ff4f8b' : '#cc5de8'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(0, -4, 60, 0, 7); ctx.fill(); ctx.stroke();
   // 3 glowing abyssal eyes
-  ctx.fillStyle = '#ff4f8b'; ctx.shadowColor = '#ff4f8b'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#ff4f8b'; ctx.shadowColor = '#ff4f8b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(-20, -4, 9, 0, 7); ctx.arc(20, -4, 9, 0, 7); ctx.arc(0, -24, 11, 0, 7); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -24, 4, 0, 7); ctx.fill();
   ctx.restore();
@@ -675,7 +675,7 @@ function drawNemesis(ctx, x, y, t, flags, rage) {
   ctx.fillStyle = '#3b1520'; ctx.strokeStyle = '#fcc419'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(0, -4, 56, 0, 7); ctx.fill(); ctx.stroke();
   // fierce glowing visor
-  ctx.fillStyle = rage ? '#ff2d55' : '#ffe066'; ctx.shadowColor = '#fcc419'; ctx.shadowBlur = 16;
+  ctx.fillStyle = rage ? '#ff2d55' : '#ffe066'; ctx.shadowColor = '#fcc419'; ctx.shadowBlur = 0;
   ctx.fillRect(-28, -14, 56, 12);
   ctx.restore();
 }
@@ -686,7 +686,7 @@ function drawOmegaEntity(ctx, x, y, t, flags, rage) {
   const hue = (t * 110) % 360;
   const col = `hsl(${hue}, 95%, 60%)`;
   // 2 orbiting prismatic rings
-  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.shadowColor = col; ctx.shadowBlur = 24;
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.shadowColor = col; ctx.shadowBlur = 0;
   ctx.rotate(t * 1.2); ctx.beginPath(); ctx.ellipse(0, 0, 88, 30, 0, 0, 7); ctx.stroke();
   ctx.rotate(-t * 2.4 + 1.1); ctx.strokeStyle = '#ffd43b'; ctx.beginPath(); ctx.ellipse(0, 0, 84, 28, 0, 0, 7); ctx.stroke();
   ctx.restore();
@@ -707,7 +707,7 @@ function drawLavaTitan(ctx, x, y, t, flags, rage) {
   ellipse(ctx, 0, 68, 74, 18, 'rgba(0,0,0,.3)');
   const pulse = Math.sin(t * 5) * 4;
   // lava cracks aura
-  ctx.fillStyle = rage ? '#ff2d55' : '#ff5d1f'; ctx.shadowColor = '#ff5d1f'; ctx.shadowBlur = 22;
+  ctx.fillStyle = rage ? '#ff2d55' : '#ff5d1f'; ctx.shadowColor = '#ff5d1f'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, 0, 66 + pulse, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   // obsidian rock body
   ctx.fillStyle = '#2b2329'; ctx.strokeStyle = '#ff922b'; ctx.lineWidth = 4;
@@ -715,7 +715,7 @@ function drawLavaTitan(ctx, x, y, t, flags, rage) {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = 64 + (i % 2 ? 10 : -4); if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   ctx.closePath(); ctx.fill(); ctx.stroke();
   // glowing magma core + eyes
-  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ff922b'; ctx.shadowBlur = 16;
+  ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ff922b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.moveTo(-26, -18); ctx.lineTo(-8, -10); ctx.lineTo(-24, -4); ctx.fill();
   ctx.beginPath(); ctx.moveTo(26, -18); ctx.lineTo(8, -10); ctx.lineTo(24, -4); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-22, 16); ctx.lineTo(-8, 28); ctx.lineTo(0, 18); ctx.lineTo(8, 28); ctx.lineTo(22, 16); ctx.lineTo(0, 38); ctx.closePath(); ctx.fill();
@@ -728,7 +728,7 @@ function drawThunderEmp(ctx, x, y, t, flags, rage) {
   ctx.save(); ctx.translate(x, y + Math.sin(t * 4) * 5);
   ellipse(ctx, 0, 66, 60, 14, 'rgba(0,0,0,.25)');
   // crackling electric ring
-  ctx.strokeStyle = rage ? '#ff6b6b' : '#74c0fc'; ctx.lineWidth = 4; ctx.shadowColor = '#339af0'; ctx.shadowBlur = 18;
+  ctx.strokeStyle = rage ? '#ff6b6b' : '#74c0fc'; ctx.lineWidth = 4; ctx.shadowColor = '#339af0'; ctx.shadowBlur = 0;
   ctx.beginPath();
   for (let i = 0; i < 16; i++) { const a = t * 2 + i * Math.PI / 8, r = 74 + (i % 2 ? 12 : -6); if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   ctx.closePath(); ctx.stroke(); ctx.shadowBlur = 0;
@@ -739,7 +739,7 @@ function drawThunderEmp(ctx, x, y, t, flags, rage) {
   // lightning crown
   ctx.fillStyle = '#ffe066';
   for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(s * 20 - 6, -60); ctx.lineTo(s * 24, -92); ctx.lineTo(s * 20 + 6, -60); ctx.fill(); }
-  ctx.fillStyle = '#fff'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 14;
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.ellipse(-12, -36, 7, 5, 0.2, 0, 7); ctx.ellipse(12, -36, 7, 5, -0.2, 0, 7); ctx.fill();
   ctx.shadowBlur = 0;
   if (flags & 1) { ctx.globalAlpha = 0.45; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill(); }
@@ -758,7 +758,7 @@ function drawVoidEater(ctx, x, y, t, flags, rage) {
   ctx.setLineDash([]);
   ctx.fillStyle = '#0c0818'; ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fill();
   // giant glowing void eye
-  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 24;
+  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.ellipse(0, 0, 30, 18, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#0c0818'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 16, 0, 0, 7); ctx.fill();
   ctx.shadowBlur = 0;
@@ -781,7 +781,7 @@ function drawFallenSeraph(ctx, x, y, t, flags, rage) {
   }
   ctx.fillStyle = '#fff9db'; ART.rr(ctx, -30, -10, 60, 64, 16); ctx.fill();
   ctx.fillStyle = '#2b2340'; ctx.beginPath(); ctx.arc(0, -34, 30, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 5; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 16;
+  ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 5; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.ellipse(0, -76, 30, 9, 0, 0, 7); ctx.stroke();
   ctx.fillStyle = rage ? '#ff2d55' : '#ffd43b';
   ctx.beginPath(); ctx.arc(-11, -34, 6, 0, 7); ctx.arc(11, -34, 6, 0, 7); ctx.fill();
@@ -803,7 +803,7 @@ function drawCosmosLord(ctx, x, y, t, flags, rage) {
   // cosmic core body
   const g = ctx.createRadialGradient(-10, -10, 8, 0, 0, 68);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, rage ? '#ff2d55' : '#ff4f8b'); g.addColorStop(0.7, '#5f3dc4'); g.addColorStop(1, '#120826');
-  ctx.fillStyle = g; ctx.shadowColor = '#ff4f8b'; ctx.shadowBlur = 26;
+  ctx.fillStyle = g; ctx.shadowColor = '#ff4f8b'; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.arc(0, 0, 64, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   // crown + starry eyes
   drawCrown(ctx, 0, -68, 1.35, '#ff4f8b');
@@ -891,7 +891,7 @@ function drawIceDragon(ctx, x, y, t, flags, rage) {
   // eyes
   const eye = rage ? '#ff2d55' : '#22b8cf';
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-15, -42, 9, 11, 0, 0, 7); ctx.ellipse(15, -42, 9, 11, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 12;
+  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.ellipse(-14, -41, 5, 8, 0, 0, 7); ctx.ellipse(14, -41, 5, 8, 0, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
   ctx.strokeStyle = '#1864ab'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-26, -56); ctx.lineTo(-6, -50); ctx.moveTo(26, -56); ctx.lineTo(6, -50); ctx.stroke();
   // frost sparkles
@@ -920,7 +920,7 @@ function drawDemonLord(ctx, x, y, t, flags, rage) {
   // body armour
   const g = ctx.createLinearGradient(0, -10, 0, 60); g.addColorStop(0, '#5f3dc4'); g.addColorStop(1, '#2b1a5e');
   ctx.fillStyle = g; ART.rr(ctx, -32, -6, 64, 62, 16); ctx.fill();
-  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14;
+  ctx.fillStyle = rage ? '#ff2d55' : '#e599f7'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(10, 22); ctx.lineTo(0, 36); ctx.lineTo(-10, 22); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = '#495057'; ellipse(ctx, -36, -2, 16, 11, '#495057'); ellipse(ctx, 36, -2, 16, 11, '#495057');
   // head
@@ -930,7 +930,7 @@ function drawDemonLord(ctx, x, y, t, flags, rage) {
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 22, -64); ctx.quadraticCurveTo(s * 64, -80, s * 58, -118); ctx.quadraticCurveTo(s * 48, -86, s * 12, -70); ctx.fill(); }
   // face
   const eye = rage ? '#ff2d55' : '#ffe066';
-  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 18;
+  ctx.fillStyle = eye; ctx.shadowColor = eye; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.moveTo(-24, -48); ctx.lineTo(-6, -40); ctx.lineTo(-22, -36); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(24, -48); ctx.lineTo(6, -40); ctx.lineTo(22, -36); ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
@@ -975,7 +975,7 @@ function drawPumpkin(ctx, x, y, t, flags, rage, state) {
   for (const [cx, cc] of [[-16, '#ff4f8b'], [0, '#4fa8ff'], [16, '#8ce99a']]) { ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(cx, -52, 3.5, 0, 7); ctx.fill(); }
   // carved face glowing
   const glow = rage ? '#ff2d55' : '#ffe066';
-  ctx.fillStyle = glow; ctx.shadowColor = glow; ctx.shadowBlur = 20 + Math.sin(t * 8) * 6;
+  ctx.fillStyle = glow; ctx.shadowColor = glow; ctx.shadowBlur = 0;
   ctx.beginPath(); ctx.moveTo(-34, -18); ctx.lineTo(-10, -12); ctx.lineTo(-24, 2); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(34, -18); ctx.lineTo(10, -12); ctx.lineTo(24, 2); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-32, 12);
@@ -1007,7 +1007,7 @@ ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0) {
     ctx.restore();
     return;
   }
-  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 4;
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 0;
   if (slot === 'weapon') {
     ctx.rotate(-Math.PI / 4);
     ctx.fillStyle = '#8b5a2b'; rr(ctx, -4, 10, 8, 16, 3); ctx.fill();

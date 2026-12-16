@@ -27,7 +27,7 @@ window.BR = (() => {
   const touch = { joy: null, ox: 0, oy: 0, x: 0, y: 0, fire: null };
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.0);
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     zoom = Math.max(TOUCH ? 0.72 : 0.68, Math.min(1.25, Math.min(W / 1200, H / 720)));
@@ -577,7 +577,7 @@ window.BR = (() => {
       const fl = flashes[i]; fl.t += dt; if (fl.t > 0.08) { flashes.splice(i, 1); continue; }
       ctx.save(); ctx.translate(fl.x, fl.y); ctx.rotate(fl.a);
       const sc = fl.big ? 1.5 : 1;
-      ctx.fillStyle = '#fff9db'; ctx.shadowColor = '#ffa94d'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#fff9db'; ctx.shadowColor = '#ffa94d'; ctx.shadowBlur = 0;
       ctx.beginPath(); ctx.moveTo(18 * sc, 0); ctx.lineTo(4, -7 * sc); ctx.lineTo(6, -2); ctx.lineTo(-2, 0); ctx.lineTo(6, 2); ctx.lineTo(4, 7 * sc); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
@@ -635,7 +635,7 @@ window.BR = (() => {
     ctx.beginPath(); ctx.rect(-2000, -2000, C.w + 4000, C.h + 4000);
     ctx.arc(zx, zy, Math.max(1, zr), 0, Math.PI * 2, true);
     ctx.fillStyle = `rgba(195,25,65,${0.34 + Math.sin(now * 3) * 0.04})`; ctx.fill();
-    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 8; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 24;
+    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 8; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.arc(zx, zy, Math.max(1, zr), 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
     if (nr > 0) {
       ctx.setLineDash([14, 10]); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
