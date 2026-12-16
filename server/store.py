@@ -250,9 +250,9 @@ class Store:
         if not it:
             return None, "Không tìm thấy trang bị."
         lv = it.get("lv", 0)
-        if lv >= 15:
-            return None, "Trang bị đã đạt cấp tối đa +15 Tuyệt Thế!"
-        tax = 500 + lv * 400
+        if lv >= 30:
+            return None, "Trang bị đã đạt cấp tối đa +30 Thần Khí Tối Thượng!"
+        tax = 500 + lv * 350
         if acc["gold"] < tax:
             return None, f"Không đủ vàng đóng Thuế Rèn ({tax:,} vàng)!"
         acc["gold"] -= tax
@@ -305,13 +305,13 @@ class Store:
             self.mark()
             return dict(token=token, shattered=True, wardUsed=False, oldLv=lv, newLv=0, tax=tax, name=it["name"]), None
 
-        new_lv = max(0, min(15, lv + delta))
+        new_lv = max(0, min(30, lv + delta))
         it["lv"] = new_lv
-        new_r = min(4, new_lv // 3)
+        new_r = min(4, new_lv // 5)
         it["r"] = max(it.get("r", 0), new_r) if delta < 0 else new_r
         sdef = C.GEAR_SLOTS[it["slot"]]
         base_main = it.setdefault("baseMain", max(2, round(it["main"] / max(1.0, 1 + lv * 0.25))))
-        it["main"] = max(1, round(base_main * (1 + new_lv * 0.30 + new_lv * new_lv * 0.036)))
+        it["main"] = max(1, round(base_main * (1 + new_lv * 0.28 + new_lv * new_lv * 0.025)))
         need_subs = C.RARITIES[it["r"]]["subs"]
         subs = it.setdefault("subs", {})
         while len(subs) < need_subs:

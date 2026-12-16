@@ -82,7 +82,101 @@ function ellipse(ctx, x, y, rx, ry, fill) {
   ctx.fill();
 }
 
-// ---------------------------------------------------------------- weapons
+// ---------------------------------------------------------------- weapons (6 progressive skins: +0 Simple -> +30 Celestial Complex!)
+function drawWeaponSkinIcon(ctx, tier, c, t = 0) {
+  // Drawn centered at (0,0), pointing up (-y), radius ~28px
+  // tier 0 (+0..+4): Simple raw iron blade
+  // tier 1 (+5..+9): Tempered forged steel with fuller & gem guard
+  // tier 2 (+10..+14): Runic arcane blade with twin serrations & crystal core
+  // tier 3 (+15..+19): Golden Solar Greatsword with winged crossguard & crown pommel
+  // tier 4 (+20..+24): Mythic Dragon-Wing Crimson Blade with fiery aura & split energy edge
+  // tier 5 (+25..+30): Celestial God-Weapon with dual halos, rune rings, 4 energy wings & starlight core!
+  ctx.save();
+  ctx.rotate(-Math.PI / 4);
+  if (tier >= 5) {
+    // Celestial double halo + orbiting star motes
+    ctx.strokeStyle = 'rgba(0,245,212,.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, -6, 25, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,102,.8)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, -6, 20, t * 2, t * 2 + 4.4); ctx.stroke();
+  } else if (tier >= 4) {
+    ctx.fillStyle = 'rgba(255,45,85,.22)'; ctx.beginPath(); ctx.arc(0, -4, 24, 0, 7); ctx.fill();
+  }
+  // Pommel & grip
+  ctx.fillStyle = tier >= 3 ? '#5f2dc9' : '#6b4423';
+  rr(ctx, -3.2, 9, 6.4, 15, 2.5); ctx.fill();
+  if (tier >= 1) {
+    ctx.fillStyle = tier >= 5 ? '#00f5d4' : tier >= 3 ? '#ffd43b' : '#ced4da';
+    ctx.beginPath(); ctx.arc(0, 24, tier >= 3 ? 4.5 : 3.2, 0, 7); ctx.fill();
+  }
+  // Crossguard (evolves from simple bar -> ornate wings -> 4 celestial energy wings!)
+  if (tier === 0) {
+    ctx.fillStyle = '#adb5bd'; rr(ctx, -9, 6, 18, 4.5, 2); ctx.fill();
+  } else if (tier === 1) {
+    ctx.fillStyle = '#ffd166'; rr(ctx, -13, 5, 26, 5.5, 2.5); ctx.fill();
+    ctx.fillStyle = '#4dabf7'; ctx.beginPath(); ctx.arc(0, 7.8, 3, 0, 7); ctx.fill();
+  } else if (tier === 2) {
+    ctx.fillStyle = '#b46bff'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-16, 4); ctx.lineTo(-6, 9); ctx.lineTo(6, 9); ctx.lineTo(16, 4); ctx.lineTo(12, 11); ctx.lineTo(-12, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e599f7'; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(4.5, 7.5); ctx.lineTo(0, 13); ctx.lineTo(-4.5, 7.5); ctx.closePath(); ctx.fill();
+  } else if (tier === 3) {
+    // Golden solar wings guard
+    ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#ff922b'; ctx.lineWidth = 1.5;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.quadraticCurveTo(s * 12, -2, s * 22, 2); ctx.lineTo(s * 15, 11); ctx.lineTo(0, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(0, 7, 4.2, 0, 7); ctx.fill();
+  } else {
+    // Tier 4 & 5: Jagged dragon/celestial multi-wings
+    ctx.fillStyle = tier >= 5 ? '#00f5d4' : '#ff2d55';
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.6;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(s * 24, -4); ctx.lineTo(s * 18, 6); ctx.lineTo(s * 22, 13); ctx.lineTo(0, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (tier >= 5) {
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath(); ctx.moveTo(s * 5, 4); ctx.lineTo(s * 21, -14); ctx.lineTo(s * 12, 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#00f5d4';
+      }
+    }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(5.5, 7.5); ctx.lineTo(0, 14); ctx.lineTo(-5.5, 7.5); ctx.closePath(); ctx.fill();
+  }
+  // Blade (evolves from plain grey -> tempered blue -> serrated runic -> flaming golden -> mythic twin-edge -> celestial prismatic!)
+  if (tier === 0) {
+    ctx.fillStyle = '#ced4da';
+    ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(-4, -18); ctx.lineTo(0, -25); ctx.lineTo(4, -18); ctx.lineTo(4, 6); ctx.closePath(); ctx.fill();
+  } else if (tier === 1) {
+    ctx.fillStyle = '#74c0fc'; ctx.strokeStyle = '#e7f5ff'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-5.5, 5); ctx.lineTo(-5, -20); ctx.lineTo(0, -28); ctx.lineTo(5, -20); ctx.lineTo(5.5, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -22); ctx.stroke();
+  } else if (tier === 2) {
+    ctx.fillStyle = '#9775fa'; ctx.strokeStyle = '#f3d9fa'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-6, 5); ctx.lineTo(-8, -8); ctx.lineTo(-5, -13); ctx.lineTo(-7, -20); ctx.lineTo(0, -29); ctx.lineTo(7, -20); ctx.lineTo(5, -13); ctx.lineTo(8, -8); ctx.lineTo(6, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -23); ctx.stroke();
+  } else if (tier === 3) {
+    ctx.fillStyle = '#ff922b'; ctx.strokeStyle = '#fff3bf'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-7, 5); ctx.lineTo(-9, -12); ctx.lineTo(-6, -21); ctx.lineTo(0, -30); ctx.lineTo(6, -21); ctx.lineTo(9, -12); ctx.lineTo(7, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff9db'; ctx.beginPath(); ctx.moveTo(-2.5, 2); ctx.lineTo(0, -26); ctx.lineTo(2.5, 2); ctx.closePath(); ctx.fill();
+  } else if (tier === 4) {
+    // Mythic crimson-gold split greatsword
+    ctx.fillStyle = '#ff2d55'; ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-8, 5); ctx.lineTo(-11, -9); ctx.lineTo(-7, -15); ctx.lineTo(-10, -23); ctx.lineTo(0, -31); ctx.lineTo(10, -23); ctx.lineTo(7, -15); ctx.lineTo(11, -9); ctx.lineTo(8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(0, -27); ctx.lineTo(3, 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -12, 3, 0, 7); ctx.fill();
+  } else {
+    // Tier 5 (+25..+30): Prismatic Celestial God-Blade!
+    ctx.fillStyle = 'rgba(0,245,212,.32)';
+    ctx.beginPath(); ctx.moveTo(-12, 5); ctx.lineTo(-13, -18); ctx.lineTo(0, -33); ctx.lineTo(13, -18); ctx.lineTo(12, 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#00f5d4'; ctx.strokeStyle = '#fff9db'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-8, 5); ctx.lineTo(-11, -8); ctx.lineTo(-7, -15); ctx.lineTo(-10, -23); ctx.lineTo(0, -32); ctx.lineTo(10, -23); ctx.lineTo(7, -15); ctx.lineTo(11, -8); ctx.lineTo(8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff4f8b'; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(0, -27); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-1.8, 0); ctx.lineTo(0, -28); ctx.lineTo(1.8, 0); ctx.closePath(); ctx.fill();
+    // Glowing diamond runes down the blade
+    ctx.fillStyle = '#ffe066';
+    for (const ry of [-6, -14, -22]) { ctx.beginPath(); ctx.arc(0, ry, 2.2, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
 function drawWeapon(ctx, char, rarity, t, attackT) {
   // Drawn in a frame where +x points toward the aim direction, origin at the hand.
   const glow = rarity >= 0 ? ART.RARITY[rarity] : null;
@@ -1216,18 +1310,29 @@ function drawPumpkin(ctx, x, y, t, flags, rage, state) {
 } // end _unusedOldBosses
 
 // ---------------------------------------------------------------- items & icons
-ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0) {
-  const c = ART.RARITY[rarity] || ART.RARITY[0];
+ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0, lv = 0) {
+  const tier = Math.min(5, Math.max(rarity || 0, Math.floor((lv || 0) / 5)));
+  const c = tier >= 5 ? '#00f5d4' : (ART.RARITY[rarity] || ART.RARITY[0]);
   ctx.save();
   ctx.clearRect(0, 0, size, size);
   const g = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size * 0.7);
-  g.addColorStop(0, shade(c, 0.35)); g.addColorStop(1, shade(c, -0.45));
+  g.addColorStop(0, shade(c, 0.35)); g.addColorStop(1, shade(c, -0.48));
   ctx.fillStyle = g; rr(ctx, 1, 1, size - 2, size - 2, size * 0.18); ctx.fill();
-  ctx.strokeStyle = 'rgba(246,231,193,.7)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = tier >= 5 ? '#00f5d4' : tier >= 4 ? '#ff4f8b' : 'rgba(246,231,193,.75)';
+  ctx.lineWidth = tier >= 4 ? 3 : 2; ctx.stroke();
   ctx.translate(size / 2, size / 2);
   const s = size / 64;
   ctx.scale(s, s);
-  if (rarity >= 3) { ctx.save(); ctx.rotate(t); ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff'; for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -30); ctx.lineTo(4, -30); ctx.fill(); } ctx.restore(); }
+  if (rarity >= 3 || lv >= 15) {
+    ctx.save(); ctx.rotate(t); ctx.globalAlpha = tier >= 5 ? 0.45 : 0.3; ctx.fillStyle = tier >= 5 ? '#ffe066' : '#fff';
+    for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -30); ctx.lineTo(4, -30); ctx.fill(); }
+    ctx.restore();
+  }
+  if (slot === 'weapon') {
+    drawWeaponSkinIcon(ctx, tier, c, t);
+    ctx.restore();
+    return;
+  }
   const gim = GEAR_SPR[slot];
   if (gim && gim.complete && gim.naturalWidth) {
     ctx.drawImage(gim, -26, -26, 52, 52);

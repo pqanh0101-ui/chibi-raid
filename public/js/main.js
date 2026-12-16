@@ -261,7 +261,7 @@ function renderLobby() {
     const cell = document.createElement('div'); cell.className = 'equip-slot';
     if (it) {
       cell.innerHTML = `<canvas width="76" height="76"></canvas><div><b style="color:${C.rarities[it.r].color}">${it.name}</b><br>+${it.main}% ${sd.statName}</div>`;
-      ART.drawItemIcon(cell.querySelector('canvas').getContext('2d'), slot, it.r, 76);
+      ART.drawItemIcon(cell.querySelector('canvas').getContext('2d'), slot, it.r, 76, 0, it.lv || 0);
     } else cell.innerHTML = `<div class="muted"><b>${sd.name}</b><br>Trống</div>`;
     eqBox.appendChild(cell);
   }
@@ -425,7 +425,7 @@ function renderInventory() {
     const d = document.createElement('div');
     d.className = 'inv-item' + (eq.has(it.uid) ? ' eq' : '') + (st.selItem === it.uid ? ' sel' : '');
     d.innerHTML = '<canvas width="96" height="96"></canvas>';
-    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), it.slot, it.r, 96);
+    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), it.slot, it.r, 96, 0, it.lv || 0);
     d.title = it.name;
     d.onclick = () => { st.selItem = it.uid; renderInventory(); };
     grid.appendChild(d);
@@ -503,16 +503,18 @@ function renderForge() {
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
-    const lv = it.lv || 0, tax = 500 + lv * 400;
+    const lv = it.lv || 0, tax = 500 + lv * 350;
+    const skinTier = Math.min(5, Math.floor(lv / 5));
+    const skinNames = ['Phôi Thô (+0..+4)', 'Tôi Luyện (+5..+9)', 'Tinh Rèn (+10..+14)', 'Đại Sư (+15..+19)', 'Thần Thoại (+20..+24)', 'Thần Khí Tối Thượng (+25..+30)'];
     const risk = ward > 0
       ? '<span style="color:#74d9f7">🛡️ Đang có Bùa Hộ Mệnh: CHỐNG VỠ 100%!</span>'
       : lv < 3 ? '<span style="color:#8ce99a">✅ Phôi Thô (+0..+2): AN TOÀN (không vỡ)</span>'
       : lv < 9 ? '<span style="color:#ffd43b">⚠️ Bậc Tôi Luyện (+3..+8): gặp 💥 Nứt sẽ VỠ NÁT!</span>'
-      : '<span style="color:#ff4d6d">💀 Bậc Đại Sư/Tuyệt Thế (+9..+15): gặp 💥 Nứt hoặc 🔻 Móp đều VỠ NÁT!</span>';
-    view.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${C.rarities[it.r].color};font-size:15px">${it.name}</b> <small>(${C.rarities[it.r].name})</small><br>${itemStatText(it)}<br>${risk}</div>`;
-    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 96);
-    sBtn.disabled = lv >= 15;
-    sBtn.textContent = lv >= 15 ? '🌟 ĐÃ TỐI ĐA +15!' : `🔨 ĐẬP BÚA (Thuế Rèn: ${fmt(tax)}g)`;
+      : '<span style="color:#ff4d6d">💀 Bậc Cao (+9..+30): gặp 💥 Nứt hoặc 🔻 Móp đều VỠ NÁT!</span>';
+    view.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color};font-size:15px">${it.name}</b> <small>(${skinNames[skinTier]})</small><br>${itemStatText(it)}<br>${risk}</div>`;
+    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 96, 0.2, lv);
+    sBtn.disabled = lv >= 30;
+    sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : `🔨 ĐẬP BÚA (Thuế Rèn: ${fmt(tax)}g)`;
     const isEq = p.eq[it.slot] === it.uid;
     eBtn.disabled = false;
     eBtn.textContent = isEq ? '✓ Đang mặc' : '✅ Mặc';
@@ -528,7 +530,7 @@ function renderForge() {
     const d = document.createElement('div');
     d.className = 'inv-item' + (eq.has(x.uid) ? ' eq' : '') + (st.forgeUid === x.uid ? ' sel' : '');
     d.innerHTML = `<canvas width="96" height="96"></canvas><span style="position:absolute;bottom:2px;right:3px;font-size:10px;font-weight:900;color:#ffe066;text-shadow:0 1px 2px #000">+${x.lv || 0}</span>`;
-    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), x.slot, x.r, 96);
+    ART.drawItemIcon(d.querySelector('canvas').getContext('2d'), x.slot, x.r, 96, 0, x.lv || 0);
     d.title = x.name;
     d.onclick = () => { st.forgeUid = x.uid; renderForge(); };
     pg.appendChild(d);
