@@ -378,7 +378,7 @@ RECORD_TICKET = 1                               # entering the all-time top 10 g
 LEADERBOARD_SIZE = 10
 
 # ---------------- Gacha ----------------
-START_GOLD = 300
+START_GOLD = 500000
 START_TICKETS = 3
 GACHA_COST_1 = 100
 GACHA_COST_10 = 900
