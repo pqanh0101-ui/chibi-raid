@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -313,6 +313,39 @@
   </div>
 </div>
 
+<!-- ============ PRE-MATCH HERO SELECT OVERLAY ============ -->
+<div id="preMatchOverlay" class="overlay hidden">
+  <div class="pm-box">
+    <div class="pm-head">
+      <div>
+        <h2>⚔️ CHỌN TƯỚNG RA TRẬN</h2>
+        <div id="pmModeTxt" class="muted small">Săn Boss</div>
+      </div>
+      <button class="btn tiny alt" id="pmCancel">✕ Hủy</button>
+    </div>
+    <div class="pm-body">
+      <div class="pm-preview">
+        <img id="pmImg" class="pm-img" src="assets/heroes/sword.png" alt="Hero">
+        <div id="pmName" class="pm-name">Kiếm Sĩ</div>
+        <div id="pmRank" class="pm-rank">Cơ bản</div>
+        <div id="pmStats" class="pm-stats"></div>
+        <div id="pmSkills" class="pm-skills"></div>
+      </div>
+      <div class="pm-right">
+        <div class="subtabs" id="pmTabs">
+          <button class="subtab active" data-pmtab="all">🌟 Tất cả đã mở</button>
+          <button class="subtab" data-pmtab="gacha">👑 Tướng Gacha</button>
+          <button class="subtab" data-pmtab="base">⚔️ Cơ bản (9)</button>
+        </div>
+        <div id="pmGrid" class="pm-grid"></div>
+      </div>
+    </div>
+    <div class="pm-foot">
+      <button class="btn huge gold" id="pmConfirm">⚔️ XÁC NHẬN &amp; VÀO TRẬN!</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ OVERLAYS ============ -->
 <div id="gachaOverlay" class="overlay hidden">
   <div class="gacha-result">
@@ -340,9 +373,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=35"></script>
-<script src="js/main.js?v=35"></script>
-<script src="js/br.js?v=35"></script>
-<script src="js/slot.js?v=35"></script>
+<script src="js/art.js?v=36"></script>
+<script src="js/main.js?v=36"></script>
+<script src="js/br.js?v=36"></script>
+<script src="js/slot.js?v=36"></script>
 </body>
 </html>

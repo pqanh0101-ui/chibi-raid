@@ -497,14 +497,24 @@ function closeHub() { $('hubModal') && $('hubModal').classList.add('hidden'); }
 document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => openHub(b.dataset.hub));
 $('hubModalClose').onclick = closeHub;
 $('hubModal').onclick = e => { if (e.target === $('hubModal')) closeHub(); };
-$('hubQuickPlay').onclick = () => $('joinBtn').click();
-addEventListener('keydown', e => { if (e.code === 'Escape' && st.screen === 'lobby') closeHub(); });
-$('joinBtn').onclick = () => {
+$('hubQuickPlay').onclick = () => openPreMatch();
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && st.screen === 'lobby') {
+    if (!$('preMatchOverlay').classList.contains('hidden')) $('preMatchOverlay').classList.add('hidden');
+    else closeHub();
+  }
+});
+
+// ---- Pre-Match Hero Select Modal ----
+let pmTab = 'all';
+const PM_MYTHICS = new Set(['h51', 'h52', 'h53', 'h54', 'h55', 'h56']);
+function launchSelectedMatch() {
   if (TOUCH) {
     const el = document.documentElement;
     try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
+  $('preMatchOverlay').classList.add('hidden');
   closeHub();
   if (st.mode === 'slotbound') {
     showScreen('slot');
@@ -512,7 +522,79 @@ $('joinBtn').onclick = () => {
     return;
   }
   send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv, mode: st.mode });
-};
+}
+function renderPreMatch() {
+  const C = st.cfg, p = st.profile;
+  if (!C || !p) return;
+  const owned = p.heroes || {};
+  const modeNames = {
+    raid: `⚔️ Săn Boss — ${(C.bosses[st.bossLv - 1] || C.bosses[0]).name} (Màn ${st.bossLv})`,
+    br: '🔫 Đấu Trường Sinh Tồn (30 Người)',
+    endless: '♾ Chế Độ Vô Tận (Endless)',
+    bossrush: '👹 Liên Hoàn Boss (10 Boss)',
+    defense: '🏰 Thủ Thành Thánh Tinh',
+  };
+  $('pmModeTxt').textContent = modeNames[st.mode] || '⚔️ Săn Boss';
+  // Left preview of currently selected hero
+  const ch = C.characters[st.char], g = gearStats(p), gh = st.hero ? C.heroes[st.hero] : null;
+  const hm = heroMult(p, st.hero);
+  $('pmImg').src = `assets/heroes/${gh && PM_MYTHICS.has(gh.id) ? gh.id : st.char}.png`;
+  $('pmName').textContent = gh ? gh.name : ch.name;
+  $('pmRank').textContent = gh ? `Hạng ${gh.rank} · ★${owned[gh.id] || 1} (x${hm.toFixed(2)})` : `${ch.hero} · ${ch.role}`;
+  const hp = Math.round(ch.hp * hm * (1 + g.hp / 100));
+  const atk = (ch.atk * hm * (1 + g.atk / 100)).toFixed(1);
+  const spd = Math.round(ch.speed * (1 + g.spd / 100));
+  const crit = Math.round(ch.crit * 100 + g.crit);
+  $('pmStats').textContent = `❤️ ${fmt(hp)} · ⚔️ ${atk} · 👟 ${spd} · 🎯 ${crit}%`;
+  const sk1 = gh ? gh.skill : ch.skill, sk2 = gh ? gh.skill2 : ch.skill2;
+  $('pmSkills').innerHTML = `<div><b style="color:#ff4f8b">Chiêu 1 (L): ${sk1.name}</b> (${sk1.cd}s)<br><span class="muted">${sk1.desc}</span></div><div><b style="color:#5c7cfa">Chiêu 2 (Q): ${sk2.name}</b> (${sk2.cd}s)<br><span class="muted">${sk2.desc}</span></div>`;
+  // Right grid
+  const grid = $('pmGrid');
+  grid.innerHTML = '';
+  const gachaList = Object.values(C.heroes).filter(h => owned[h.id]).sort((a, b) => b.rankIdx - a.rankIdx || a.id.localeCompare(b.id));
+  if (pmTab === 'all' || pmTab === 'gacha') {
+    for (const h of gachaList) {
+      const d = document.createElement('div');
+      d.className = 'pm-card' + (st.hero === h.id ? ' sel' : '');
+      const src = `assets/heroes/${PM_MYTHICS.has(h.id) ? h.id : h.cls}.png`;
+      d.innerHTML = `<span class="rank-badge" style="background:${h.color}">${h.rank}</span><span class="star-badge">★${owned[h.id]}</span><img src="${src}" alt="${h.name}"><b>${h.name}</b><small>${C.characters[h.cls].name}</small>`;
+      d.onclick = () => {
+        st.hero = h.id; st.char = h.cls;
+        send({ t: 'setchar', hero: h.id, hair: null });
+        renderPreMatch();
+      };
+      grid.appendChild(d);
+    }
+  }
+  if (pmTab === 'all' || pmTab === 'base') {
+    for (const key in C.characters) {
+      const bc = C.characters[key];
+      const d = document.createElement('div');
+      d.className = 'pm-card' + (!st.hero && st.char === key ? ' sel' : '');
+      d.innerHTML = `<img src="assets/heroes/${key}.png" alt="${bc.name}"><b>${bc.name}</b><small>${bc.hero}</small>`;
+      d.onclick = () => {
+        st.hero = null; st.char = key;
+        send({ t: 'setchar', char: key, hair: st.hair });
+        localStorage.setItem('cr_char', key);
+        renderPreMatch();
+      };
+      grid.appendChild(d);
+    }
+  }
+}
+function openPreMatch() {
+  if (st.mode === 'slotbound') { launchSelectedMatch(); return; }
+  renderPreMatch();
+  $('preMatchOverlay').classList.remove('hidden');
+}
+$('pmCancel').onclick = () => $('preMatchOverlay').classList.add('hidden');
+$('pmConfirm').onclick = launchSelectedMatch;
+document.querySelectorAll('[data-pmtab]').forEach(b => b.onclick = () => {
+  pmTab = b.dataset.pmtab;
+  document.querySelectorAll('[data-pmtab]').forEach(x => x.classList.toggle('active', x === b));
+  renderPreMatch();
+});
+$('joinBtn').onclick = () => openPreMatch();
 const EXTRA_MODES = {
   endless: '<b>♾ Chế độ Vô Tận (Endless)</b><div class="muted small">Quái &amp; Boss ra liên tục không hồi kết (mỗi 45s ra 1 Boss mạnh hơn). Cày cấp 40 Tiến Hóa và kiếm vàng không giới hạn!</div>',
   bossrush: '<b>👹 Liên Hoàn Boss (Boss Rush)</b><div class="muted small">Không có quái nhỏ — hạ liên tiếp 10 con Boss liên hoàn! Hạ mỗi Boss hồi 40% máu &amp; thưởng vàng cực lớn!</div>',

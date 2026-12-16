@@ -436,3 +436,32 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
   .sc-ic { font-size: 18px; }
   .slot-side { padding: 6px 8px; gap: 5px; }
 }
+
+/* ============ PRE-MATCH HERO SELECT ============ */
+.pm-box { background: linear-gradient(160deg, #1d2238, #121526); border: 2px solid #ffd43b; border-radius: 20px; padding: 16px 18px; width: min(920px, 95vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; }
+.pm-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: 8px; }
+.pm-head h2 { margin: 0; font-size: 20px; color: #ffe066; }
+.pm-body { display: grid; grid-template-columns: 270px 1fr; gap: 14px; min-height: 0; flex: 1; overflow: hidden; }
+.pm-preview { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; overflow-y: auto; }
+.pm-img { width: 112px; height: 112px; object-fit: contain; }
+.pm-name { font-size: 18px; font-weight: 900; color: #fff; }
+.pm-rank { font-size: 12px; font-weight: 800; color: #ffd43b; }
+.pm-stats { width: 100%; font-size: 12px; color: #a5f3fc; font-weight: 800; background: rgba(0,0,0,.25); border-radius: 10px; padding: 6px 8px; }
+.pm-skills { width: 100%; text-align: left; font-size: 11.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 5px; }
+.pm-skills div { background: rgba(255,255,255,.05); border-radius: 8px; padding: 5px 7px; }
+.pm-right { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 8px; overflow-y: auto; padding-right: 4px; max-height: 360px; }
+.pm-card { position: relative; background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.14); border-radius: 12px; padding: 8px 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; transition: transform .12s, border-color .15s, background .15s; text-align: center; }
+.pm-card:hover { transform: translateY(-2px); border-color: #74d9f7; }
+.pm-card.sel { border-color: #ffd43b; background: rgba(255,212,59,.18); }
+.pm-card img { width: 58px; height: 58px; object-fit: contain; }
+.pm-card b { font-size: 11.5px; color: #fff; line-height: 1.15; }
+.pm-card small { font-size: 10px; color: #b8c2d8; }
+.pm-foot { display: flex; justify-content: center; }
+.pm-foot .btn.huge { min-width: 280px; font-size: 18px; padding: 11px 22px; }
+@media (max-width: 720px) {
+  .pm-body { grid-template-columns: 180px 1fr; gap: 8px; }
+  .pm-img { width: 76px; height: 76px; }
+  .pm-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); max-height: 220px; }
+  .pm-card img { width: 44px; height: 44px; }
+}

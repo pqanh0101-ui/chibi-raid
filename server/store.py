@@ -65,6 +65,9 @@ class Store:
                 acc["gold"] = acc.get("gold", 0) + H.HERO_RANKS[8]["dup_gold"]
             got.append("gift_ur_v1")
             changed = True
+        if acc.get("unlock", 1) < 10:
+            acc["unlock"] = 10
+            changed = True
         return changed
 
     # ---------- persistence ----------
@@ -88,7 +91,7 @@ class Store:
         if acc is None:
             acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
                        inv=[], eq={k: None for k in C.GEAR_SLOTS}, pity=0, heroPity=0, heroes={},
-                       best=0, matches=0, nextUid=1, unlock=1)
+                       best=0, matches=0, nextUid=1, unlock=10)
             self._apply_gifts(acc)
             self.accounts[key] = acc
             self.mark()
@@ -100,7 +103,7 @@ class Store:
 
     @staticmethod
     def profile(acc):
-        acc.setdefault("unlock", 1)
+        acc.setdefault("unlock", 10)
         acc.setdefault("heroes", {})
         acc.setdefault("heroPity", 0)
         acc.setdefault("pets", [])
@@ -371,7 +374,7 @@ class Store:
             wg, wt = (r.get("chestGold", 0), r.get("chestTickets", 0)) if win else (0, 0)
             unlocked = None
             if win:
-                acc.setdefault("unlock", 1)
+                acc.setdefault("unlock", 10)
                 if not C.BOSSES[level].get("special") and level + 2 > acc["unlock"] and level + 2 <= len(C.BOSSES) and not C.BOSSES[level + 1].get("special"):
                     acc["unlock"] = level + 2
                     unlocked = level + 2
