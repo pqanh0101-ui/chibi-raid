@@ -336,6 +336,8 @@ class Store:
         acc.setdefault("heroPity", 0)
         acc.setdefault("pets", [])
         acc.setdefault("petStars", {pid: 1 for pid in acc.get("pets", [])})
+        acc.setdefault("petEnh", {})
+        acc.setdefault("petCrystal", 0)
         acc.setdefault("pet", None)
         acc.setdefault("talents", {})
         acc.setdefault("qstats", {"kills": 0, "bosses": 0, "pulls": 0, "bestLvl": 1})
@@ -346,7 +348,7 @@ class Store:
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
         return {k: acc[k] for k in ("user", "name", "nickSet", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
-                                    "pets", "petStars", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
+                                    "pets", "petStars", "petEnh", "petCrystal", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
                                     "forgeHits", "frenzyLeft")}
 
     @staticmethod
@@ -364,11 +366,13 @@ class Store:
         tl = acc.get("talents") or {}
         for k, td in C.TALENTS.items():
             s[k] = s.get(k, 0.0) + tl.get(k, 0) * td["val"]
-        # Pet passive bonuses (scaled by Pet Stars 1★ -> 5★!)
+        # Pet passive bonuses (scaled by Pet Stars 1★..5★ AND Enhancement +0..+20!)
         pet = C.PETS.get(acc.get("pet"))
         if pet:
-            stars = (acc.get("petStars") or {}).get(acc.get("pet"), 1)
-            sm = [1.0, 1.35, 1.75, 2.25, 3.0][max(0, min(4, stars - 1))]
+            pid = acc.get("pet")
+            stars = (acc.get("petStars") or {}).get(pid, 1)
+            enh = (acc.get("petEnh") or {}).get(pid, 0)
+            sm = [1.0, 1.35, 1.75, 2.25, 3.0][max(0, min(4, stars - 1))] * (1 + 0.12 * enh)
             if pet["kind"] == "gold":
                 s["gold"] += round(25 * sm)
             elif pet["kind"] == "homing":
@@ -532,6 +536,63 @@ class Store:
             self.mark()
             return f"Đã {'trang bị' if acc['pet'] == pid else 'cất'} {pd['name']}!", None
         return None, "🐾 Pet không bán bằng vàng — hãy đánh Phó Bản (Ải Boss) để săn rơi Pet 1★ → 5★!"
+
+    def enhance_pet(self, acc, pid):
+        pd = C.PETS.get(pid)
+        if not pd or pid not in (acc.get("pets") or []):
+            return None, "Bạn chưa sở hữu thú cưng này!"
+        pe = acc.setdefault("petEnh", {})
+        cur = pe.get(pid, 0)
+        if cur >= 20:
+            return None, f"{pd['name']} đã đạt cường hóa tối đa +20!"
+        cost = 3 + cur * 2
+        if acc.get("petCrystal", 0) < cost:
+            return None, f"Cần {cost} 💎 Tinh Thể Cường Hóa (đánh ải Boss hoặc mua tại 🏪 Cửa Hàng)!"
+        acc["petCrystal"] -= cost
+        pe[pid] = cur + 1
+        self.mark()
+        return f"✨ Cường hóa thành công {pd['name']} lên +{cur + 1} (+{(cur + 1) * 12}% sức mạnh Pet)!", None
+
+    def shop_buy(self, acc, item_id):
+        if item_id == "crystal_1":
+            cost, qty = 3000, 1
+            if acc["gold"] < cost:
+                return None, f"Cần {cost:,} vàng."
+            acc["gold"] -= cost
+            acc["petCrystal"] = acc.get("petCrystal", 0) + qty
+            self.mark()
+            return f"💎 Đã mua +{qty} Tinh Thể Cường Hóa Pet!", None
+        if item_id == "crystal_10":
+            cost, qty = 27000, 10
+            if acc["gold"] < cost:
+                return None, f"Cần {cost:,} vàng."
+            acc["gold"] -= cost
+            acc["petCrystal"] = acc.get("petCrystal", 0) + qty
+            self.mark()
+            return f"💎 Đã mua +{qty} Tinh Thể Cường Hóa Pet!", None
+        if item_id == "ticket_1":
+            cost, qty = 1500, 1
+            if acc["gold"] < cost:
+                return None, f"Cần {cost:,} vàng."
+            acc["gold"] -= cost
+            acc["tickets"] += qty
+            self.mark()
+            return f"🎫 Đã mua +{qty} Vé Triệu Hồi Tướng!", None
+        if item_id == "ticket_10":
+            cost, qty = 13500, 10
+            if acc["gold"] < cost:
+                return None, f"Cần {cost:,} vàng."
+            acc["gold"] -= cost
+            acc["tickets"] += qty
+            self.mark()
+            return f"🎫 Đã mua +{qty} Vé Triệu Hồi Tướng!", None
+        if isinstance(item_id, str) and item_id.startswith("blank_"):
+            slot = item_id[6:]
+            it, err = self.buy_blank(acc, slot)
+            if err:
+                return None, err
+            return f"⚒️ Đã mua {it['name']} (vào Tiệm Rèn để đập lên +30)!", None
+        return None, "Vật phẩm không tồn tại trong cửa hàng."
 
     @staticmethod
     def _roll_pet_drop(acc, level):
@@ -796,11 +857,17 @@ class Store:
             qs["kills"] = qs.get("kills", 0) + r.get("kills", 0)
             qs["bestLvl"] = max(qs.get("bestLvl", 1), r.get("lvl", 1))
             pet_drop = None
+            crystals = 0
             if win:
                 qs["bosses"] = qs.get("bosses", 0) + 1
                 pet_drop = self._roll_pet_drop(acc, level)
+                tier = C.BOSSES[level].get("tier", "normal") if 0 <= level < len(C.BOSSES) else "normal"
+                stage = C.BOSSES[level].get("stage", 1) if 0 <= level < len(C.BOSSES) else 1
+                crystals = (2 + stage // 2) if tier == "normal" else ((8 + stage) if tier == "hard" else (20 + stage * 2))
+                acc["petCrystal"] = acc.get("petCrystal", 0) + crystals
             rewards[r["key"]] = dict(place=place + 1, pickedGold=gold, scoreGold=bonus, placeGold=pg, winGold=wg,
-                                     gold=total_gold, tickets=tickets, record=record, unlocked=unlocked, petDrop=pet_drop)
+                                     gold=total_gold, tickets=tickets, record=record, unlocked=unlocked,
+                                     petDrop=pet_drop, crystals=crystals)
         self.lb["lastMatch"] = [dict(name=r["name"], score=r["score"], char=r["char"]) for r in results]
         self.mark()
         return rewards

@@ -257,6 +257,16 @@ def handle(c, msg):
         c.send(dict(t="err" if err else "toast", msg=err or res))
         if not err:
             send_profile(c)
+    elif t == "enhance_pet":
+        res, err = store.enhance_pet(c.acc, msg.get("id"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
+    elif t == "shop_buy":
+        res, err = store.shop_buy(c.acc, msg.get("id"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
     elif t == "talent":
         res, err = store.upgrade_talent(c.acc, msg.get("id"))
         c.send(dict(t="err" if err else "toast", msg=err or res))

@@ -330,23 +330,54 @@ function renderPetsAndTalents() {
   const C = st.cfg, p = st.profile;
   if (!C || !p || !C.pets) return;
   const owned = new Set(p.pets || []);
-  const pstars = p.petStars || {};
+  const pstars = p.petStars || {}, penh = p.petEnh || {};
+  const crystals = p.petCrystal || 0;
+  if ($('petCrystalTxt')) $('petCrystalTxt').textContent = fmt(crystals);
+  if ($('shopCrystalTxt')) $('shopCrystalTxt').textContent = fmt(crystals);
   const starMul = [1.0, 1.35, 1.75, 2.25, 3.0];
   $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
     const has = owned.has(id), eq = p.pet === id;
     const stLv = pstars[id] || (has ? 1 : 0);
+    const enh = penh[id] || 0, eCost = 3 + enh * 2;
+    const totMul = has ? starMul[Math.min(4, stLv - 1)] * (1 + 0.12 * enh) : 1;
     const starsHtml = has
-      ? `<span style="color:#ffd43b;font-weight:900">${'★'.repeat(stLv)}${'☆'.repeat(5 - stLv)}</span> <small style="color:#00f5d4">(x${starMul[Math.min(4, stLv - 1)].toFixed(2)})</small>`
+      ? `<span style="color:#ffd43b;font-weight:900">${'★'.repeat(stLv)}${'☆'.repeat(5 - stLv)}</span> <b style="color:#ff922b">+${enh}</b> <small style="color:#00f5d4">(x${totMul.toFixed(2)})</small>`
       : '<span class="muted small">🔒 Rơi 1★–5★ từ Phó Bản</span>';
     return `<div style="padding:8px;border-radius:14px;background:${eq ? 'rgba(211,188,142,.26)' : 'rgba(14,18,32,.65)'};border:1.5px solid ${eq ? '#f6e7c1' : 'rgba(211,188,142,.28)'};text-align:center">
-      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.5)'}">
+      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:64px;height:64px;object-fit:contain;margin:0 auto 2px;display:block;filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.5)'}">
       <div style="font-weight:900;font-size:13px;color:#f6e7c1">${d.name}</div>
       <div style="margin:2px 0">${starsHtml}</div>
       <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
-      <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : '🔒 Săn Phó Bản'}</button>
+      <div style="display:flex;gap:4px">
+        <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="flex:1">${eq ? '✓ Cất' : has ? 'Mặc' : '🔒 Phó Bản'}</button>
+        ${has ? `<button class="btn tiny" data-enhpet="${id}" ${enh >= 20 || crystals < eCost ? 'disabled' : ''} style="flex:1">${enh >= 20 ? 'MAX' : `💎 +1 (${eCost})`}</button>` : ''}
+      </div>
     </div>`;
   }).join('');
   $('petGrid').querySelectorAll('[data-pet]').forEach(b => b.onclick = () => send({ t: 'pet', id: b.dataset.pet }));
+  $('petGrid').querySelectorAll('[data-enhpet]').forEach(b => b.onclick = () => send({ t: 'enhance_pet', id: b.dataset.enhpet }));
+
+  // Render Shop (Cửa Hàng Vật Phẩm)
+  if ($('shopGrid')) {
+    const SHOP_ITEMS = [
+      { id: 'crystal_1',  ic: '💎', name: 'Tinh Thể Cường Hóa ×1',  desc: 'Dùng cường hóa Pet (+12%/cấp, tối đa +20)', cost: 3000 },
+      { id: 'crystal_10', ic: '💎', name: 'Gói Tinh Thể ×10',       desc: 'Tiết kiệm 10% · Cường hóa Pet nhanh',       cost: 27000 },
+      { id: 'blank_weapon', ic: '⚔️', name: 'Phôi Vũ Khí (+0)',     desc: 'Đem vào Tiệm Rèn đập lên +30 Thần Khí',    cost: 10000 },
+      { id: 'blank_armor',  ic: '🛡️', name: 'Phôi Giáp (+0)',       desc: 'Phôi giáp thô để rèn tăng Máu tối đa',     cost: 10000 },
+      { id: 'blank_helmet', ic: '🪖', name: 'Phôi Mũ (+0)',         desc: 'Phôi mũ thô để rèn tăng Máu tối đa',       cost: 10000 },
+      { id: 'blank_boots',  ic: '🥾', name: 'Phôi Giày (+0)',       desc: 'Phôi giày thô để rèn tăng Tốc chạy',       cost: 10000 },
+      { id: 'blank_ring',   ic: '💍', name: 'Phôi Nhẫn (+0)',       desc: 'Phôi nhẫn thô để rèn tăng Chí mạng',       cost: 10000 },
+      { id: 'blank_amulet', ic: '📿', name: 'Phôi Dây Chuyền (+0)', desc: 'Phôi dây chuyền để rèn Giảm hồi chiêu',    cost: 10000 },
+      { id: 'ticket_1',   ic: '🎫', name: 'Vé Triệu Hồi ×1',        desc: 'Dùng quay Tướng tại Đài Triệu Hồi',        cost: 1500 },
+      { id: 'ticket_10',  ic: '🎫', name: 'Gói Vé Triệu Hồi ×10',   desc: 'Tiết kiệm 10% · Quay x10 chắc chắn B+',    cost: 13500 },
+    ];
+    $('shopGrid').innerHTML = SHOP_ITEMS.map(it => `
+      <div style="padding:9px;border-radius:14px;background:rgba(14,18,32,.72);border:1.5px solid rgba(255,212,59,.28);display:flex;flex-direction:column;justify-content:space-between;gap:5px">
+        <div><b style="color:#ffe066;font-size:13px">${it.ic} ${it.name}</b><div class="muted small" style="margin-top:2px">${it.desc}</div></div>
+        <button class="btn tiny gold" data-shop="${it.id}" ${p.gold < it.cost ? 'disabled' : ''} style="width:100%">Mua ${fmt(it.cost)} vàng</button>
+      </div>`).join('');
+    $('shopGrid').querySelectorAll('[data-shop]').forEach(b => b.onclick = () => send({ t: 'shop_buy', id: b.dataset.shop }));
+  }
 
   const tl = p.talents || {};
   $('talentGrid').innerHTML = Object.entries(C.talents).map(([id, d]) => {
@@ -667,7 +698,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
-  for (const t of ['gacha', 'inv', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  for (const t of ['gacha', 'inv', 'shop', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   if (b.dataset.tab === 'lb') send({ t: 'lb' });
 });
 $('codeBtn').onclick = () => {
@@ -681,9 +712,10 @@ const HUB_TITLES = {
   battle: '⚔️ Phòng Game · Chọn Boss & 5 Chế Độ Chơi',
   br:     '🎈 Ải Viễn Chinh · Đấu Trường Sinh Tồn 30 Người',
   hero:   '🏰 Điện Anh Hùng · Chọn Tướng & Màu Tóc',
-  gacha:  '🎰 Đài Triệu Hồi · Trang Bị & 56 Tướng (E → UUUR)',
-  inv:    '⚒️ Tiệm Rèn & Kho Đồ · Phân Tách Hàng Loạt',
-  pet:    '🐾 Nông Trại Thú Cưng & Bảng Thiên Phú Vĩnh Viễn',
+  gacha:  '🎰 Đài Triệu Hồi · 56 Tướng (E → UUUR)',
+  inv:    '⚒️ Tiệm Rèn (ForgeTax) & Kho Đồ',
+  shop:   '🏪 Cửa Hàng Vật Phẩm · Tinh Thể Pet & Phôi Rèn Đồ',
+  pet:    '🐾 Nông Trại Pet (1★–5★ + Cường Hóa) & Thiên Phú',
   quest:  '📜 Hội Quán Nhiệm Vụ & Nhập Giftcode',
   lb:     '🏆 Đài Vinh Quang · Bảng Xếp Hạng',
 };
@@ -707,7 +739,7 @@ function openHub(which) {
   else if (which === 'battle' && st.mode === 'br') setMode('raid');
   if (showTabs) {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === which));
-    for (const t of ['gacha', 'inv', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== which);
+    for (const t of ['gacha', 'inv', 'shop', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== which);
     if (which === 'lb') send({ t: 'lb' });
   }
   modal.classList.remove('hidden');
@@ -949,7 +981,7 @@ function showResults(m) {
   $('resBody').innerHTML = m.results.map((r, i) => `<tr class="${r.id === m.you ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)} <small class="muted">${C.characters[r.char].name}</small></td><td><b>${fmt(r.score)}</b></td><td>${r.kills}</td><td>${fmt(r.dmg)}</td><td>${fmt(r.heal)}</td><td>${r.deaths}</td></tr>`).join('');
   const w = m.reward;
   $('resReward').innerHTML = w ? `<div><i class="coin"></i> Nhặt được: ${fmt(w.pickedGold)}</div><div>Thưởng điểm: +${fmt(w.scoreGold)}</div>${w.winGold ? `<div class="rec">🎁 Rương kho báu: +${fmt(w.winGold)} vàng</div>` : ''}${w.placeGold ? `<div>Thưởng hạng: +${fmt(w.placeGold)}</div>` : ''}
-    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.petDrop ? `<div class="rec" style="color:#00f5d4">🐾 RƠI PET PHÓ BẢN: <b>${w.petDrop.name} ${'★'.repeat(w.petDrop.stars)}</b>${w.petDrop.status === 'new' ? ' (MỚI!)' : w.petDrop.status === 'dup_gold' ? ' (Đã Max 5★ → +3,000g!)' : ` → Nâng lên ${'★'.repeat(w.petDrop.newStars)}!`}</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
+    <div><b>Tổng: +${fmt(w.gold)} vàng</b></div>${w.tickets ? `<div><i class="ticket"></i> +${w.tickets} vé gacha</div>` : ''}${w.crystals ? `<div style="color:#74d9f7">💎 +${w.crystals} Tinh Thể Cường Hóa Pet</div>` : ''}${w.petDrop ? `<div class="rec" style="color:#00f5d4">🐾 RƠI PET PHÓ BẢN: <b>${w.petDrop.name} ${'★'.repeat(w.petDrop.stars)}</b>${w.petDrop.status === 'new' ? ' (MỚI!)' : w.petDrop.status === 'dup_gold' ? ' (Đã Max 5★ → +3,000g!)' : ` → Nâng lên ${'★'.repeat(w.petDrop.newStars)}!`}</div>` : ''}${w.unlocked ? `<div class="rec">🔓 Mở khóa boss cấp ${w.unlocked}: ${C.bosses[w.unlocked - 1].name}!</div>` : ''}${w.record ? '<div class="rec">🏆 Lọt top mọi thời đại!</div>' : ''}` : '';
   $('resultsOverlay').classList.remove('hidden');
 }
 function showBRResults(r) {
