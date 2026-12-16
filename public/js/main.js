@@ -35,10 +35,13 @@ function connect() {
 function send(o) { if (st.ws && st.ws.readyState === 1) st.ws.send(JSON.stringify(o)); }
 
 function tokens() { try { return JSON.parse(localStorage.getItem('cr_tokens') || '{}'); } catch { return {}; } }
+function backups() { try { return JSON.parse(localStorage.getItem('cr_backups') || '{}'); } catch { return {}; } }
 function doLogin(name, password = '', action = 'auto') {
   name = (name || '').trim();
-  const tk = tokens()[name.toLowerCase()];
-  send({ t: 'login', name, token: tk, password, action, char: Q.get('char') || st.char, hair: st.hair });
+  const key = name.toLowerCase();
+  const tk = tokens()[key];
+  const bk = backups()[key];
+  send({ t: 'login', name, token: tk, backup: bk, password, action, char: Q.get('char') || st.char, hair: st.hair });
 }
 
 function onMsg(m) {
@@ -52,6 +55,10 @@ function onMsg(m) {
       st.profile = m.profile; st.char = m.char; st.hero = m.hero || null; st.hair = m.hair;
       const tk = tokens(); tk[m.profile.name.toLowerCase()] = st.token;
       localStorage.setItem('cr_tokens', JSON.stringify(tk));
+      if (m.backup) {
+        const bk = backups(); bk[m.profile.name.toLowerCase()] = m.backup;
+        try { localStorage.setItem('cr_backups', JSON.stringify(bk)); } catch (_) {}
+      }
       localStorage.setItem('cr_name', m.profile.name);
       if (first && st.screen === 'login') showScreen('lobby');
       renderLobby();

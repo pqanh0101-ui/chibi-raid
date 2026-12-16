@@ -109,13 +109,13 @@ def lobby_info():
 
 
 def send_profile(c):
-    c.send(dict(t="profile", profile=Store.profile(c.acc), char=c.char, hero=c.hero_id, hair=c.hair))
+    c.send(dict(t="profile", profile=Store.profile(c.acc), backup=Store.sign_backup(c.acc), char=c.char, hero=c.hero_id, hair=c.hair))
 
 
 def handle(c, msg):
     t = msg.get("t")
     if t == "login":
-        acc, tok = store.login(msg.get("name"), msg.get("token"), msg.get("password"), msg.get("action") or "auto")
+        acc, tok = store.login(msg.get("name"), msg.get("token"), msg.get("password"), msg.get("action") or "auto", msg.get("backup"))
         if acc is None:
             if tok:
                 c.send(dict(t="err", msg=tok, login=1))

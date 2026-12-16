@@ -1,11 +1,14 @@
-"""Persistent accounts, gacha and leaderboard, stored as JSON in ../data/."""
+"""Persistent accounts, gacha and leaderboard, stored as JSON in ../data/ (+ optional GitHub Gist cloud sync & HMAC signed auto-restore)."""
+import base64
 import hashlib
 import hmac
 import json
 import os
 import random
 import secrets
+import threading
 import time
+import urllib.request
 
 import config as C
 import heroes as H
@@ -13,6 +16,54 @@ import heroes as H
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 ACC_FILE = os.path.join(DATA_DIR, "accounts.json")
 LB_FILE = os.path.join(DATA_DIR, "leaderboard.json")
+BACKUP_SECRET = os.environ.get("STORE_SECRET", "chibi-raid-persist-v1-2026-pqanh").encode("utf-8")
+GIST_TOKEN = os.environ.get("GIST_TOKEN", "").strip()
+GIST_ID = os.environ.get("GIST_ID", "").strip()
+
+
+def _gist_load():
+    if not (GIST_TOKEN and GIST_ID):
+        return None, None
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/gists/{GIST_ID}",
+            headers={"Authorization": f"token {GIST_TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "chibi-raid"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        files = data.get("files") or {}
+        accs = json.loads(files["accounts.json"]["content"]) if "accounts.json" in files else None
+        lb = json.loads(files["leaderboard.json"]["content"]) if "leaderboard.json" in files else None
+        return accs, lb
+    except Exception:
+        return None, None
+
+
+def _gist_save(accounts, lb):
+    if not (GIST_TOKEN and GIST_ID):
+        return
+    try:
+        payload = json.dumps({
+            "files": {
+                "accounts.json": {"content": json.dumps(accounts, ensure_ascii=False)},
+                "leaderboard.json": {"content": json.dumps(lb, ensure_ascii=False)},
+            }
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.github.com/gists/{GIST_ID}",
+            data=payload,
+            method="PATCH",
+            headers={
+                "Authorization": f"token {GIST_TOKEN}",
+                "Accept": "application/vnd.github+json",
+                "Content-Type": "application/json",
+                "User-Agent": "chibi-raid",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+    except Exception:
+        pass
 
 
 def _load(path, default):
@@ -36,13 +87,46 @@ GIFTS = []
 
 class Store:
     def __init__(self):
-        self.accounts = _load(ACC_FILE, {})
-        self.lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
+        cloud_acc, cloud_lb = _gist_load()
+        local_acc = _load(ACC_FILE, {})
+        local_lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
+        self.accounts = cloud_acc if isinstance(cloud_acc, dict) and len(cloud_acc) >= len(local_acc) else local_acc
+        self.lb = cloud_lb if isinstance(cloud_lb, dict) and cloud_lb.get("allTime") else local_lb
         self.dirty = False
+        self._last_cloud_sync = 0.0
         for acc in self.accounts.values():
             if self._apply_gifts(acc):
                 self.dirty = True
         self.flush()
+
+    @staticmethod
+    def sign_backup(acc):
+        """Create a tamper-proof HMAC-signed backup string for auto-restoring after Render restarts."""
+        raw = json.dumps(acc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        sig = hmac.new(BACKUP_SECRET, raw, hashlib.sha256).hexdigest()[:24]
+        return sig + "." + base64.b64encode(raw).decode("ascii")
+
+    def restore_backup(self, blob):
+        if not isinstance(blob, str) or "." not in blob:
+            return None
+        try:
+            sig, b64 = blob.split(".", 1)
+            raw = base64.b64decode(b64.encode("ascii"))
+            expect = hmac.new(BACKUP_SECRET, raw, hashlib.sha256).hexdigest()[:24]
+            if not hmac.compare_digest(sig, expect):
+                return None
+            acc = json.loads(raw.decode("utf-8"))
+            if not isinstance(acc, dict) or not acc.get("name"):
+                return None
+            key = acc["name"].strip().lower()
+            if key not in self.accounts:
+                self._apply_gifts(acc)
+                self.accounts[key] = acc
+                self.mark()
+                return acc
+            return self.accounts[key]
+        except Exception:
+            return None
 
     @staticmethod
     def _apply_gifts(acc):
@@ -95,19 +179,27 @@ class Store:
             _save(ACC_FILE, self.accounts)
             _save(LB_FILE, self.lb)
             self.dirty = False
+            if GIST_TOKEN and GIST_ID and time.time() - self._last_cloud_sync >= 10:
+                self._last_cloud_sync = time.time()
+                snap_acc = json.loads(json.dumps(self.accounts, ensure_ascii=False))
+                snap_lb = json.loads(json.dumps(self.lb, ensure_ascii=False))
+                threading.Thread(target=_gist_save, args=(snap_acc, snap_lb), daemon=True).start()
 
     # ---------- accounts ----------
     @staticmethod
     def _hash_pw(password, salt):
         return hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 100000).hex()
 
-    def login(self, name, token=None, password=None, action="auto"):
+    def login(self, name, token=None, password=None, action="auto", backup=None):
         """Returns (account, token) or (None, error message).
         action: 'register' | 'login' | 'auto' (session token reconnect)."""
         name = " ".join(str(name or "").split())[:16]
         if len(name) < 2:
             return None, "Tên tài khoản phải có ít nhất 2 ký tự."
         key = name.lower()
+        if key not in self.accounts and backup:
+            # Auto-restore verified account backup if Render container restarted!
+            self.restore_backup(backup)
         acc = self.accounts.get(key)
         pw = str(password or "")
 
