@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=67">
+<link rel="stylesheet" href="style.css?v=69">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -239,7 +239,11 @@
               <div id="forgeLog" class="forge-log hidden"></div>
               <div class="ft-anvil-wrap" id="ftAnvilWrap">
                 <div class="ft-weapon-slot" id="ftWeaponSlot">
-                  <img id="ftItemImg" class="ft-item-img hidden" src="" alt="Gear">
+                  <button type="button" id="ftAddSlot" class="ft-add-slot" title="Nhấn để chọn phôi / trang bị đặt lên đe">
+                    <span class="ft-plus">+</span>
+                    <small>Chọn phôi rèn</small>
+                  </button>
+                  <img id="ftItemImg" class="ft-item-img hidden" src="" alt="Gear" title="Nhấn để đổi trang bị khác">
                 </div>
                 <div id="ftSparks" class="ft-sparks" aria-hidden="true"></div>
                 <div class="ft-anvil-iron"></div>
@@ -530,6 +534,16 @@
   </div>
 </div>
 
+<div id="forgePickModal" class="overlay hidden" style="z-index:26">
+  <div class="ft-pick-modal">
+    <div class="ft-pick-head">
+      <h3>⚒️ Chọn Phôi / Trang Bị Để Rèn</h3>
+      <button id="forgePickClose" class="btn tiny">✕ Đóng</button>
+    </div>
+    <div id="forgeModalGrid" class="gi-grid" style="max-height:58vh"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
 <div id="rotate" class="rotate">
@@ -539,7 +553,7 @@
 </div>
 
 <script src="js/art.js?v=66"></script>
-<script src="js/main.js?v=68"></script>
+<script src="js/main.js?v=69"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

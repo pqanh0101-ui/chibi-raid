@@ -676,13 +676,14 @@ function renderForge() {
   }
 
   // Board Header + High-Detail 3D Gear Sprite on Anvil!
-  const sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn'), imgEl = $('ftItemImg');
+  const sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn'), imgEl = $('ftItemImg'), addSlot = $('ftAddSlot');
   if (!it) {
     $('ftName').textContent = 'Chưa đặt trang bị';
-    $('ftSub').textContent = 'Mua 1 Phôi (10,000 G) hoặc chọn đồ trong kho bên dưới để đặt lên Đe!';
+    $('ftSub').textContent = 'Nhấn vào ô [ + ] trên đe hoặc chọn đồ trong kho để rèn!';
     $('ftLv').textContent = '+0';
     $('ftTax').textContent = '—';
     if (imgEl) imgEl.classList.add('hidden');
+    if (addSlot) addSlot.classList.remove('hidden');
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
@@ -694,6 +695,7 @@ function renderForge() {
     $('ftSub').innerHTML = `<b>${skinNames[skinTier]}</b> · ${itemStatText(it)}`;
     $('ftLv').textContent = `+${lv}`;
     $('ftTax').textContent = frenzy > 0 ? '0 G (🌈 MIỄN PHÍ)' : `${fmt(tax)} G`;
+    if (addSlot) addSlot.classList.add('hidden');
     if (imgEl) {
       imgEl.src = `assets/forge/${it.slot}_${skinTier}.png?v=55`;
       imgEl.classList.remove('hidden');
@@ -739,6 +741,41 @@ document.querySelectorAll('[data-shopcat]').forEach(b => b.onclick = () => {
   renderPetsAndTalents();
 });
 document.querySelectorAll('[data-blank]').forEach(b => b.onclick = () => send({ t: 'buy_blank', slot: b.dataset.blank }));
+function openForgePicker() {
+  const p = st.profile, C = st.cfg, modal = $('forgePickModal'), grid = $('forgeModalGrid');
+  if (!p || !C || !modal || !grid) return;
+  const sorted = [...p.inv].sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.r - a.r || b.uid - a.uid);
+  const eq = new Set(Object.values(p.eq));
+  if (!sorted.length) {
+    grid.innerHTML = '<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px">Kho đồ đang trống! Hãy mua Phôi Thô (10,000 G) ở Tiệm Rèn hoặc Cửa Hàng.</div>';
+  } else {
+    grid.innerHTML = sorted.map(it => {
+      const lv = it.lv || 0, tier = Math.min(5, Math.floor(lv / 5)), isEq = eq.has(it.uid);
+      const hits = it.forgeHits || 0, fr = it.frenzyLeft || 0;
+      const wardBadge = fr > 0 ? `🌈${fr}/7` : `${hits}/10`;
+      return `<div class="gi-card r${tier}${st.forgeUid === it.uid ? ' sel' : ''}" data-fpick="${it.uid}">
+        <div class="gi-card-top">
+          <span class="gi-lv">+${lv}</span>
+          ${isEq ? '<span class="gi-eq">✓ Mặc</span>' : ''}
+          <img class="gi-card-img" src="assets/forge/${it.slot}_${tier}.png?v=55" alt="${it.name}">
+          <div class="gi-card-name">${it.name}</div>
+        </div>
+        <div class="gi-card-foot">${itemStatText(it)} · 🛡️${wardBadge}</div>
+      </div>`;
+    }).join('');
+    grid.querySelectorAll('[data-fpick]').forEach(el => el.onclick = () => {
+      st.forgeUid = +el.dataset.fpick;
+      modal.classList.add('hidden');
+      renderForge();
+    });
+  }
+  modal.classList.remove('hidden');
+}
+if ($('ftAddSlot')) $('ftAddSlot').onclick = openForgePicker;
+if ($('ftItemImg')) $('ftItemImg').onclick = openForgePicker;
+if ($('forgePickClose')) $('forgePickClose').onclick = () => $('forgePickModal').classList.add('hidden');
+if ($('forgePickModal')) $('forgePickModal').onclick = e => { if (e.target === $('forgePickModal')) $('forgePickModal').classList.add('hidden'); };
+
 if ($('forgeStrikeBtn')) $('forgeStrikeBtn').onclick = () => { if (st.forgeUid) send({ t: 'forge_strike', uid: st.forgeUid }); };
 if ($('ftHammer')) $('ftHammer').onclick = () => { if (st.forgeUid && $('forgeStrikeBtn') && !$('forgeStrikeBtn').disabled) send({ t: 'forge_strike', uid: st.forgeUid }); };
 function getSalvageTargets() {
