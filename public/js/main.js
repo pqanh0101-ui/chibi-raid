@@ -86,7 +86,10 @@ function onMsg(m) {
     case 'gacha_hero': showHeroGacha(m.pulls); break;
     case 'blank_ok':
       st.forgeUid = m.item.uid;
-      renderForge();
+      // Animate hammer swing!
+  const hm = $('ftHammer');
+  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+  renderForge();
       toast(`⚒️ Đã mua ${m.item.name} — đặt lên Đe Rèn sẵn sàng!`);
       break;
     case 'forge_res':
@@ -502,6 +505,9 @@ function renderInventory() {
   const it = p.inv.find(i => i.uid === st.selItem);
   const det = $('invDetail');
   updateSalvageBtn();
+  // Animate hammer swing!
+  const hm = $('ftHammer');
+  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
   renderForge();
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
@@ -513,7 +519,10 @@ function renderInventory() {
   $('toForgeBtn').onclick = () => {
     st.forgeUid = it.uid;
     document.querySelector('[data-invtab="forge"]').click();
-    renderForge();
+    // Animate hammer swing!
+  const hm = $('ftHammer');
+  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
+  renderForge();
   };
   if (!isEq) $('salBtn').onclick = () => { send({ t: 'salvage', uids: [it.uid] }); st.selItem = null; };
   updateSalvageBtn();
@@ -561,6 +570,9 @@ function showForgeResult(res) {
       toast('🌈 ĐỦ 10 PHÁT! BÙA BẢO HỘ CẦU VỒNG KÍCH HOẠT — TỰ ĐẬP 7 PHÁT LIÊN TỤC KHÔNG VỠ!');
     }
   }
+  // Animate hammer swing!
+  const hm = $('ftHammer');
+  if (hm) { hm.classList.remove('swing'); void hm.offsetWidth; hm.classList.add('swing'); setTimeout(() => hm.classList.remove('swing'), 150); }
   renderForge();
   // Auto-hammer during 7-hit Rainbow Protection Frenzy!
   if (frenzyTimer) { clearTimeout(frenzyTimer); frenzyTimer = null; }
@@ -577,59 +589,60 @@ function showForgeResult(res) {
 
 function renderForge() {
   const p = st.profile, C = st.cfg;
-  if (!p || !C || !$('forgeBagPills')) return;
+  if (!p || !C || !$('ftCols')) return;
   const it = p.inv.find(i => i.uid === st.forgeUid) || null;
   const lv = it ? (it.lv || 0) : 0;
   const hits = p.forgeHits || 0, frenzy = p.frenzyLeft || 0;
 
-  // Live 5-Outcome Probabilities + Proportional Segmented Bar
+  // 10-pip Rainbow Protection Gauge (exact ForgeTax style!)
+  const anvil = $('forgeAnvilBox');
+  if (anvil) anvil.classList.toggle('rainbow', frenzy > 0);
+  $('ftHitsTxt').textContent = frenzy > 0 ? `🌈 BẢO HỘ: ${frenzy}/7` : `${hits} / 10`;
+  $('ftPips').innerHTML = Array.from({ length: 10 }, (_, i) => `<span class="ft-pip${(frenzy > 0 || i < hits) ? ' on' : ''}"></span>`).join('');
+
+  // 5-Column ForgeTax Odds Board + Bottom Edge Bar
   const od = calcForgeOdds(lv);
   const shPct = frenzy > 0 ? 0 : od.shatter;
   const kpPct = frenzy > 0 ? (od.keep + od.shatter) : od.keep;
+  const cols = [
+    { lbl: 'GÃY / VỠ',   pct: shPct,     col: '#ff5c5c' },
+    { lbl: 'HƯ TỔN',     pct: od.damage, col: '#ffb84d' },
+    { lbl: 'KHÔNG ĐỔI',  pct: kpPct,     col: '#e9ecef' },
+    { lbl: 'THÀNH CÔNG', pct: od.success,col: '#74d9f7' },
+    { lbl: 'XUẤT SẮC',   pct: od.great,  col: '#ff79c6' },
+  ];
+  $('ftCols').innerHTML = cols.map(c => `
+    <div class="ft-col">
+      <div class="ft-col-bar" style="background:${c.col}"></div>
+      <div class="ft-col-lbl" style="color:${c.col}">${c.lbl}</div>
+      <div class="ft-col-pct">${c.pct.toFixed(1)}%</div>
+    </div>`).join('');
   if ($('forgeOddsBar')) {
-    $('forgeOddsBar').innerHTML =
-      `<div style="width:${od.great}%;background:#ff922b" title="Xuất sắc"></div>` +
-      `<div style="width:${od.success}%;background:#51cf66" title="Thành công"></div>` +
-      `<div style="width:${kpPct}%;background:#868e96" title="Giữ nguyên"></div>` +
-      `<div style="width:${od.damage}%;background:#fcc419" title="Hư tổn"></div>` +
-      `<div style="width:${shPct}%;background:#ff2d55" title="Vỡ đồ"></div>`;
+    $('forgeOddsBar').innerHTML = cols.map(c => `<div style="width:${c.pct}%;background:${c.col}"></div>`).join('');
   }
-  $('forgeBagPills').innerHTML =
-    `<span class="fb-pill flare">🔥 Xuất sắc +2~3: <b>${od.great}%</b></span>` +
-    `<span class="fb-pill spark">✨ Thành công +1: <b>${od.success}%</b></span>` +
-    `<span class="fb-pill dull">⚪ Giữ: <b>${kpPct}%</b></span>` +
-    `<span class="fb-pill dent">🔻 Hư tổn -1: <b>${od.damage}%</b></span>` +
-    `<span class="fb-pill crack">💥 Vỡ: <b>${frenzy > 0 ? '0% 🌈' : shPct + '%'}</b></span>`;
 
-  // Rainbow Protection Gauge (0..10 hits -> 7 auto safe hits!)
-  const anvil = $('forgeAnvilBox');
-  if (anvil) anvil.classList.toggle('rainbow', frenzy > 0);
-  const pct = frenzy > 0 ? (frenzy / 7) * 100 : (hits / 10) * 100;
-  $('forgeEmberFill').style.width = pct + '%';
-  $('forgeEmberFill').style.background = frenzy > 0
-    ? 'linear-gradient(90deg,#ff2d55,#ff922b,#ffe066,#51cf66,#3bc9db,#4dabf7,#cc5de8)'
-    : 'linear-gradient(90deg,#ff6b00,#ffd43b)';
-  $('forgeEmberTxt').textContent = frenzy > 0
-    ? `🌈 BÙA BẢO HỘ 7 SẮC: TỰ ĐẬP KHÔNG VỠ (Còn ${frenzy}/7 phát!)`
-    : `🌈 Tích lũy Bùa Bảo Hộ: ${hits}/10 phát (đủ 10 → tự đập 7 phát không vỡ!)`;
-
-  const view = $('forgeItemView'), sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn');
+  // Board Header + Item on Anvil
+  const sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn'), cv = $('ftItemCv');
   if (!it) {
-    view.innerHTML = '<div class="muted small">Mua 1 Phôi Thô (10,000g) ở trên hoặc bấm vào món đồ bên dưới để đặt lên Đe Rèn!</div>';
+    $('ftName').textContent = 'Chưa đặt trang bị';
+    $('ftSub').textContent = 'Mua 1 Phôi (10,000 G) hoặc chọn đồ trong kho bên dưới để đặt lên Đe!';
+    $('ftLv').textContent = '+0';
+    $('ftTax').textContent = '—';
+    if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
     const tax = frenzy > 0 ? 0 : (500 + lv * 350);
     const skinTier = Math.min(5, Math.floor(lv / 5));
-    const skinNames = ['Phôi Thô (+0..+4)', 'Tôi Luyện (+5..+9)', 'Tinh Rèn (+10..+14)', 'Đại Sư (+15..+19)', 'Thần Thoại (+20..+24)', 'Thần Khí Tối Thượng (+25..+30)'];
-    const risk = frenzy > 0
-      ? '<span style="color:#00f5d4;font-weight:900">🌈 ĐANG PHÁT SÁNG 7 SẮC CẦU VỒNG — TỰ GÕ 7 PHÁT KHÔNG VỠ!</span>'
-      : od.shatter === 0 ? '<span style="color:#8ce99a">✅ Cấp thấp (+0..+2): 0% Vỡ đồ — tỷ lệ thành công cực cao!</span>'
-      : `<span style="color:${od.shatter >= 25 ? '#ff4d6d' : '#ffd43b'}">⚠️ Nguy cơ Vỡ mất phôi: <b>${od.shatter}%</b> · Hư tổn (-1): <b>${od.damage}%</b></span>`;
-    view.innerHTML = `<div class="forge-pedestal"><canvas width="128" height="128"></canvas><span class="forge-lv-chip">+${lv}</span></div><div><b style="color:${skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color};font-size:16px">${it.name}</b> <small style="color:#d0ebff">(${skinNames[skinTier]})</small><br>${itemStatText(it)}<br>${risk}</div>`;
-    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 128, 0.2, lv);
+    const skinNames = ['Phôi Thô', 'Tôi Luyện', 'Tinh Rèn', 'Đại Sư', 'Thần Thoại', 'Thần Khí Tối Thượng'];
+    $('ftName').textContent = it.name;
+    $('ftName').style.color = skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color;
+    $('ftSub').innerHTML = `<b>${skinNames[skinTier]}</b> · ${itemStatText(it)}`;
+    $('ftLv').textContent = `+${lv}`;
+    $('ftTax').textContent = frenzy > 0 ? '0 G (🌈 MIỄN PHÍ)' : `${fmt(tax)} G`;
+    if (cv) ART.drawItemIcon(cv.getContext('2d'), it.slot, it.r, 128, 0.2, lv);
     sBtn.disabled = lv >= 30 || frenzy > 0;
-    sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : frenzy > 0 ? `🌈 ĐANG TỰ ĐẬP (${frenzy} phát)...` : `🔨 ĐẬP BÚA (Thuế: ${fmt(tax)}g)`;
+    sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : frenzy > 0 ? `🌈 TỰ ĐẬP KHÔNG VỠ (${frenzy}/7)...` : `🔨 ĐẬP BÚA (${fmt(tax)} G)`;
     const isEq = p.eq[it.slot] === it.uid;
     eBtn.disabled = false;
     eBtn.textContent = isEq ? '✓ Đang mặc' : '✅ Mặc';

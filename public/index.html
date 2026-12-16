@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=54">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -183,33 +183,49 @@
           <button class="subtab" data-invtab="bag">🎒 Kho Đồ &amp; Mặc</button>
         </div>
         <div id="forgePanel">
-          <div id="forgeAnvilBox" class="forge-anvil">
-            <div class="forge-stage-top">
-              <span class="forge-badge">⚒️ LÒ RÈN THẦN KHÍ (+30)</span>
-              <button class="btn tiny" id="forgeEquipBtn" disabled>✅ Mặc đồ</button>
+          <div id="forgeAnvilBox" class="ft-room">
+            <div class="ft-board">
+              <div class="ft-board-top">
+                <div class="ft-left">
+                  <div id="ftName" class="ft-name">Chọn Phôi / Trang Bị</div>
+                  <div id="ftSub" class="ft-sub">Mua phôi (10,000 G) hoặc chọn đồ trong kho bên dưới</div>
+                </div>
+                <div class="ft-right">
+                  <div id="ftLv" class="ft-lv">+0</div>
+                  <div id="ftTax" class="ft-val">500 G</div>
+                  <div id="ftHitsTxt" class="ft-hits-txt">0 / 10</div>
+                  <div id="ftPips" class="ft-pips"></div>
+                </div>
+              </div>
+              <div id="ftCols" class="ft-cols"></div>
+              <div id="forgeOddsBar" class="ft-bottom-bar"></div>
             </div>
-            <div id="forgeItemView" class="forge-item-view muted">Chọn 1 phôi/trang bị bên dưới hoặc mua phôi mới (10,000g) để đặt lên Đe Rèn!</div>
-            <div id="forgeLog" class="forge-log hidden"></div>
-            <div class="forge-ember-row">
-              <div class="forge-ember-bar"><div id="forgeEmberFill" style="width:0%"></div><span id="forgeEmberTxt">🌈 Tích lũy Bùa Bảo Hộ: 0/10 phát</span></div>
+            <div class="ft-anvil-stage">
+              <div id="forgeLog" class="forge-log hidden"></div>
+              <div class="ft-anvil-wrap">
+                <div class="ft-weapon-slot" id="ftWeaponSlot">
+                  <canvas id="ftItemCv" width="128" height="128"></canvas>
+                </div>
+                <div class="ft-anvil-iron"></div>
+                <div id="ftHammer" class="ft-hammer" title="Bấm ĐẬP BÚA">🔨</div>
+              </div>
             </div>
-            <div class="forge-odds-wrap">
-              <div id="forgeOddsBar" class="forge-odds-bar"></div>
-              <div id="forgeBagPills" class="forge-bag-pills"></div>
+            <div class="ft-actions">
+              <button class="btn huge forge-hammer-btn" id="forgeStrikeBtn" disabled>🔨 ĐẬP BÚA</button>
+              <button class="btn tiny" id="forgeEquipBtn" disabled>✅ Mặc</button>
             </div>
-            <button class="btn huge forge-hammer-btn" id="forgeStrikeBtn" disabled>🔨 ĐẬP BÚA</button>
           </div>
-          <div class="forge-section-title">🔥 Mua Phôi Thô (+0 · 10,000 vàng / phôi):</div>
+          <div class="forge-section-title">🔥 Mua Phôi Thô (+0 · 10,000 G / phôi):</div>
           <div class="forge-blanks" id="forgeBlanks">
-            <button class="forge-blank-card" data-blank="weapon"><span>⚔️</span><b>Vũ Khí</b><small>10,000g</small></button>
-            <button class="forge-blank-card" data-blank="armor"><span>🛡️</span><b>Giáp</b><small>10,000g</small></button>
-            <button class="forge-blank-card" data-blank="helmet"><span>🪖</span><b>Mũ</b><small>10,000g</small></button>
-            <button class="forge-blank-card" data-blank="boots"><span>🥾</span><b>Giày</b><small>10,000g</small></button>
-            <button class="forge-blank-card" data-blank="ring"><span>💍</span><b>Nhẫn</b><small>10,000g</small></button>
-            <button class="forge-blank-card" data-blank="amulet"><span>📿</span><b>Dây Chuyền</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="weapon"><span>⚔️</span><b>Vũ Khí</b><small>10,000 G</small></button>
+            <button class="forge-blank-card" data-blank="armor"><span>🛡️</span><b>Giáp</b><small>10,000 G</small></button>
+            <button class="forge-blank-card" data-blank="helmet"><span>🪖</span><b>Mũ</b><small>10,000 G</small></button>
+            <button class="forge-blank-card" data-blank="boots"><span>🥾</span><b>Giày</b><small>10,000 G</small></button>
+            <button class="forge-blank-card" data-blank="ring"><span>💍</span><b>Nhẫn</b><small>10,000 G</small></button>
+            <button class="forge-blank-card" data-blank="amulet"><span>📿</span><b>Dây Chuyền</b><small>10,000 G</small></button>
           </div>
           <div class="forge-section-title">🎒 Chọn trang bị trong kho đặt lên Đe Rèn:</div>
-          <div id="forgePickGrid" class="inv-grid" style="max-height:140px"></div>
+          <div id="forgePickGrid" class="inv-grid" style="max-height:135px"></div>
         </div>
         <div id="bagPanel" class="hidden">
           <div class="inv-tools">
@@ -428,7 +444,7 @@
 </div>
 
 <script src="js/art.js?v=46"></script>
-<script src="js/main.js?v=53"></script>
+<script src="js/main.js?v=54"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>
