@@ -23,8 +23,8 @@ button { font-family: inherit; }
 #login { display: flex; align-items: center; justify-content: center; }
 .login-box { background: rgba(20, 24, 42, 0.82); backdrop-filter: blur(18px); border: 1.5px solid rgba(211, 188, 142, 0.55); padding: 26px 40px 30px; border-radius: 26px; text-align: center; box-shadow: 0 24px 80px rgba(8, 10, 22, 0.65), inset 0 0 0 1px rgba(255, 245, 220, 0.1); width: min(600px, 94vw); }
 #loginArt { width: 100%; max-width: 520px; }
-#nameInput { width: 100%; font-size: 20px; padding: 14px 18px; border-radius: 999px; border: 1.5px solid rgba(211, 188, 142, 0.55); background: rgba(14, 18, 32, 0.72); outline: none; text-align: center; font-weight: 800; color: #f6e7c1; margin-bottom: 14px; }
-#nameInput:focus { border-color: #f6e7c1; box-shadow: 0 0 16px rgba(211, 188, 142, 0.35); }
+#nameInput, #passInput, #pass2Input { width: 100%; font-size: 20px; padding: 14px 18px; border-radius: 999px; border: 1.5px solid rgba(211, 188, 142, 0.55); background: rgba(14, 18, 32, 0.72); outline: none; text-align: center; font-weight: 800; color: #f6e7c1; margin-bottom: 12px; display: block; }
+#nameInput:focus, #passInput:focus, #pass2Input:focus { border-color: #f6e7c1; box-shadow: 0 0 16px rgba(211, 188, 142, 0.35); }
 
 /* ---------- Genshin ivory & gold buttons ---------- */
 .btn { border: 1.5px solid rgba(211, 188, 142, 0.65); cursor: pointer; font-weight: 900; color: #2b2738; background: linear-gradient(180deg, #f5efe0, #e1d3b5); padding: 9px 16px; border-radius: 999px; box-shadow: 0 4px 14px rgba(10, 12, 24, 0.35); transition: transform .1s, filter .12s, box-shadow .12s; font-size: 14px; display: inline-flex; flex-direction: column; align-items: center; }
