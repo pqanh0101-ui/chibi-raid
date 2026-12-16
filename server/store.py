@@ -352,10 +352,10 @@ class Store:
         top_hero_name = "Kiếm Sĩ"
         top_hero_rank = ""
         for hid, stars in heroes.items():
-            hd = H.HEROES.get(hid)
+            hd = H.GACHA_HEROES.get(hid)
             if not hd:
                 continue
-            ri = hd.get("rank", 0)
+            ri = hd.get("rankIdx", 0)
             st = max(1, int(stars or 1))
             p = int(RANK_PWR[min(ri, len(RANK_PWR) - 1)] * (1.0 + (st - 1) * 0.35)) + 150
             hero_pwr += p
