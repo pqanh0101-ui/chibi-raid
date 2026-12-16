@@ -438,15 +438,12 @@ function renderBossSel() {
       const el = document.createElement('button');
       el.className = 'boss-btn';
       el.dataset.tier = b.tier || 'normal';
-      el.innerHTML = `<canvas width="128" height="128"></canvas><b>${b.name}</b><small style="color:${b.color}">${b.diff}</small>`;
+      el.innerHTML = `<img class="boss-thumb" src="assets/bosses/${b.key}.png?v=63" alt="${b.name}" loading="lazy"><b>${b.name}</b><small style="color:${b.color}">${b.diff}</small>`;
       el.onclick = () => {
         if (i + 1 > (st.profile.unlock || 10)) return toast(`Hạ ${C.bosses[i - 1].name} để mở khóa ải này!`);
         if (st.lobby && st.lobby.ph !== 'idle') return;
         st.bossLv = i + 1; localStorage.setItem('cr_boss', i + 1); renderBossSel(); updateMatchState();
       };
-      const ctx = el.querySelector('canvas').getContext('2d');
-      ctx.translate(64, 74); ctx.scale(0.46, 0.46);
-      ART.drawBoss(ctx, 0, 0, 0.5, 0, 0, 'move', b.key);
       box.appendChild(el);
     });
   }
@@ -1611,10 +1608,17 @@ const G = (() => {
     } else if (k === 8) { // high-velocity golden plasma tracer
       ctx.fillStyle = 'rgba(255,212,59,.45)'; ART.rr(ctx, -28, -4.5, 42, 9, 4.5); ctx.fill();
       ctx.fillStyle = '#fff'; ART.rr(ctx, -6, -2, 18, 4, 2); ctx.fill();
-    } else { // k === 3 boss void-magenta energy orb
-      drawGlow(0, 0, 20, '#e64980', 1);
-      ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 12, now * 6, now * 6 + 3.8); ctx.stroke();
+    } else { // k === 3 boss Genshin elemental astral orb
+      const bCol = (S && S.lv != null && st.cfg.bosses[S.lv]) ? st.cfg.bosses[S.lv].color : '#e64980';
+      // Trailing energy tail
+      ctx.fillStyle = bCol; ctx.globalAlpha = 0.45;
+      ctx.beginPath(); ctx.moveTo(6, -9); ctx.quadraticCurveTo(-14, -6, -34, 0); ctx.quadraticCurveTo(-14, 6, 6, 9); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      drawGlow(0, 0, 22, bCol, 0.95);
+      // Rotating arcane halo + 4-pointed star core
+      ctx.strokeStyle = '#fff3bf'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 12, now * 7, now * 7 + 4.2); ctx.stroke();
+      drawStarFlare(0, 0, 13, '#ffffff', now * 5);
     }
     ctx.restore();
   }
@@ -1826,12 +1830,16 @@ const G = (() => {
         drawMagicRune(x, y, r, 'rgba(148,216,45,.75)', -now * 1.1);
         ctx.fillStyle = 'rgba(169,227,75,.75)';
         for (let i = 0; i < 4; i++) { const a = now * 2 + i * 1.6, d = r * 0.45; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 5, 0, 7); ctx.fill(); }
-      } else if (k === 3) { // boss slime puddle (hazard!)
+      } else if (k === 3) { // boss elemental hazard pool (Genshin arcane toxic/magma seal!)
         ctx.globalAlpha = Math.min(1, tl * 1.5);
-        ctx.fillStyle = 'rgba(130,201,30,.32)'; ctx.strokeStyle = '#c0eb75'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(216,245,162,.7)';
-        for (let i = 0; i < 5; i++) { const a = now * 3 + i * 1.25, d = r * 0.5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 4 + Math.sin(now * 8 + i) * 2, 0, 7); ctx.fill(); }
+        const pg = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+        pg.addColorStop(0, 'rgba(192,235,117,.42)'); pg.addColorStop(0.65, 'rgba(81,207,102,.28)'); pg.addColorStop(1, 'rgba(43,138,62,.04)');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        drawMagicRune(x, y, r * 0.94, 'rgba(192,235,117,.75)', now * 1.4);
+        ctx.strokeStyle = '#d8f5a2'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+        ctx.fillStyle = '#e9fac8';
+        for (let i = 0; i < 6; i++) { const a = now * 2.6 + i * 1.05, d = r * (0.35 + (i % 3) * 0.18); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 3.5 + Math.sin(now * 8 + i) * 1.8, 0, 7); ctx.fill(); }
       } else if (k === 4) { // cryo blizzard
         ctx.fillStyle = 'rgba(116,217,247,.2)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
         drawMagicRune(x, y, r, '#a5f3fc', now * 1.8);
@@ -1947,22 +1955,49 @@ const G = (() => {
       }
       ctx.restore();
     }
-    // boss telegraphs (0: circle, 1: charge, 2: Demon Lord laser)
+    // boss telegraphs (Genshin-style glowing arcane magic seals & directional energy corridors!)
     for (const te of S.te) {
       const [k, x, y, r, x2, y2, w, tl, T] = te;
-      const prog = 1 - tl / T;
+      const prog = Math.max(0, Math.min(1, 1 - tl / T));
       ctx.save();
       if (k === 0) {
-        ctx.fillStyle = 'rgba(255,40,60,.16)'; ctx.strokeStyle = `rgba(255,40,60,${0.6 + Math.sin(now * 20) * 0.3})`; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,40,60,.3)'; ctx.beginPath(); ctx.arc(x, y, r * prog, 0, 7); ctx.fill();
+        // Luminous crimson-gold magic seal circle + expanding charge wave + 4-pointed star glint
+        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+        g.addColorStop(0, 'rgba(255,212,110,.08)'); g.addColorStop(0.75, 'rgba(255,45,85,.24)'); g.addColorStop(1, 'rgba(255,45,85,.04)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        drawMagicRune(x, y, r, `rgba(255,107,129,${0.65 + prog * 0.35})`, now * 2.2);
+        // Inner expanding fill + crisp ivory-gold rim
+        const ig = ctx.createRadialGradient(x, y, 2, x, y, Math.max(4, r * prog));
+        ig.addColorStop(0, 'rgba(255,236,179,.16)'); ig.addColorStop(0.75, 'rgba(255,56,96,.38)'); ig.addColorStop(1, 'rgba(255,212,110,.62)');
+        ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(x, y, r * prog, 0, 7); ctx.fill();
+        ctx.strokeStyle = prog > 0.78 ? '#fff3bf' : `rgba(255,90,115,${0.7 + Math.sin(now * 24) * 0.25})`;
+        ctx.lineWidth = prog > 0.78 ? 3.5 : 2.5;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+        drawStarFlare(x, y, 12 + prog * 14, prog > 0.78 ? '#ffe066' : '#ff6b81', now * 4);
       } else {
+        // Genshin-style elemental laser / charge corridor with marching chevrons & energy rails
         const len = Math.hypot(x2 - x, y2 - y), a = Math.atan2(y2 - y, x2 - x);
         ctx.translate(x, y); ctx.rotate(a);
-        const col = k === 2 ? '190,75,219' : '255,40,60';
-        ctx.fillStyle = `rgba(${col},.16)`; ctx.fillRect(0, -w / 2, len, w);
-        ctx.fillStyle = `rgba(${col},.35)`; ctx.fillRect(0, -w / 2, len * prog, w);
-        ctx.strokeStyle = `rgba(${col},.9)`; ctx.lineWidth = 2.5; ctx.strokeRect(0, -w / 2, len, w);
+        const rgb = k === 2 ? '190,75,219' : '255,56,96';
+        const hiCol = k === 2 ? '#f3d9fa' : '#ffe3e3';
+        const coreCol = k === 2 ? '#da77f2' : '#ff6b81';
+        ctx.fillStyle = `rgba(${rgb},.16)`; ctx.fillRect(0, -w / 2, len, w);
+        // Progress surge beam
+        const pg = ctx.createLinearGradient(0, -w / 2, 0, w / 2);
+        pg.addColorStop(0, `rgba(${rgb},.12)`); pg.addColorStop(0.5, `rgba(${rgb},.48)`); pg.addColorStop(1, `rgba(${rgb},.12)`);
+        ctx.fillStyle = pg; ctx.fillRect(0, -w / 2, len * prog, w);
+        // Glowing top & bottom rails
+        ctx.strokeStyle = coreCol; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, -w / 2); ctx.lineTo(len, -w / 2); ctx.moveTo(0, w / 2); ctx.lineTo(len, w / 2); ctx.stroke();
+        // Centerline + marching directional chevrons
+        ctx.strokeStyle = hiCol; ctx.globalAlpha = 0.65; ctx.lineWidth = 1.8;
+        const step = 64, off = (now * 240) % step;
+        for (let cx = off; cx < len - 18; cx += step) {
+          ctx.beginPath(); ctx.moveTo(cx - 10, -w * 0.28); ctx.lineTo(cx + 8, 0); ctx.lineTo(cx - 10, w * 0.28); ctx.stroke();
+        }
+        // Origin diamond seal
+        ctx.globalAlpha = 0.95; ctx.fillStyle = hiCol;
+        ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(0, -10); ctx.lineTo(-10, 0); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }

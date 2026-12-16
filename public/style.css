@@ -522,6 +522,8 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 }
 
 /* ============ PRE-MATCH HERO SELECT ============ */
+.boss-thumb { width: 72px; height: 72px; object-fit: contain; display: block; margin: 0 auto 4px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); transition: transform .15s; }
+.boss-btn:hover .boss-thumb { transform: scale(1.1); }
 .pm-box { background: linear-gradient(160deg, #1d2238, #121526); border: 2px solid #ffd43b; border-radius: 20px; padding: 16px 18px; width: min(920px, 95vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; }
 .pm-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: 8px; }
 .pm-head h2 { margin: 0; font-size: 20px; color: #ffe066; }

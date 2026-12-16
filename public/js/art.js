@@ -647,14 +647,102 @@ function drawPredatorEyes(ctx, sep, ey, sz, col) {
   for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * sep, ey, sz * 0.25, 0, 7); ctx.fill(); }
 }
 
+// Preload 10 AAA Genshin-style 3D Boss PNG sprites
+ART._bossImgs = {};
+const _BOSS_META = {
+  slime:   { col: '#51cf66', glow: 'rgba(81,207,102,.48)',  sz: 162 },
+  goblin:  { col: '#ff922b', glow: 'rgba(255,146,43,.48)',  sz: 168 },
+  pumpkin: { col: '#cc5de8', glow: 'rgba(204,93,232,.50)',  sz: 172 },
+  dragon:  { col: '#74d9f7', glow: 'rgba(116,217,247,.52)', sz: 186 },
+  demon:   { col: '#be4bdb', glow: 'rgba(190,75,219,.52)',  sz: 184 },
+  lava:    { col: '#ff5d1f', glow: 'rgba(255,93,31,.54)',   sz: 184 },
+  thunder: { col: '#4dabf7', glow: 'rgba(77,171,247,.55)',  sz: 184 },
+  void:    { col: '#845ef7', glow: 'rgba(132,94,247,.56)',  sz: 188 },
+  seraph:  { col: '#ffd43b', glow: 'rgba(255,212,59,.56)',  sz: 196 },
+  cosmos:  { col: '#ff4f8b', glow: 'rgba(255,79,139,.58)',  sz: 198 },
+};
+for (const _bk of Object.keys(_BOSS_META)) {
+  const _im = new Image();
+  _im.src = `assets/bosses/${_bk}.png?v=63`;
+  ART._bossImgs[_bk] = _im;
+}
+
 ART.drawBoss = function (ctx, x, y, t, flags, rage, state, kind) {
   ctx.save(); ctx.translate(x, y);
   const hit = flags & 1;
   const breath = 1 + Math.sin(t * (rage ? 7 : 3.5)) * 0.04;
   const wob = state === 'windup' ? Math.sin(t * 42) * 4 : 0;
   ctx.translate(wob, 0);
-  // Menacing ground shadow + rage aura ring
-  ellipse(ctx, 0, 68, 78, 20, 'rgba(0,0,0,.38)');
+  const meta = _BOSS_META[kind] || _BOSS_META.demon;
+  const sealCol = rage ? '#ff2d55' : meta.col;
+
+  // Ground shadow + Genshin-style rotating elemental arcane seal
+  ellipse(ctx, 0, 68, 76, 22, 'rgba(8,10,22,.46)');
+  ctx.save();
+  ctx.translate(0, 66);
+  ctx.scale(1, 0.34);
+  const sr = (rage ? 96 : 84) + Math.sin(t * (rage ? 9 : 4)) * 4;
+  ctx.strokeStyle = sealCol;
+  ctx.globalAlpha = rage ? 0.85 : 0.58;
+  ctx.lineWidth = rage ? 4.5 : 3;
+  ctx.beginPath(); ctx.arc(0, 0, sr, 0, 7); ctx.stroke();
+  ctx.globalAlpha = rage ? 0.55 : 0.32;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, sr * 0.78, 0, 7); ctx.stroke();
+  // Rotating 4-pointed Genshin star runes on the boss seal
+  ctx.rotate(t * (rage ? 1.8 : 0.75));
+  ctx.globalAlpha = rage ? 0.8 : 0.52;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, rr = i % 2 === 0 ? sr * 0.96 : sr * 0.42;
+    if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.stroke();
+  ctx.restore();
+
+  // If high-res 3D Boss PNG is loaded, render it with anime aura, hover & hit-flash!
+  const img = ART._bossImgs[kind];
+  if (img && img.complete && img.naturalWidth > 0) {
+    const hover = (kind === 'pumpkin' || kind === 'void' || kind === 'seraph' || kind === 'cosmos' || kind === 'demon')
+      ? Math.sin(t * 3.2) * 7 : 0;
+    const sz = meta.sz * (rage ? 1.07 : 1.0);
+    // Soft elemental backlight halo behind boss (radial gradient, zero shadowBlur!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(0, -10 + hover, 10, 0, -10 + hover, sz * 0.58);
+    rg.addColorStop(0, rage ? 'rgba(255,65,95,.46)' : meta.glow);
+    rg.addColorStop(0.55, state === 'windup' ? 'rgba(255,224,102,.32)' : 'rgba(255,255,255,.06)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0, -10 + hover, sz * 0.58, 0, 7); ctx.fill();
+    // Rising rage / windup energy motes
+    if (rage || state === 'windup') {
+      ctx.fillStyle = rage ? '#ff8787' : '#ffe066';
+      for (let i = 0; i < 5; i++) {
+        const ph = (t * 2.2 + i * 0.21) % 1;
+        const px = Math.sin(t * 4 + i * 1.9) * 56;
+        const py = 54 - ph * 130;
+        ctx.globalAlpha = (1 - ph) * 0.85;
+        ctx.beginPath(); ctx.arc(px, py, 3.5 * (1 - ph * 0.5), 0, 7); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, 62 + hover);
+    ctx.scale(1 / breath, breath);
+    ctx.drawImage(img, -sz / 2, -sz + 14, sz, sz);
+    if (hit) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.52;
+      ctx.drawImage(img, -sz / 2, -sz + 14, sz, sz);
+    }
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
+
   if (rage) {
     ctx.strokeStyle = 'rgba(255,45,85,.7)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.ellipse(0, 66, 86 + Math.sin(t * 10) * 5, 24, 0, 0, 7); ctx.stroke();
