@@ -1778,9 +1778,10 @@ class Game:
         p.score += m.score
         xp = 18 if m.elite else C.XP.get(m.k, 1)
         if m.elite:
-            # Survivor.io Elite drops a Lucky Supply Chest (h=5) -> free upgrade + bonus gold!
+            # Elite drops a Lucky Supply Chest (h=5) -> free upgrade + bonus gold!
             self.coins.append(dict(id=self.new_id(), x=m.x, y=m.y, v=50, h=5, life=C.GEM_LIFE))
-            self.coins.append(dict(id=self.new_id(), x=m.x + 28, y=m.y, v=0, h=3, life=C.GEM_LIFE))
+            if random.random() < 0.20:
+                self.coins.append(dict(id=self.new_id(), x=m.x + 28, y=m.y, v=0, h=3, life=C.GEM_LIFE))
         if m.boss:
             for q in self.players.values():
                 self.gain_xp(q, xp)
