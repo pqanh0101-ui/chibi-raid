@@ -265,16 +265,7 @@ function renderLobby() {
     } else cell.innerHTML = `<div class="muted"><b>${sd.name}</b><br>Trống</div>`;
     eqBox.appendChild(cell);
   }
-  // gear gacha
-  $('rates').innerHTML = C.rarities.map(r => {
-    const tot = C.rarities.reduce((a, b) => a + b.weight, 0);
-    return `<div style="background:${r.color}">${r.name}<br>${(r.weight / tot * 100).toFixed(1)}%</div>`;
-  }).join('');
-  $('pityTxt').textContent = `Bảo hiểm: còn ${C.pity - p.pity} lượt chắc chắn ra đồ Huyền Thoại trở lên`;
-  $('g1c').textContent = `${C.gachaCost1} vàng`; $('g10c').textContent = `${C.gachaCost10} vàng`;
-  $('g1').disabled = p.gold < C.gachaCost1; $('g10').disabled = p.gold < C.gachaCost10;
-  $('t1').disabled = p.tickets < 1; $('t10').disabled = p.tickets < 10;
-  // hero gacha (E..SSS)
+  // hero gacha (E..UUUR only; equipment is now forged at Blacksmith!)
   const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
   $('heroRates').innerHTML = C.heroRanks.map(r => {
     const pct = r.weight / htot * 100;
@@ -760,10 +751,6 @@ function setMode(m) {
 }
 document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 setMode(st.mode);
-$('g1').onclick = () => send({ t: 'gacha', n: 1 });
-$('g10').onclick = () => send({ t: 'gacha', n: 10 });
-$('t1').onclick = () => send({ t: 'gacha', n: 1, ticket: 1 });
-$('t10').onclick = () => send({ t: 'gacha', n: 10, ticket: 1 });
 $('hg1').onclick = () => send({ t: 'gacha_hero', n: 1 });
 $('hg10').onclick = () => send({ t: 'gacha_hero', n: 10 });
 $('ht1').onclick = () => send({ t: 'gacha_hero', n: 1, ticket: 1 });
@@ -774,11 +761,6 @@ document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-ctab]').forEach(x => x.classList.toggle('active', x === b));
   $('charGrid').classList.toggle('hidden', b.dataset.ctab !== 'base');
   $('heroGrid').classList.toggle('hidden', b.dataset.ctab !== 'gacha');
-});
-document.querySelectorAll('[data-gtab]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('[data-gtab]').forEach(x => x.classList.toggle('active', x === b));
-  $('gachaGear').classList.toggle('hidden', b.dataset.gtab !== 'gear');
-  $('gachaHero').classList.toggle('hidden', b.dataset.gtab !== 'hero');
 });
 
 // animated lobby canvases (only draw hidden modal canvases when #hubModal is open!)
@@ -792,14 +774,6 @@ function lobbyAnim(t) {
       const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
       const gh = st.hero ? st.cfg.heroes[st.hero] : null;
       ART.drawChibi(ctx, 115, 184, 2.45, { char: st.char, heroId: gh && gh.id, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
-      const g = $('gachaArt'), gx = g.getContext('2d');
-      const grd = gx.createLinearGradient(0, 0, g.width, g.height);
-      grd.addColorStop(0, '#5f3dc4'); grd.addColorStop(0.5, '#d6336c'); grd.addColorStop(1, '#f59f00');
-      gx.fillStyle = grd; gx.fillRect(0, 0, g.width, g.height);
-      gx.save(); gx.globalAlpha = 0.25; gx.fillStyle = '#fff';
-      for (let i = 0; i < 12; i++) { gx.save(); gx.translate(280, 65); gx.rotate(t * 0.3 + i * Math.PI / 6); gx.beginPath(); gx.moveTo(0, 0); gx.lineTo(-10, -200); gx.lineTo(10, -200); gx.fill(); gx.restore(); }
-      gx.restore();
-      drawBannerIcons(gx, t);
       const hg = $('heroGachaArt'), hgx = hg.getContext('2d');
       const hgrd = hgx.createLinearGradient(0, 0, hg.width, hg.height);
       hgrd.addColorStop(0, '#1a1426'); hgrd.addColorStop(0.5, '#7048e8'); hgrd.addColorStop(1, '#ff4f8b');

@@ -242,12 +242,7 @@ def handle(c, msg):
             c.send(dict(t="toast", msg=f"Phân giải nhận {g} vàng"))
             send_profile(c)
     elif t == "gacha":
-        items, err = store.gacha(c.acc, msg.get("n"), bool(msg.get("ticket")))
-        if err:
-            c.send(dict(t="err", msg=err))
-        else:
-            c.send(dict(t="gacha", items=items))
-            send_profile(c)
+        c.send(dict(t="err", msg="Đã bỏ Gacha trang bị — hãy vào ⚒️ Tiệm Rèn (ForgeTax) để mua phôi và đập đồ lên +15!"))
     elif t == "gacha_hero":
         pulls, err = store.gacha_hero(c.acc, msg.get("n"), bool(msg.get("ticket")), vip=bool(msg.get("vip")))
         if err:
