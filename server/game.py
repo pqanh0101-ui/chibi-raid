@@ -2185,13 +2185,16 @@ class Game:
             if b.atk_t <= 0 and tgt:
                 b.atk_t = bd["attack_every"] * (0.65 if rage else 1)
                 choices = list(bd["attacks"])
-                weights = [bd["attacks"][k] * (0 if k == "summon" and len(self.mobs) > 90 else 1) for k in choices]
+                weights = [bd["attacks"][k] * (0 if k in ("slime_split", "demon_legion") and len(self.mobs) > 90 else 1) for k in choices]
                 atk = random.choices(choices, weights=weights)[0]
-                if atk == "bounce":        # Boss 1 (Slime King): leaps & slams onto player 2-3 times
+                alive = [p for p in self.players.values() if not p.dead] or [tgt]
+                bcol = bd["color"]
+                # ===== 1. SLIME KING (Toxic Acid & Splitting) =====
+                if atk == "slime_bounce":
                     s = B["bounce"]
                     b.state, b.hops, b.t = "bounce", s["hops"] + (1 if rage else 0), 0.0
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "puddle":      # Boss 1 (Slime King): toxic slime pools on the ground
+                elif atk == "acid_puddle":
                     s = B["puddle"]
                     for i in range(s["count"] + (2 if rage else 0)):
                         x = clamp(tgt.x + random.uniform(-220, 220), 60, C.ARENA_W - 60)
@@ -2199,7 +2202,26 @@ class Game:
                         self.zones.append(dict(k=3, x=x, y=y, r=s["radius"], t=s["dur"], T=s["dur"], acc=0.0,
                                                tick=s["tick"], dmg=s["dmg"] * m.dmg, owner=None))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "axe":         # Boss 2 (Goblin Chief): spinning axe fan
+                elif atk == "slime_split":
+                    hp, dmg = self.scale()
+                    cnt = 5 + (2 if rage else 0)
+                    for i in range(cnt):
+                        a = i * TAU / cnt
+                        sx = clamp(m.x + math.cos(a) * 115, 30, C.ARENA_W - 30)
+                        sy = clamp(m.y + math.sin(a) * 115, 30, C.ARENA_H - 30)
+                        self.mobs.append(Mob(self.new_id(), "slime", sx, sy, hp * 0.9, dmg))
+                        self.boss_bullet(m, a, 240, 0.7 * m.dmg, 2.2, k="boss")
+                    self.fx.append(dict(k="slam", x=int(m.x), y=int(m.y), r=140, col="#51cf66"))
+                # ===== 2. GOBLIN WARLORD (Brutal Charge, Axe Fan & Seismic Stomp) =====
+                elif atk == "warlord_charge":
+                    s = B["charge"]
+                    dx, dy = norm(tgt.x - m.x, tgt.y - m.y)
+                    x2 = clamp(m.x + dx * s["len"], m.r, C.ARENA_W - m.r)
+                    y2 = clamp(m.y + dy * s["len"], m.r, C.ARENA_H - m.r)
+                    b.state, b.t = "windup", s["delay"]
+                    b.charge = (m.x, m.y, x2, y2)
+                    self.tele.append(dict(k=1, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"], t=s["delay"], T=s["delay"], src=m, col="#ff6b35"))
+                elif atk == "axe_fan":
                     s = B["axe"]
                     base = math.atan2(tgt.y - m.y, tgt.x - m.x)
                     cnt = s["count"] + (2 if rage else 0)
@@ -2207,23 +2229,57 @@ class Game:
                         a = base + (i - (cnt - 1) / 2) * (s["spread"] / max(1, cnt - 1))
                         self.boss_bullet(m, a, s["speed"], s["dmg"] * m.dmg, s["life"], k="axe", r=16)
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "bomb":        # Boss 3 (Pumpkin King): exploding pumpkin bombs that scatter orbs
+                elif atk == "war_stomp":
+                    for wi, (rad, dly) in enumerate([(155, 0.72), (275, 1.12), (395, 1.52)]):
+                        self.tele.append(dict(k=0, x=m.x, y=m.y, r=rad, t=dly, T=dly, dmg=1.35 * m.dmg, src=m, col="#ff922b"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                # ===== 3. PUMPKIN DEMON (Cursed Bombs, Phantom Blink & Spectral Wisps) =====
+                elif atk == "pumpkin_bomb":
                     s = B["bomb"]
-                    alive = [p for p in self.players.values() if not p.dead]
                     for i in range(s["count"] + (2 if rage else 0)):
                         p = alive[i % len(alive)]
                         x = clamp(p.x + random.uniform(-180, 180), 50, C.ARENA_W - 50)
                         y = clamp(p.y + random.uniform(-180, 180), 50, C.ARENA_H - 50)
                         self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=s["delay"], T=s["delay"],
-                                              dmg=s["dmg"] * m.dmg, src=m, bomb=s["shards"]))
+                                              dmg=s["dmg"] * m.dmg, src=m, bomb=s["shards"], col="#ff922b", fx="boom"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "breath":      # Boss 4 (Ice Dragon): sweeping cone of slowing frost shards
+                elif atk == "cursed_blink":
+                    ox, oy = m.x, m.y
+                    ang = random.uniform(0, TAU)
+                    m.x = clamp(tgt.x + math.cos(ang) * 145, m.r, C.ARENA_W - m.r)
+                    m.y = clamp(tgt.y + math.sin(ang) * 145, m.r, C.ARENA_H - m.r)
+                    self.fx.append(dict(k="blink_fx", x1=int(ox), y1=int(oy), x2=int(m.x), y2=int(m.y), r=115))
+                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=175, t=0.72, T=0.72, dmg=1.55 * m.dmg, src=m, bomb=8, col="#cc5de8"))
+                elif atk == "lantern_wisp":
+                    s = B["ring"]
+                    for ri in range(2 if rage else 1):
+                        off = random.uniform(0, TAU)
+                        for i in range(s["count"]):
+                            self.boss_bullet(m, off + i * TAU / s["count"], s["speed"] * (1 - 0.25 * ri), s["dmg"] * m.dmg, s["life"], k="fire")
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                # ===== 4. ANCIENT FROST DRAGON (Cryo Breath, Glacier Prison & Ice Shatter) =====
+                elif atk == "frost_breath":
                     s = B["breath"]
                     b.state, b.t, b.acc = "breath", s["time"], 0.0
                     b.aim = math.atan2(tgt.y - m.y, tgt.x - m.x) - s["spread"] / 2
                     b.sweep = s["spread"] / s["time"]
+                    self.fx.append(dict(k="nova", x=int(m.x), y=int(m.y), r=140))
+                elif atk == "glacier_prison":
+                    for i in range(3 + (2 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        gx = clamp(p.x + random.uniform(-190, 190), 60, C.ARENA_W - 60)
+                        gy = clamp(p.y + random.uniform(-190, 190), 60, C.ARENA_H - 60)
+                        self.tele.append(dict(k=0, x=gx, y=gy, r=115, t=0.9, T=0.9, dmg=1.35 * m.dmg, src=m, col="#74d9f7", fx="nova"))
+                        self.zones.append(dict(k=4, x=gx, y=gy, r=110, t=4.2, T=4.2, acc=0.0, tick=0.45, dmg=0.35 * m.dmg, owner=None))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "laser":       # Boss 5 (Demon Lord): telegraphed cross/star chaos lasers
+                elif atk == "ice_shatter":
+                    cnt = 14 + (4 if rage else 0)
+                    off = random.uniform(0, TAU)
+                    for i in range(cnt):
+                        self.boss_bullet(m, off + i * TAU / cnt, 340, 0.8 * m.dmg, 2.8, k="ice", r=12, slow=1.6)
+                    self.fx.append(dict(k="nova", x=int(m.x), y=int(m.y), r=180))
+                # ===== 5. ABYSSAL DEMON OVERLORD (Abyss Lasers, Hell Chains & Demon Legion) =====
+                elif atk == "abyss_laser":
                     s = B["laser"]
                     cnt = s["beams"] + (2 if rage else 0)
                     off = math.atan2(tgt.y - m.y, tgt.x - m.x)
@@ -2232,94 +2288,149 @@ class Game:
                         x2 = m.x + math.cos(a) * s["len"]
                         y2 = m.y + math.sin(a) * s["len"]
                         self.tele.append(dict(k=2, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"],
-                                              t=s["delay"], T=s["delay"], dmg=s["dmg"] * m.dmg, src=m))
+                                              t=s["delay"], T=s["delay"], dmg=s["dmg"] * m.dmg, src=m, col="#be4bdb"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "barrage":
-                    s = B["barrage"]
-                    alive = [p for p in self.players.values() if not p.dead]
-                    for i in range(s["count"] + (3 if rage else 0)):
+                elif atk == "hell_chains":
+                    for i in range(5 + (2 if rage else 0)):
                         p = alive[i % len(alive)]
-                        off = 0 if i < len(alive) else 230
-                        x = clamp(p.x + random.uniform(-off, off), 0, C.ARENA_W)
-                        y = clamp(p.y + random.uniform(-off, off), 0, C.ARENA_H)
-                        d = s["delay"] + random.uniform(0, 0.5)
-                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=d, T=d, dmg=s["dmg"] * m.dmg, src=m))
+                        hx = clamp(p.x + random.uniform(-150, 150), 40, C.ARENA_W - 40)
+                        hy = clamp(p.y + random.uniform(-150, 150), 40, C.ARENA_H - 40)
+                        dly = 0.72 + i * 0.14
+                        self.tele.append(dict(k=0, x=hx, y=hy, r=86, t=dly, T=dly, dmg=1.55 * m.dmg, src=m, col="#da77f2", fx="spear_hit"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "charge":
-                    s = B["charge"]
-                    dx, dy = norm(tgt.x - m.x, tgt.y - m.y)
-                    x2 = clamp(m.x + dx * s["len"], m.r, C.ARENA_W - m.r)
-                    y2 = clamp(m.y + dy * s["len"], m.r, C.ARENA_H - m.r)
-                    b.state, b.t = "windup", s["delay"]
-                    b.charge = (m.x, m.y, x2, y2)
-                    self.tele.append(dict(k=1, x=m.x, y=m.y, x2=x2, y2=y2, w=s["width"], t=s["delay"], T=s["delay"], src=m))
-                elif atk == "ring":
-                    s = B["ring"]
-                    bk = "ice" if bd["key"] == "dragon" else "boss"
-                    for ri in range(2 if rage else 1):
-                        off = random.uniform(0, TAU)
-                        for i in range(s["count"]):
-                            self.boss_bullet(m, off + i * TAU / s["count"], s["speed"] * (1 - 0.25 * ri), s["dmg"] * m.dmg, s["life"], k=bk)
+                elif atk == "demon_legion":
+                    hp, dmg = self.scale()
+                    cnt = 4 + (2 if rage else 0)
+                    for i in range(cnt):
+                        a = i * TAU / cnt
+                        self.mobs.append(Mob(self.new_id(), "orc", clamp(m.x + math.cos(a) * 120, 30, C.ARENA_W - 30),
+                                             clamp(m.y + math.sin(a) * 120, 30, C.ARENA_H - 30), hp, dmg))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "spiral":
-                    b.state, b.t, b.acc = "spiral", B["spiral"]["time"], 0.0
-                    b.spin = random.uniform(0, TAU)
+                # ===== 6. MOLTEN MAGMA BEHEMOTH (Meteor Rain, Magma Eruption & Lava Wave) =====
+                elif atk == "meteor_rain":
+                    for i in range(5 + (3 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        mx = clamp(p.x + random.uniform(-230, 230), 50, C.ARENA_W - 50)
+                        my = clamp(p.y + random.uniform(-230, 230), 50, C.ARENA_H - 50)
+                        dly = 0.85 + i * 0.14
+                        self.tele.append(dict(k=0, x=mx, y=my, r=105, t=dly, T=dly, dmg=1.6 * m.dmg, src=m, col="#ff5d1f", fx="boom"))
+                        self.zones.append(dict(k=1, x=mx, y=my, r=92, t=dly, T=dly, acc=0.0, tick=99.0, dmg=0, owner=None))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "quake":       # Expanding 3-wave seismic shockwave rings!
-                    for wi, (rad, dly) in enumerate([(155, 0.75), (275, 1.15), (395, 1.55)]):
-                        self.tele.append(dict(k=0, x=m.x, y=m.y, r=rad, t=dly, T=dly, dmg=1.35 * m.dmg, src=m))
+                elif atk == "magma_eruption":
+                    for i in range(6 + (2 if rage else 0)):
+                        ang = i * TAU / (6 + (2 if rage else 0)) + random.uniform(-0.2, 0.2)
+                        dist = random.uniform(120, 310)
+                        ex = clamp(m.x + math.cos(ang) * dist, 50, C.ARENA_W - 50)
+                        ey = clamp(m.y + math.sin(ang) * dist, 50, C.ARENA_H - 50)
+                        self.tele.append(dict(k=0, x=ex, y=ey, r=95, t=0.82, T=0.82, dmg=1.45 * m.dmg, src=m, col="#ff922b", fx="boom"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "vortex_pull": # Gravity pull toward Boss + massive void detonation!
-                    for p in self.players.values():
-                        if not p.dead and math.hypot(p.x - m.x, p.y - m.y) < 520:
-                            dx2, dy2 = norm(m.x - p.x, m.y - p.y)
-                            p.x = clamp(p.x + dx2 * 165, 24, C.ARENA_W - 24)
-                            p.y = clamp(p.y + dy2 * 165, 24, C.ARENA_H - 24)
-                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=245, t=0.95, T=0.95, dmg=1.8 * m.dmg, src=m, bomb=10))
-                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "lightning_storm": # Rapid sky lightning bolts tracking players!
-                    alive = [p for p in self.players.values() if not p.dead]
+                elif atk == "lava_wave":
+                    base = math.atan2(tgt.y - m.y, tgt.x - m.x)
+                    for wv in range(3):
+                        for i in range(-2, 3):
+                            self.boss_bullet(m, base + i * 0.22, 320 + wv * 55, 0.85 * m.dmg, 2.4, k="fire", r=14)
+                    self.fx.append(dict(k="boom", x=int(m.x), y=int(m.y), r=150, big=1))
+                # ===== 7. TEMPEST ELECTRO RAIJU (Lightning Storm, Thunder Dash & Electro Spiral) =====
+                elif atk == "lightning_storm":
                     for i in range(6 + (3 if rage else 0)):
                         p = alive[i % len(alive)]
                         lx = clamp(p.x + random.uniform(-160, 160), 40, C.ARENA_W - 40)
                         ly = clamp(p.y + random.uniform(-160, 160), 40, C.ARENA_H - 40)
-                        dly = 0.6 + i * 0.12
-                        self.tele.append(dict(k=0, x=lx, y=ly, r=72, t=dly, T=dly, dmg=1.45 * m.dmg, src=m))
-                        self.fx.append(dict(k="zap", x=int(lx), y=int(ly)))
-                elif atk == "blink_ambush": # Teleport behind target + 360° ambush burst!
-                    ox, oy = m.x, m.y
-                    ang = random.uniform(0, TAU)
-                    m.x = clamp(tgt.x + math.cos(ang) * 150, m.r, C.ARENA_W - m.r)
-                    m.y = clamp(tgt.y + math.sin(ang) * 150, m.r, C.ARENA_H - m.r)
-                    self.fx.append(dict(k="blink_fx", x1=int(ox), y1=int(oy), x2=int(m.x), y2=int(m.y), r=110))
-                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=175, t=0.72, T=0.72, dmg=1.55 * m.dmg, src=m, bomb=8))
-                elif atk == "cross_grid":  # Crisscrossing laser grid around target player!
+                        dly = 0.58 + i * 0.12
+                        self.tele.append(dict(k=0, x=lx, y=ly, r=74, t=dly, T=dly, dmg=1.45 * m.dmg, src=m, col="#339af0", fx="zap"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "thunder_dash":
+                    pts = [[int(m.x), int(m.y)]]
+                    for _ in range(3 if rage else 2):
+                        ang = random.uniform(0, TAU)
+                        nx = clamp(tgt.x + math.cos(ang) * 170, m.r, C.ARENA_W - m.r)
+                        ny = clamp(tgt.y + math.sin(ang) * 170, m.r, C.ARENA_H - m.r)
+                        self.tele.append(dict(k=2, x=m.x, y=m.y, x2=nx, y2=ny, w=40, t=0.62, T=0.62, dmg=1.45 * m.dmg, src=m, col="#4dabf7"))
+                        m.x, m.y = nx, ny
+                        pts.append([int(nx), int(ny)])
+                    self.fx.append(dict(k="slash_chain", pts=pts))
+                elif atk == "electro_orb":
+                    b.state, b.t, b.acc = "spiral", 1.9, 0.0
+                    b.spin = random.uniform(0, TAU)
+                    self.fx.append(dict(k="zap", x=int(m.x), y=int(m.y)))
+                # ===== 8. ELDRITCH VOID LEVIATHAN (Black Hole Vortex, Void Rift & Astral Barrage) =====
+                elif atk == "vortex_pull":
+                    for p in self.players.values():
+                        if not p.dead and math.hypot(p.x - m.x, p.y - m.y) < 540:
+                            dx2, dy2 = norm(m.x - p.x, m.y - p.y)
+                            p.x = clamp(p.x + dx2 * 165, 24, C.ARENA_W - 24)
+                            p.y = clamp(p.y + dy2 * 165, 24, C.ARENA_H - 24)
+                    self.zones.append(dict(k=5, x=m.x, y=m.y, r=210, t=1.6, T=1.6, acc=0.0, tick=99.0, dmg=0, owner=None))
+                    self.tele.append(dict(k=0, x=m.x, y=m.y, r=245, t=0.95, T=0.95, dmg=1.8 * m.dmg, src=m, bomb=10, col="#7048e8"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "void_rift":
+                    for i in range(4 + (2 if rage else 0)):
+                        a = random.uniform(0, TAU)
+                        rx = clamp(tgt.x + random.uniform(-140, 140), 60, C.ARENA_W - 60)
+                        ry = clamp(tgt.y + random.uniform(-140, 140), 60, C.ARENA_H - 60)
+                        self.tele.append(dict(k=2, x=rx - math.cos(a) * 320, y=ry - math.sin(a) * 320,
+                                              x2=rx + math.cos(a) * 320, y2=ry + math.sin(a) * 320,
+                                              w=36, t=0.9, T=0.9, dmg=1.6 * m.dmg, src=m, col="#845ef7"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "astral_barrage":
+                    s = B["barrage"]
+                    for i in range(s["count"] + (3 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        off = 0 if i < len(alive) else 230
+                        x = clamp(p.x + random.uniform(-off, off), 40, C.ARENA_W - 40)
+                        y = clamp(p.y + random.uniform(-off, off), 40, C.ARENA_H - 40)
+                        d = s["delay"] + random.uniform(0, 0.45)
+                        self.tele.append(dict(k=0, x=x, y=y, r=s["radius"], t=d, T=d, dmg=s["dmg"] * m.dmg, src=m, col="#9775fa"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                # ===== 9. FALLEN CELESTIAL SERAPH (Judgment Cross-Grid, Heaven Spears & Cathedral Pillars) =====
+                elif atk == "cross_grid":
                     span = 680
                     for off in ([-110, 0, 110] if rage else [-80, 80]):
                         self.tele.append(dict(k=2, x=clamp(tgt.x - span, 10, C.ARENA_W - 10), y=clamp(tgt.y + off, 10, C.ARENA_H - 10),
                                               x2=clamp(tgt.x + span, 10, C.ARENA_W - 10), y2=clamp(tgt.y + off, 10, C.ARENA_H - 10),
-                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m))
+                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m, col="#ffd43b"))
                         self.tele.append(dict(k=2, x=clamp(tgt.x + off, 10, C.ARENA_W - 10), y=clamp(tgt.y - span, 10, C.ARENA_H - 10),
                                               x2=clamp(tgt.x + off, 10, C.ARENA_W - 10), y2=clamp(tgt.y + span, 10, C.ARENA_H - 10),
-                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m))
+                                              w=34, t=1.05, T=1.05, dmg=1.65 * m.dmg, src=m, col="#ffd43b"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                elif atk == "meteor_rain": # Fiery meteors that explode + leave burning magma pools!
-                    alive = [p for p in self.players.values() if not p.dead]
-                    for i in range(5 + (3 if rage else 0)):
+                elif atk == "heaven_spears":
+                    for i in range(6 + (3 if rage else 0)):
                         p = alive[i % len(alive)]
-                        mx = clamp(p.x + random.uniform(-240, 240), 50, C.ARENA_W - 50)
-                        my = clamp(p.y + random.uniform(-240, 240), 50, C.ARENA_H - 50)
-                        dly = 0.85 + i * 0.14
-                        self.tele.append(dict(k=0, x=mx, y=my, r=105, t=dly, T=dly, dmg=1.6 * m.dmg, src=m))
-                        self.zones.append(dict(k=3, x=mx, y=my, r=82, t=5.0, T=5.0, acc=0.0, tick=0.45, dmg=0.42 * m.dmg, owner=None))
+                        sx = clamp(p.x + random.uniform(-210, 210), 40, C.ARENA_W - 40)
+                        sy = clamp(p.y + random.uniform(-210, 210), 40, C.ARENA_H - 40)
+                        dly = 0.78 + i * 0.12
+                        self.zones.append(dict(k=8, x=sx, y=sy, r=82, t=dly, T=dly, acc=0.0, tick=99.0, dmg=0, owner=None))
+                        self.tele.append(dict(k=0, x=sx, y=sy, r=82, t=dly, T=dly, dmg=1.55 * m.dmg, src=m, col="#ffe066", fx="spear_hit"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
-                else:
-                    hp, dmg = self.scale()
-                    cnt = B["summon"]["count"] + (2 if rage else 0)
+                elif atk == "judgment_pillar":
+                    for i in range(3 + (1 if rage else 0)):
+                        p = alive[i % len(alive)]
+                        px = clamp(p.x + random.uniform(-160, 160), 60, C.ARENA_W - 60)
+                        py = clamp(p.y + random.uniform(-160, 160), 60, C.ARENA_H - 60)
+                        self.zones.append(dict(k=10, x=px, y=py, r=115, t=3.2, T=3.2, acc=0.0, tick=0.5, dmg=0.45 * m.dmg, owner=None))
+                        self.tele.append(dict(k=0, x=px, y=py, r=115, t=0.85, T=0.85, dmg=1.5 * m.dmg, src=m, col="#ffd43b", fx="spear_hit"))
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                # ===== 10. NEBULA STAR-EATER OVERLORD (Galaxy Spiral, Supernova Nova & Star Collapse) =====
+                elif atk == "galaxy_spiral":
+                    b.state, b.t, b.acc = "spiral", B["spiral"]["time"], 0.0
+                    b.spin = random.uniform(0, TAU)
+                    self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
+                elif atk == "supernova_nova":
+                    pts = []
+                    for i in range(6 + (2 if rage else 0)):
+                        a = i * TAU / (6 + (2 if rage else 0)) + random.uniform(-0.15, 0.15)
+                        sx = clamp(m.x + math.cos(a) * 240, 50, C.ARENA_W - 50)
+                        sy = clamp(m.y + math.sin(a) * 240, 50, C.ARENA_H - 50)
+                        self.tele.append(dict(k=0, x=sx, y=sy, r=115, t=0.95, T=0.95, dmg=1.75 * m.dmg, src=m, bomb=6, col="#ff4f8b"))
+                        pts.append([int(sx), int(sy)])
+                    self.fx.append(dict(k="genesis_fx", x=int(m.x), y=int(m.y), r=260, pts=pts))
+                elif atk == "star_collapse":
+                    cnt = 6 + (2 if rage else 0)
                     for i in range(cnt):
                         a = i * TAU / cnt
-                        self.mobs.append(Mob(self.new_id(), bd["summon"], clamp(m.x + math.cos(a) * 110, 30, C.ARENA_W - 30),
-                                             clamp(m.y + math.sin(a) * 110, 30, C.ARENA_H - 30), hp, dmg))
+                        sx = clamp(tgt.x + math.cos(a) * 190, 50, C.ARENA_W - 50)
+                        sy = clamp(tgt.y + math.sin(a) * 190, 50, C.ARENA_H - 50)
+                        self.tele.append(dict(k=0, x=sx, y=sy, r=92, t=0.85 + i * 0.1, T=0.85 + i * 0.1, dmg=1.6 * m.dmg, src=m, col="#00f5d4", fx="boom"))
                     self.fx.append(dict(k="roar", x=int(m.x), y=int(m.y)))
         elif b.state == "bounce":
             s = B["bounce"]
@@ -2407,13 +2518,23 @@ class Game:
                             self.proj.append(dict(id=self.new_id(), k="boss", x=t["x"], y=t["y"], vx=math.cos(a) * 260,
                                                   vy=math.sin(a) * 260, life=1.8, r=10, dmg=t["dmg"] * 0.45, owner=None,
                                                   pierce=0, hit=set(), splash=0, a=a))
-                    self.fx.append(dict(k="slam", x=int(t["x"]), y=int(t["y"]), r=t["r"]))
+                    fxk = t.get("fx")
+                    if fxk == "zap":
+                        self.fx.append(dict(k="zap", x=int(t["x"]), y=int(t["y"])))
+                    elif fxk == "spear_hit":
+                        self.fx.append(dict(k="spear_hit", x=int(t["x"]), y=int(t["y"]), r=t["r"]))
+                    elif fxk == "nova":
+                        self.fx.append(dict(k="nova", x=int(t["x"]), y=int(t["y"]), r=t["r"]))
+                    elif fxk == "boom":
+                        self.fx.append(dict(k="boom", x=int(t["x"]), y=int(t["y"]), r=t["r"], big=1))
+                    else:
+                        self.fx.append(dict(k="slam", x=int(t["x"]), y=int(t["y"]), r=t["r"], col=t.get("col")))
                     self.shake = max(self.shake, 0.3)
-                elif t["k"] == 2:          # Demon Lord laser beam
+                elif t["k"] == 2:          # Elemental Boss laser beam
                     for p in self.players.values():
                         if not p.dead and seg_dist(p.x, p.y, t["x"], t["y"], t["x2"], t["y2"]) < t["w"] / 2 + C.PLAYER_RADIUS:
                             self.hurt_player(p, t["dmg"])
-                    self.fx.append(dict(k="laser", x1=int(t["x"]), y1=int(t["y"]), x2=int(t["x2"]), y2=int(t["y2"]), w=t["w"]))
+                    self.fx.append(dict(k="laser", x1=int(t["x"]), y1=int(t["y"]), x2=int(t["x2"]), y2=int(t["y2"]), w=t["w"], col=t.get("col") or "#be4bdb"))
                     self.shake = max(self.shake, 0.35)
                 continue
             keep.append(t)
@@ -2538,7 +2659,7 @@ class Game:
                 for c in self.coins],
             z=[[z["k"], int(z["x"]), int(z["y"]), z["r"], round(z["t"], 2), z["T"]] for z in self.zones],
             te=[[t["k"], int(t["x"]), int(t["y"]), t.get("r", 0), int(t.get("x2", 0)), int(t.get("y2", 0)),
-                 t.get("w", 0), round(t["t"], 2), t["T"]] for t in self.tele],
+                 t.get("w", 0), round(t["t"], 2), t["T"], t.get("col", "")] for t in self.tele],
             fx=self.fx,
         )
         self.fx = []

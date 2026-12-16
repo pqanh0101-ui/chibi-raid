@@ -1194,7 +1194,7 @@ const G = (() => {
       case 'pdie': burst(f.x, f.y, '#ffffff', 26, 200, 5); if (f.id === st.id) { shakeT = 0.4; } break;
       case 'heal': nums.push({ x: f.x, y: f.y - 50, v: '+' + f.v, t: 0, col: '#51cf66' }); for (let i = 0; i < 8; i++) parts.push({ x: f.x + (Math.random() - 0.5) * 30, y: f.y - Math.random() * 30, vx: 0, vy: -60 - Math.random() * 40, life: 0.8, max: 0.8, color: '#8ce99a', size: 3, g: 0, plus: 1 }); break;
       case 'boom': rings.push({ x: f.x, y: f.y, r0: f.r * 0.25, r1: f.r, t: 0, T: f.big ? 0.5 : 0.32, col: f.big ? '#ff7b00' : '#ffa94d', fill: 1, style: 'boom' }); burst(f.x, f.y, f.big ? '#ff922b' : '#ffd43b', f.big ? 28 : 12, f.big ? 280 : 180, f.big ? 6 : 4, 'spark'); break;
-      case 'slam': rings.push({ x: f.x, y: f.y, r0: f.r * 0.35, r1: f.r * 1.18, t: 0, T: 0.42, col: '#ff4d4f', fill: 1, style: 'boom' }); burst(f.x, f.y, '#ff8787', 22, 230, 5.5, 'spark'); break;
+      case 'slam': rings.push({ x: f.x, y: f.y, r0: f.r * 0.35, r1: f.r * 1.18, t: 0, T: 0.42, col: f.col || '#ff4d4f', fill: 1, style: 'boom' }); burst(f.x, f.y, f.col || '#ff8787', 22, 230, 5.5, 'spark'); break;
       case 'roar': rings.push({ x: f.x, y: f.y, r0: 45, r1: 270, t: 0, T: 0.6, col: '#b14aed', style: 'void' }); break;
       case 'sk':
         if (f.s === 'shadow') trails.push({ x1: f.x, y1: f.y, x2: f.x2, y2: f.y2, t: 0, T: 0.42 });
@@ -1957,46 +1957,39 @@ const G = (() => {
     }
     // boss telegraphs (Genshin-style glowing arcane magic seals & directional energy corridors!)
     for (const te of S.te) {
-      const [k, x, y, r, x2, y2, w, tl, T] = te;
+      const [k, x, y, r, x2, y2, w, tl, T, customCol] = te;
       const prog = Math.max(0, Math.min(1, 1 - tl / T));
+      const tCol = customCol || (k === 2 ? '#be4bdb' : '#ff3860');
       ctx.save();
       if (k === 0) {
-        // Luminous crimson-gold magic seal circle + expanding charge wave + 4-pointed star glint
-        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
-        g.addColorStop(0, 'rgba(255,212,110,.08)'); g.addColorStop(0.75, 'rgba(255,45,85,.24)'); g.addColorStop(1, 'rgba(255,45,85,.04)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-        drawMagicRune(x, y, r, `rgba(255,107,129,${0.65 + prog * 0.35})`, now * 2.2);
+        // Luminous elemental magic seal circle + expanding charge wave + 4-pointed star glint
+        ctx.globalAlpha = 0.22; ctx.fillStyle = tCol; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+        drawMagicRune(x, y, r, tCol, now * 2.2);
         // Inner expanding fill + crisp ivory-gold rim
-        const ig = ctx.createRadialGradient(x, y, 2, x, y, Math.max(4, r * prog));
-        ig.addColorStop(0, 'rgba(255,236,179,.16)'); ig.addColorStop(0.75, 'rgba(255,56,96,.38)'); ig.addColorStop(1, 'rgba(255,212,110,.62)');
-        ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(x, y, r * prog, 0, 7); ctx.fill();
-        ctx.strokeStyle = prog > 0.78 ? '#fff3bf' : `rgba(255,90,115,${0.7 + Math.sin(now * 24) * 0.25})`;
+        ctx.globalAlpha = 0.36; ctx.fillStyle = tCol; ctx.beginPath(); ctx.arc(x, y, r * prog, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = prog > 0.78 ? '#fff3bf' : tCol;
         ctx.lineWidth = prog > 0.78 ? 3.5 : 2.5;
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
-        drawStarFlare(x, y, 12 + prog * 14, prog > 0.78 ? '#ffe066' : '#ff6b81', now * 4);
+        drawStarFlare(x, y, 12 + prog * 14, prog > 0.78 ? '#ffe066' : tCol, now * 4);
       } else {
         // Genshin-style elemental laser / charge corridor with marching chevrons & energy rails
         const len = Math.hypot(x2 - x, y2 - y), a = Math.atan2(y2 - y, x2 - x);
         ctx.translate(x, y); ctx.rotate(a);
-        const rgb = k === 2 ? '190,75,219' : '255,56,96';
-        const hiCol = k === 2 ? '#f3d9fa' : '#ffe3e3';
-        const coreCol = k === 2 ? '#da77f2' : '#ff6b81';
-        ctx.fillStyle = `rgba(${rgb},.16)`; ctx.fillRect(0, -w / 2, len, w);
-        // Progress surge beam
-        const pg = ctx.createLinearGradient(0, -w / 2, 0, w / 2);
-        pg.addColorStop(0, `rgba(${rgb},.12)`); pg.addColorStop(0.5, `rgba(${rgb},.48)`); pg.addColorStop(1, `rgba(${rgb},.12)`);
-        ctx.fillStyle = pg; ctx.fillRect(0, -w / 2, len * prog, w);
+        ctx.globalAlpha = 0.16; ctx.fillStyle = tCol; ctx.fillRect(0, -w / 2, len, w);
+        ctx.globalAlpha = 0.38; ctx.fillStyle = tCol; ctx.fillRect(0, -w / 2, len * prog, w);
         // Glowing top & bottom rails
-        ctx.strokeStyle = coreCol; ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.92; ctx.strokeStyle = tCol; ctx.lineWidth = 2.8;
         ctx.beginPath(); ctx.moveTo(0, -w / 2); ctx.lineTo(len, -w / 2); ctx.moveTo(0, w / 2); ctx.lineTo(len, w / 2); ctx.stroke();
         // Centerline + marching directional chevrons
-        ctx.strokeStyle = hiCol; ctx.globalAlpha = 0.65; ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#fff9db'; ctx.globalAlpha = 0.72; ctx.lineWidth = 1.8;
         const step = 64, off = (now * 240) % step;
         for (let cx = off; cx < len - 18; cx += step) {
           ctx.beginPath(); ctx.moveTo(cx - 10, -w * 0.28); ctx.lineTo(cx + 8, 0); ctx.lineTo(cx - 10, w * 0.28); ctx.stroke();
         }
         // Origin diamond seal
-        ctx.globalAlpha = 0.95; ctx.fillStyle = hiCol;
+        ctx.globalAlpha = 0.95; ctx.fillStyle = '#fff9db';
         ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(0, -10); ctx.lineTo(-10, 0); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
@@ -2027,7 +2020,7 @@ const G = (() => {
     for (const [, type, e, d] of ents) {
       if (type === 2) { drawChestEnt(e); continue; }
       if (type === 0) {
-        if (e[1] === 9) ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st, st.cfg.bosses[S.lv].key);
+        if (e[1] === 9) { const bd = st.cfg.bosses[S.lv] || st.cfg.bosses[0]; ART.drawBoss(ctx, d.x, d.y - 30, now, e[5], S.b && S.b.rage, S.b && S.b.st, bd.key, bd.tier); }
         else {
           if (e[5] & 8) {
             ctx.save(); ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
