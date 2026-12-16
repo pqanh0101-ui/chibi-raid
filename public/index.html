@@ -39,7 +39,7 @@
       <div class="pill" title="Vé gacha"><i class="ticket"></i><b id="ticketTxt">0</b></div>
       <div class="pill" title="Điểm cao nhất">🏆 <b id="bestTxt">0</b></div>
       <div class="pill muted" id="onlineTxt">0 online</div>
-      <div class="pill name" id="nameTxt"></div>
+      <div class="pill name" id="nameTxt" title="Bấm để đổi tên người chơi" style="cursor:pointer"></div>
       <button class="btn tiny alt" id="logoutBtn" title="Đăng xuất đổi tài khoản">🚪 Thoát</button>
     </div>
   </header>
@@ -345,6 +345,17 @@
   </div>
 </div>
 
+<!-- ============ CHOOSE PLAYER NAME OVERLAY ============ -->
+<div id="nickOverlay" class="overlay hidden">
+  <div class="slot-modal" style="max-width:440px">
+    <h2 style="color:#ffe066;margin-top:0">✨ CHỌN TÊN NGƯỜI CHƠI</h2>
+    <p class="muted small">Đặt tên hiển thị của bạn trong đấu trường &amp; bảng xếp hạng (2–16 ký tự):</p>
+    <input id="nickInput" maxlength="16" placeholder="Nhập tên nhân vật của bạn..." autocomplete="off" style="width:100%;font-size:19px;padding:13px 16px;border-radius:999px;border:1.5px solid rgba(211,188,142,.65);background:rgba(14,18,32,.8);color:#f6e7c1;text-align:center;font-weight:800;outline:none;margin:10px 0">
+    <div id="nickErr" class="err"></div>
+    <button id="nickSaveBtn" class="btn big gold" style="width:100%;margin-top:6px">✅ XÁC NHẬN TÊN</button>
+  </div>
+</div>
+
 <!-- ============ PRE-MATCH HERO SELECT OVERLAY ============ -->
 <div id="preMatchOverlay" class="overlay hidden">
   <div class="pm-box">
@@ -406,7 +417,7 @@
 </div>
 
 <script src="js/art.js?v=46"></script>
-<script src="js/main.js?v=46"></script>
+<script src="js/main.js?v=48"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

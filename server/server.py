@@ -272,6 +272,11 @@ def handle(c, msg):
         c.send(dict(t="err" if err else "toast", msg=err or res))
         if not err:
             send_profile(c)
+    elif t == "set_nick":
+        res, err = store.set_nick(c.acc, msg.get("name"))
+        c.send(dict(t="err" if err else "toast", msg=err or res))
+        if not err:
+            send_profile(c)
     elif t == "buy_blank":
         it, err = store.buy_blank(c.acc, msg.get("slot"))
         if err:

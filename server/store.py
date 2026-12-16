@@ -176,7 +176,7 @@ class Store:
             acc = json.loads(raw.decode("utf-8"))
             if not isinstance(acc, dict) or not acc.get("name"):
                 return None
-            key = acc["name"].strip().lower()
+            key = (acc.get("user") or acc["name"]).strip().lower()
             if key not in self.accounts:
                 self._apply_gifts(acc)
                 self.accounts[key] = acc
@@ -195,7 +195,7 @@ class Store:
                 acc["gold"] = acc.get("gold", 0) + gold
                 got.append(gid)
                 changed = True
-        is_anh = acc.get("name", "").strip().lower() == "ánh"
+        is_anh = acc.get("user", acc.get("name", "")).strip().lower() == "ánh" or acc.get("name", "").strip().lower() == "ánh"
         ur_ids = set(H.HERO_IDS_BY_RANK[8])
         if is_anh:
             if "gift_ur_v1" not in got:
@@ -271,7 +271,7 @@ class Store:
             if acc is not None:
                 return None, "Tên tài khoản đã tồn tại! Hãy chuyển sang tab Đăng Nhập."
             salt = secrets.token_hex(8)
-            acc = dict(name=name, token=secrets.token_hex(12), pwSalt=salt, pwHash=self._hash_pw(pw, salt),
+            acc = dict(user=name, name=name, nickSet=False, token=secrets.token_hex(12), pwSalt=salt, pwHash=self._hash_pw(pw, salt),
                        gold=C.START_GOLD, tickets=C.START_TICKETS,
                        inv=[], eq={k: None for k in C.GEAR_SLOTS}, pity=0, heroPity=0, heroes={},
                        best=0, matches=0, nextUid=1, unlock=10)
@@ -310,8 +310,21 @@ class Store:
             self.mark()
         return acc, acc["token"]
 
+    def set_nick(self, acc, nick):
+        nick = " ".join(str(nick or "").split())[:16]
+        if len(nick) < 2:
+            return None, "Tên người chơi phải có ít nhất 2 ký tự."
+        acc["name"] = nick
+        acc["nickSet"] = True
+        self._apply_gifts(acc)
+        self.mark()
+        self.flush()
+        return f"✨ Đã đặt tên người chơi: {nick}!", None
+
     @staticmethod
     def profile(acc):
+        acc.setdefault("user", acc.get("name", ""))
+        acc.setdefault("nickSet", True)
         acc.setdefault("unlock", 10)
         acc.setdefault("heroes", {})
         acc.setdefault("heroPity", 0)
@@ -325,7 +338,7 @@ class Store:
         acc.setdefault("frenzyLeft", 0)
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)
-        return {k: acc[k] for k in ("name", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
+        return {k: acc[k] for k in ("user", "name", "nickSet", "gold", "tickets", "inv", "eq", "pity", "heroPity", "heroes",
                                     "pets", "pet", "talents", "qstats", "qclaimed", "best", "matches", "unlock",
                                     "forgeHits", "frenzyLeft")}
 

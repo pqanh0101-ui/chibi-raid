@@ -53,14 +53,23 @@ function onMsg(m) {
     case 'profile': {
       const first = !st.profile;
       st.profile = m.profile; st.char = m.char; st.hero = m.hero || null; st.hair = m.hair;
-      const tk = tokens(); tk[m.profile.name.toLowerCase()] = st.token;
+      const accKey = (m.profile.user || m.profile.name).toLowerCase();
+      const tk = tokens(); tk[accKey] = st.token;
       localStorage.setItem('cr_tokens', JSON.stringify(tk));
       if (m.backup) {
-        const bk = backups(); bk[m.profile.name.toLowerCase()] = m.backup;
+        const bk = backups(); bk[accKey] = m.backup;
         try { localStorage.setItem('cr_backups', JSON.stringify(bk)); } catch (_) {}
       }
-      localStorage.setItem('cr_name', m.profile.name);
+      localStorage.setItem('cr_name', m.profile.user || m.profile.name);
       if (first && st.screen === 'login') showScreen('lobby');
+      if (m.profile.nickSet === false) {
+        $('nickInput').value = m.profile.name || '';
+        $('nickErr').textContent = '';
+        $('nickOverlay').classList.remove('hidden');
+        setTimeout(() => $('nickInput').focus(), 60);
+      } else {
+        $('nickOverlay').classList.add('hidden');
+      }
       renderLobby();
       if (BOT && first) setTimeout(() => send({ t: 'join' }), 300);
       break;
@@ -132,15 +141,30 @@ $('nameInput').onkeydown = e => { if (e.key === 'Enter') $('passInput').focus();
 $('passInput').onkeydown = e => { if (e.key === 'Enter') (authMode === 'register' ? $('pass2Input').focus() : $('loginBtn').click()); };
 $('pass2Input').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
 if ($('logoutBtn')) $('logoutBtn').onclick = () => {
-  const cur = (st.profile && st.profile.name) || localStorage.getItem('cr_name') || '';
+  const cur = (st.profile && (st.profile.user || st.profile.name)) || localStorage.getItem('cr_name') || '';
   const tk = tokens();
   if (cur) delete tk[cur.toLowerCase()];
   localStorage.setItem('cr_tokens', JSON.stringify(tk));
   localStorage.removeItem('cr_name');
   st.profile = null; st.noAuto = true;
   $('passInput').value = ''; $('pass2Input').value = '';
+  $('nickOverlay').classList.add('hidden');
   showScreen('login');
   toast('Đã đăng xuất! Bạn có thể đăng nhập tài khoản khác.');
+};
+if ($('nickSaveBtn')) $('nickSaveBtn').onclick = () => {
+  const v = $('nickInput').value.trim();
+  if (v.length < 2) { $('nickErr').textContent = 'Tên người chơi phải có ít nhất 2 ký tự.'; return; }
+  $('nickErr').textContent = '';
+  send({ t: 'set_nick', name: v });
+};
+if ($('nickInput')) $('nickInput').onkeydown = e => { if (e.key === 'Enter') $('nickSaveBtn').click(); };
+if ($('nameTxt')) $('nameTxt').onclick = () => {
+  if (!st.profile) return;
+  $('nickInput').value = st.profile.name || '';
+  $('nickErr').textContent = '';
+  $('nickOverlay').classList.remove('hidden');
+  setTimeout(() => $('nickInput').focus(), 50);
 };
 
 function drawLoginArt(t) {
