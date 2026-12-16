@@ -392,7 +392,15 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .rotate span { font-size: 15px; opacity: .9; }
 .rotate .phone { width: 60px; height: 100px; border: 6px solid #fff; border-radius: 14px; animation: turn 1.6s ease-in-out infinite; }
 @keyframes turn { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-@media (orientation: portrait) { .touch .rotate { display: flex; } }
+@media (orientation: portrait) { .touch:not(.on-login) .rotate { display: flex; } }
+@media (orientation: portrait) and (max-width: 600px) {
+  #login { padding: 14px; overflow-y: auto; align-items: center; }
+  .login-box { padding: 20px 18px 24px; width: 100%; max-width: 420px; }
+  .login-box .logo { font-size: 38px; letter-spacing: 3px; }
+  .login-box .tag { font-size: 13px; margin: 4px 0 14px; }
+  #nameInput, #passInput, #pass2Input { font-size: 16px; padding: 12px 14px; }
+  .login-box .btn.big { font-size: 17px; padding: 12px; }
+}
 /* phone landscape lobby: hero card side-by-side */
 @media (max-height: 500px) and (orientation: landscape) {
   .touch .topbar { padding: 4px 12px; }

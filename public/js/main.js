@@ -105,6 +105,7 @@ function onMsg(m) {
 
 function showScreen(name) {
   st.screen = name;
+  document.body.classList.toggle('on-login', name === 'login');
   for (const s of ['login', 'lobby', 'game', 'br', 'slot']) $(s).classList.toggle('hidden', s !== name);
   if (name === 'lobby') { send({ t: 'lb' }); renderLobby(); }
   if (name === 'game') G.resize();
