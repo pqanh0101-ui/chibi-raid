@@ -544,14 +544,24 @@ function renderForge() {
   const lv = it ? (it.lv || 0) : 0;
   const hits = p.forgeHits || 0, frenzy = p.frenzyLeft || 0;
 
-  // Live 5-Outcome Probabilities for current item level
+  // Live 5-Outcome Probabilities + Proportional Segmented Bar
   const od = calcForgeOdds(lv);
+  const shPct = frenzy > 0 ? 0 : od.shatter;
+  const kpPct = frenzy > 0 ? (od.keep + od.shatter) : od.keep;
+  if ($('forgeOddsBar')) {
+    $('forgeOddsBar').innerHTML =
+      `<div style="width:${od.great}%;background:#ff922b" title="Xuất sắc"></div>` +
+      `<div style="width:${od.success}%;background:#51cf66" title="Thành công"></div>` +
+      `<div style="width:${kpPct}%;background:#868e96" title="Giữ nguyên"></div>` +
+      `<div style="width:${od.damage}%;background:#fcc419" title="Hư tổn"></div>` +
+      `<div style="width:${shPct}%;background:#ff2d55" title="Vỡ đồ"></div>`;
+  }
   $('forgeBagPills').innerHTML =
-    `<span class="fb-pill flare">🔥 Xuất sắc (+2~3): <b>${od.great}%</b></span>` +
-    `<span class="fb-pill spark">✨ Thành công (+1): <b>${od.success}%</b></span>` +
-    `<span class="fb-pill dull">⚪ Giữ nguyên: <b>${od.keep}%</b></span>` +
-    `<span class="fb-pill dent">🔻 Hư tổn (-1): <b>${od.damage}%</b></span>` +
-    `<span class="fb-pill crack">💥 Vỡ mất phôi: <b>${frenzy > 0 ? '0% (🌈BẢO HỘ)' : od.shatter + '%'}</b></span>`;
+    `<span class="fb-pill flare">🔥 Xuất sắc +2~3: <b>${od.great}%</b></span>` +
+    `<span class="fb-pill spark">✨ Thành công +1: <b>${od.success}%</b></span>` +
+    `<span class="fb-pill dull">⚪ Giữ: <b>${kpPct}%</b></span>` +
+    `<span class="fb-pill dent">🔻 Hư tổn -1: <b>${od.damage}%</b></span>` +
+    `<span class="fb-pill crack">💥 Vỡ: <b>${frenzy > 0 ? '0% 🌈' : shPct + '%'}</b></span>`;
 
   // Rainbow Protection Gauge (0..10 hits -> 7 auto safe hits!)
   const anvil = $('forgeAnvilBox');
@@ -578,8 +588,8 @@ function renderForge() {
       ? '<span style="color:#00f5d4;font-weight:900">🌈 ĐANG PHÁT SÁNG 7 SẮC CẦU VỒNG — TỰ GÕ 7 PHÁT KHÔNG VỠ!</span>'
       : od.shatter === 0 ? '<span style="color:#8ce99a">✅ Cấp thấp (+0..+2): 0% Vỡ đồ — tỷ lệ thành công cực cao!</span>'
       : `<span style="color:${od.shatter >= 25 ? '#ff4d6d' : '#ffd43b'}">⚠️ Nguy cơ Vỡ mất phôi: <b>${od.shatter}%</b> · Hư tổn (-1): <b>${od.damage}%</b></span>`;
-    view.innerHTML = `<canvas width="96" height="96"></canvas><div><b style="color:${skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color};font-size:15px">${it.name}</b> <small>(${skinNames[skinTier]})</small><br>${itemStatText(it)}<br>${risk}</div>`;
-    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 96, 0.2, lv);
+    view.innerHTML = `<div class="forge-pedestal"><canvas width="128" height="128"></canvas><span class="forge-lv-chip">+${lv}</span></div><div><b style="color:${skinTier >= 5 ? '#00f5d4' : C.rarities[it.r].color};font-size:16px">${it.name}</b> <small style="color:#d0ebff">(${skinNames[skinTier]})</small><br>${itemStatText(it)}<br>${risk}</div>`;
+    ART.drawItemIcon(view.querySelector('canvas').getContext('2d'), it.slot, it.r, 128, 0.2, lv);
     sBtn.disabled = lv >= 30 || frenzy > 0;
     sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : frenzy > 0 ? `🌈 ĐANG TỰ ĐẬP (${frenzy} phát)...` : `🔨 ĐẬP BÚA (Thuế: ${fmt(tax)}g)`;
     const isEq = p.eq[it.slot] === it.uid;

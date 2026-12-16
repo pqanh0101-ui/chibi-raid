@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -181,34 +181,33 @@
           <button class="subtab" data-invtab="bag">🎒 Kho Đồ &amp; Mặc</button>
         </div>
         <div id="forgePanel">
-          <div class="forge-section-title">1. Mua Phôi Thô (+0 · 10,000 vàng) — đập lên tối đa +30 Thần Khí (6 bậc Skin tiến hóa)!</div>
-          <div class="forge-blanks" id="forgeBlanks">
-            <button class="btn tiny alt" data-blank="weapon">⚔️ Phôi Vũ Khí</button>
-            <button class="btn tiny alt" data-blank="armor">🛡️ Phôi Giáp</button>
-            <button class="btn tiny alt" data-blank="helmet">🪖 Phôi Mũ</button>
-            <button class="btn tiny alt" data-blank="boots">🥾 Phôi Giày</button>
-            <button class="btn tiny alt" data-blank="ring">💍 Phôi Nhẫn</button>
-            <button class="btn tiny alt" data-blank="amulet">📿 Phôi Dây Chuyền</button>
-          </div>
-          <div class="forge-bag-box">
-            <div class="forge-bag-head">
-              <b>📊 Tỷ lệ nhát đập hiện tại (cấp càng cao càng khó!)</b>
-            </div>
-            <div id="forgeBagPills" class="forge-bag-pills"></div>
-          </div>
           <div id="forgeAnvilBox" class="forge-anvil">
+            <div class="forge-stage-top">
+              <span class="forge-badge">⚒️ LÒ RÈN THẦN KHÍ (+30)</span>
+              <button class="btn tiny" id="forgeEquipBtn" disabled>✅ Mặc đồ</button>
+            </div>
             <div id="forgeItemView" class="forge-item-view muted">Chọn 1 phôi/trang bị bên dưới hoặc mua phôi mới (10,000g) để đặt lên Đe Rèn!</div>
+            <div id="forgeLog" class="forge-log hidden"></div>
             <div class="forge-ember-row">
               <div class="forge-ember-bar"><div id="forgeEmberFill" style="width:0%"></div><span id="forgeEmberTxt">🌈 Tích lũy Bùa Bảo Hộ: 0/10 phát</span></div>
             </div>
-            <div id="forgeLog" class="forge-log hidden"></div>
-            <div class="forge-strike-row">
-              <button class="btn huge gold" id="forgeStrikeBtn" disabled>🔨 ĐẬP BÚA</button>
-              <button class="btn tiny" id="forgeEquipBtn" disabled>✅ Mặc</button>
+            <div class="forge-odds-wrap">
+              <div id="forgeOddsBar" class="forge-odds-bar"></div>
+              <div id="forgeBagPills" class="forge-bag-pills"></div>
             </div>
+            <button class="btn huge forge-hammer-btn" id="forgeStrikeBtn" disabled>🔨 ĐẬP BÚA</button>
           </div>
-          <div class="forge-section-title">Chọn đồ trong kho để đặt lên Đe Rèn:</div>
-          <div id="forgePickGrid" class="inv-grid" style="max-height:145px"></div>
+          <div class="forge-section-title">🔥 Mua Phôi Thô (+0 · 10,000 vàng / phôi):</div>
+          <div class="forge-blanks" id="forgeBlanks">
+            <button class="forge-blank-card" data-blank="weapon"><span>⚔️</span><b>Vũ Khí</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="armor"><span>🛡️</span><b>Giáp</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="helmet"><span>🪖</span><b>Mũ</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="boots"><span>🥾</span><b>Giày</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="ring"><span>💍</span><b>Nhẫn</b><small>10,000g</small></button>
+            <button class="forge-blank-card" data-blank="amulet"><span>📿</span><b>Dây Chuyền</b><small>10,000g</small></button>
+          </div>
+          <div class="forge-section-title">🎒 Chọn trang bị trong kho đặt lên Đe Rèn:</div>
+          <div id="forgePickGrid" class="inv-grid" style="max-height:140px"></div>
         </div>
         <div id="bagPanel" class="hidden">
           <div class="inv-tools">
@@ -417,7 +416,7 @@
 </div>
 
 <script src="js/art.js?v=46"></script>
-<script src="js/main.js?v=49"></script>
+<script src="js/main.js?v=50"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>
