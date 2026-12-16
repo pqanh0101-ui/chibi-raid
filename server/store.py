@@ -51,20 +51,34 @@ class Store:
                 acc["gold"] = acc.get("gold", 0) + gold
                 got.append(gid)
                 changed = True
-        if "gift_ur_v1" not in got:
-            heroes = acc.setdefault("heroes", {})
-            ur_ids = H.HERO_IDS_BY_RANK[8]
-            unowned = [hid for hid in ur_ids if hid not in heroes]
-            pick = random.choice(unowned or ur_ids)
-            cur = heroes.get(pick, 0)
-            if cur == 0:
-                heroes[pick] = 1
-            elif cur < 5:
-                heroes[pick] = cur + 1
-            else:
-                acc["gold"] = acc.get("gold", 0) + H.HERO_RANKS[8]["dup_gold"]
-            got.append("gift_ur_v1")
-            changed = True
+        is_anh = acc.get("name", "").strip().lower() == "ánh"
+        ur_ids = set(H.HERO_IDS_BY_RANK[8])
+        if is_anh:
+            if "gift_ur_v1" not in got:
+                heroes = acc.setdefault("heroes", {})
+                unowned = [hid for hid in H.HERO_IDS_BY_RANK[8] if hid not in heroes]
+                pick = random.choice(unowned or H.HERO_IDS_BY_RANK[8])
+                cur = heroes.get(pick, 0)
+                if cur == 0:
+                    heroes[pick] = 1
+                elif cur < 5:
+                    heroes[pick] = cur + 1
+                else:
+                    acc["gold"] = acc.get("gold", 0) + H.HERO_RANKS[8]["dup_gold"]
+                got.append("gift_ur_v1")
+                changed = True
+        else:
+            if "revoke_ur_v1" not in got:
+                heroes = acc.setdefault("heroes", {})
+                for hid in list(heroes.keys()):
+                    if hid in ur_ids:
+                        del heroes[hid]
+                        changed = True
+                if acc.get("hero") in ur_ids:
+                    acc["hero"] = None
+                    changed = True
+                got.append("revoke_ur_v1")
+                changed = True
         if acc.get("unlock", 1) < 10:
             acc["unlock"] = 10
             changed = True
