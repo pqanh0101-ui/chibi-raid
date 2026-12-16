@@ -524,6 +524,22 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 /* ============ PRE-MATCH HERO SELECT ============ */
 .boss-thumb { width: 72px; height: 72px; object-fit: contain; display: block; margin: 0 auto 4px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); transition: transform .15s; }
 .boss-btn:hover .boss-thumb { transform: scale(1.1); }
+.my-power-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px; margin-bottom: 12px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(46, 38, 72, 0.85), rgba(22, 28, 48, 0.9));
+  border: 1.5px solid rgba(255, 224, 102, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.mpc-total { font-size: 20px; font-weight: 900; color: #ffe066; text-shadow: 0 2px 10px rgba(255, 212, 59, 0.4); }
+.mpc-parts { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-weight: 800; color: #e2d9c8; }
+.mpc-parts span { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(246, 231, 193, 0.25); padding: 4px 10px; border-radius: 999px; }
+.lb-power li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; margin-bottom: 6px; background: rgba(20, 26, 44, 0.72); border: 1px solid rgba(246, 231, 193, 0.2); }
+.lb-power li.me { background: linear-gradient(90deg, rgba(255, 212, 59, 0.18), rgba(24, 30, 48, 0.85)); border-color: #ffe066; }
+.lb-power .lb-left { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.lb-power .lb-name { font-size: 14px; font-weight: 900; color: #fff8e4; }
+.lb-power .lb-meta { font-size: 11px; color: #c8bfa8; font-weight: 700; }
+.lb-power .lb-val { font-size: 16px; font-weight: 900; color: #ffe066; white-space: nowrap; }
 .pm-box { background: linear-gradient(160deg, #1d2238, #121526); border: 2px solid #ffd43b; border-radius: 20px; padding: 16px 18px; width: min(920px, 95vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; }
 .pm-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.12); padding-bottom: 8px; }
 .pm-head h2 { margin: 0; font-size: 20px; color: #ffe066; }

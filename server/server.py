@@ -251,7 +251,7 @@ def handle(c, msg):
             c.send(dict(t="gacha_hero", pulls=pulls))
             send_profile(c)
     elif t == "lb":
-        c.send(dict(t="lb", allTime=store.lb["allTime"], lastMatch=store.lb["lastMatch"]))
+        c.send(dict(t="lb", powerLB=store.power_leaderboard(25)))
     elif t == "pet":
         res, err = store.buy_or_equip_pet(c.acc, msg.get("id"))
         c.send(dict(t="err" if err else "toast", msg=err or res))

@@ -212,7 +212,7 @@ function renderLobby() {
   if (!p || !C) return;
   $('goldTxt').textContent = fmt(p.gold);
   $('ticketTxt').textContent = p.tickets;
-  $('bestTxt').textContent = fmt(p.best);
+  $('bestTxt').textContent = fmt(p.power || 0);
   $('nameTxt').textContent = p.name;
   // character cards (crisp anime chibi PNGs!)
   const grid = $('charGrid');
@@ -808,10 +808,36 @@ $('salvageLow').onclick = () => {
 };
 
 function renderLB() {
-  const C = st.cfg, lb = st.lb;
-  const li = (e, i) => `<li><span>${i < 3 ? ['🥇', '🥈', '🥉'][i] : ''} ${esc(e.name)} <small class="muted">${C.characters[e.char] ? C.characters[e.char].name : ''}</small></span><b>${fmt(e.score)}</b></li>`;
-  $('lbAll').innerHTML = lb.allTime.length ? lb.allTime.map(li).join('') : '<li class="muted">Chưa có ai. Hãy là người đầu tiên!</li>';
-  $('lbLast').innerHTML = lb.lastMatch.length ? lb.lastMatch.map(li).join('') : '<li class="muted">—</li>';
+  const p = st.profile, lb = st.lb || {};
+  const myCard = $('myPowerCard');
+  if (myCard && p && p.powerDetail) {
+    const d = p.powerDetail;
+    myCard.innerHTML = `<div><div class="small muted">LỰC CHIẾN CỦA BẠN</div><div class="mpc-total">⚡ ${fmt(d.total)}</div></div>
+      <div class="mpc-parts">
+        <span>🦸 Tướng: ${fmt(d.heroes)} (${d.heroCount})</span>
+        <span>⚒️ Trang bị: ${fmt(d.gear)} (${d.eqCount}/6 mặc)</span>
+        <span>🐾 Pet: ${fmt(d.pet)}</span>
+        <span>✨ Phú: ${fmt(d.talent)}</span>
+      </div>`;
+  }
+  const rows = lb.powerLB || [];
+  const myName = p ? (p.name || '').toLowerCase() : '';
+  const li = (e, i) => {
+    const medal = i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`;
+    const isMe = myName && (e.name || '').toLowerCase() === myName;
+    const gearTxt = e.eqCount ? `⚒️ ${e.eqCount}/6 đồ (Max +${e.eqMaxLv})` : `🎒 ${e.invCount} đồ`;
+    const petTxt = e.petLabel ? ` · ${e.petLabel}` : '';
+    return `<li class="${isMe ? 'me' : ''}">
+      <div class="lb-left">
+        <div class="lb-name">${medal} ${esc(e.name)}</div>
+        <div class="lb-meta">🦸 ${e.heroCount} tướng (${esc(e.topHero)}) · ${gearTxt}${esc(petTxt)}</div>
+      </div>
+      <div class="lb-val">⚡ ${fmt(e.power)}</div>
+    </li>`;
+  };
+  if ($('lbPower')) {
+    $('lbPower').innerHTML = rows.length ? rows.map(li).join('') : '<li class="muted">Chưa có cao thủ nào. Hãy là người đầu tiên!</li>';
+  }
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

@@ -342,6 +342,101 @@ class Store:
         return f"✨ Đã đặt tên người chơi: {nick}!", None
 
     @staticmethod
+    def calc_power(acc):
+        """Calculate total Combat Power (Lực Chiến) from Heroes, Gear, Equipped Pet, and Talents."""
+        # 1. Heroes: count + rank strength (E..UUUR) + star/level + strongest hero bonus
+        RANK_PWR = [120, 220, 380, 650, 1100, 2000, 3600, 6500, 14000, 28000, 55000]
+        heroes = acc.get("heroes") or {}
+        hero_pwr = 0
+        best_hero_p = 0
+        top_hero_name = "Kiếm Sĩ"
+        top_hero_rank = ""
+        for hid, stars in heroes.items():
+            hd = H.HEROES.get(hid)
+            if not hd:
+                continue
+            ri = hd.get("rank", 0)
+            st = max(1, int(stars or 1))
+            p = int(RANK_PWR[min(ri, len(RANK_PWR) - 1)] * (1.0 + (st - 1) * 0.35)) + 150
+            hero_pwr += p
+            if p > best_hero_p:
+                best_hero_p = p
+                top_hero_name = hd["name"]
+                top_hero_rank = H.HERO_RANKS[min(ri, len(H.HERO_RANKS) - 1)]["rank"]
+        hero_pwr += int(best_hero_p * 0.25)
+
+        # 2. Gear: total item count in bag + strong equipped gear bonus
+        inv = acc.get("inv") or []
+        eq_uids = set(uid for uid in (acc.get("eq") or {}).values() if uid)
+        gear_pwr = len(inv) * 80
+        eq_count = 0
+        eq_max_lv = 0
+        for it in inv:
+            lv = int(it.get("lv", 0) or 0)
+            r = int(it.get("r", 0) or 0)
+            main_v = float(it.get("main", 0) or 0)
+            subs_n = len(it.get("subs") or {})
+            if it.get("uid") in eq_uids:
+                eq_count += 1
+                if lv > eq_max_lv:
+                    eq_max_lv = lv
+                gear_pwr += int(main_v * 28 + (lv * lv) * 35 + (r + 1) * 450 + subs_n * 220)
+            else:
+                gear_pwr += lv * 25 + r * 60
+
+        # 3. Pet: equipped pet (base atk + star tier + enhancement level) + owned pets collection
+        pets = acc.get("pets") or []
+        pstars = acc.get("petStars") or {}
+        penh = acc.get("petEnh") or {}
+        pet_pwr = len(pets) * 200
+        eq_pet = acc.get("pet")
+        pet_label = ""
+        if eq_pet and eq_pet in C.PETS:
+            pd = C.PETS[eq_pet]
+            ps = max(1, int(pstars.get(eq_pet, 1) or 1))
+            pe = max(0, int(penh.get(eq_pet, 0) or 0))
+            pet_pwr += int(pd["atk"] * 900 * (1.0 + (ps - 1) * 0.45) * (1.0 + pe * 0.15))
+            pet_label = f"{pd['icon']} {pd['name']} {ps}★" + (f" +{pe}" if pe > 0 else "")
+
+        # 4. Talents bonus
+        tal_pwr = sum(int(v or 0) for v in (acc.get("talents") or {}).values()) * 120
+
+        total = hero_pwr + gear_pwr + pet_pwr + tal_pwr
+        return dict(
+            total=total,
+            heroes=hero_pwr,
+            gear=gear_pwr,
+            pet=pet_pwr,
+            talent=tal_pwr,
+            heroCount=len(heroes),
+            topHero=f"[{top_hero_rank}] {top_hero_name}" if top_hero_rank else top_hero_name,
+            eqCount=eq_count,
+            eqMaxLv=eq_max_lv,
+            invCount=len(inv),
+            petLabel=pet_label,
+        )
+
+    def power_leaderboard(self, limit=25):
+        rows = []
+        for acc in self.accounts.values():
+            name = acc.get("name") or acc.get("user")
+            if not name:
+                continue
+            pw = self.calc_power(acc)
+            rows.append(dict(
+                name=name,
+                power=pw["total"],
+                heroCount=pw["heroCount"],
+                topHero=pw["topHero"],
+                eqCount=pw["eqCount"],
+                eqMaxLv=pw["eqMaxLv"],
+                invCount=pw["invCount"],
+                petLabel=pw["petLabel"],
+            ))
+        rows.sort(key=lambda r: (-r["power"], r["name"].lower()))
+        return rows[:limit]
+
+    @staticmethod
     def profile(acc):
         acc.setdefault("user", acc.get("name", ""))
         acc.setdefault("nickSet", True)
@@ -358,6 +453,9 @@ class Store:
         acc.setdefault("qclaimed", [])
         acc.setdefault("codes", [])
         acc.setdefault("forgeHits", 0)
+        pw = Store.calc_power(acc)
+        acc["power"] = pw["total"]
+        acc["powerDetail"] = pw
         acc.setdefault("frenzyLeft", 0)
         for sl in C.GEAR_SLOTS:
             acc["eq"].setdefault(sl, None)

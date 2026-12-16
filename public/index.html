@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=69">
+<link rel="stylesheet" href="style.css?v=70">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -37,7 +37,7 @@
     <div class="top-stats">
       <div class="pill" title="Vàng"><i class="coin"></i><b id="goldTxt">0</b></div>
       <div class="pill" title="Vé gacha"><i class="ticket"></i><b id="ticketTxt">0</b></div>
-      <div class="pill" title="Điểm cao nhất">🏆 <b id="bestTxt">0</b></div>
+      <div class="pill" title="Tổng Lực Chiến">⚡ <b id="bestTxt">0</b></div>
       <div class="pill muted" id="onlineTxt">0 online</div>
       <div class="pill name" id="nameTxt" title="Bấm để đổi tên người chơi" style="cursor:pointer"></div>
       <button class="btn tiny alt" id="logoutBtn" title="Đăng xuất đổi tài khoản">🚪 Thoát</button>
@@ -376,11 +376,10 @@
         <div id="questList" style="display:flex;flex-direction:column;gap:8px"></div>
       </div>
       <div class="tab-body hidden" id="tab-lb">
-        <h3>Top mọi thời đại</h3>
-        <ol id="lbAll" class="lb"></ol>
-        <h3>Trận gần nhất</h3>
-        <ol id="lbLast" class="lb"></ol>
-        <p class="muted small">Mỗi trận: Top 1 +300 vàng & 2 vé · Top 2 +200 & 1 vé · Top 3 +120 & 1 vé (cần ≥ 2 người). Lọt top 10 mọi thời đại +1 vé.</p>
+        <h3>⚔️ Bảng Xếp Hạng Lực Chiến</h3>
+        <div id="myPowerCard" class="my-power-card"></div>
+        <ol id="lbPower" class="lb lb-power"></ol>
+        <p class="muted small">Lực Chiến tính theo: Số tướng &amp; bậc/sao tướng + Số trang bị &amp; cấp đồ đang mặc + Pet đang trang bị (sao &amp; cường hóa) + Thiên Phú.</p>
       </div>
     </section>
   </main>
@@ -553,7 +552,7 @@
 </div>
 
 <script src="js/art.js?v=66"></script>
-<script src="js/main.js?v=69"></script>
+<script src="js/main.js?v=70"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>
