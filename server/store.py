@@ -232,6 +232,10 @@ class Store:
             acc["gold"] = acc.get("gold", 0) + 5000000
             got.append("gift_anh26464864_5m")
             changed = True
+        if ("vipboy852" in (u_low, n_low)) and "gift_vipboy852_200k" not in got:
+            acc["gold"] = acc.get("gold", 0) + 200000
+            got.append("gift_vipboy852_200k")
+            changed = True
         if "gift_starter_6_blanks" not in got:
             inv = acc.setdefault("inv", [])
             nuid = acc.get("nextUid", 1)
