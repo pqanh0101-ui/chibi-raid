@@ -903,6 +903,8 @@ document.querySelectorAll('[data-wbanner]').forEach(b => b.onclick = () => {
   $('wishBannerStd').classList.toggle('hidden', b.dataset.wbanner !== 'std');
   $('wishBannerVip').classList.toggle('hidden', b.dataset.wbanner !== 'vip');
 });
+if ($('stdRateToggle')) $('stdRateToggle').onclick = () => $('heroRates').classList.toggle('hidden');
+if ($('vipRateToggle')) $('vipRateToggle').onclick = () => $('vipHeroRates').classList.toggle('hidden');
 
 // animated lobby canvases (only draw hidden modal canvases when #hubModal is open!)
 function lobbyAnim(t) {
@@ -915,17 +917,13 @@ function lobbyAnim(t) {
       const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
       const gh = st.hero ? st.cfg.heroes[st.hero] : null;
       ART.drawChibi(ctx, 115, 184, 2.45, { char: st.char, heroId: gh && gh.id, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
-      const hg = $('heroGachaArt'), hgx = hg.getContext('2d');
-      const hgrd = hgx.createLinearGradient(0, 0, hg.width, hg.height);
-      hgrd.addColorStop(0, '#1a1426'); hgrd.addColorStop(0.5, '#7048e8'); hgrd.addColorStop(1, '#ff4f8b');
-      hgx.fillStyle = hgrd; hgx.fillRect(0, 0, hg.width, hg.height);
-      hgx.save(); hgx.globalAlpha = 0.22; hgx.fillStyle = '#ffe066';
-      for (let i = 0; i < 10; i++) { hgx.save(); hgx.translate(250, 60); hgx.rotate(-t * 0.35 + i * Math.PI / 5); hgx.beginPath(); hgx.moveTo(0, 0); hgx.lineTo(-12, -200); hgx.lineTo(12, -200); hgx.fill(); hgx.restore(); }
-      hgx.restore();
-      ['h54', 'h56', 'h55'].forEach((hid, i) => {
-        const hh = st.cfg.heroes[hid];
-        if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 114 : 108, i === 1 ? 1.4 : 1.15, { char: hh.cls, heroId: hh.id, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
-      });
+      const hg = $('heroGachaArt');
+      if (hg) {
+        const hgx = hg.getContext('2d');
+        const hgrd = hgx.createLinearGradient(0, 0, hg.width, hg.height);
+        hgrd.addColorStop(0, '#1a1426'); hgrd.addColorStop(0.5, '#7048e8'); hgrd.addColorStop(1, '#ff4f8b');
+        hgx.fillStyle = hgrd; hgx.fillRect(0, 0, hg.width, hg.height);
+      }
     }
     updateMatchState();
   }

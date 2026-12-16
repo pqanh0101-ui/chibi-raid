@@ -568,6 +568,25 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
   border: 1.5px solid rgba(246, 231, 193, .42) !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 250, 235, .15) !important;
 }
+/* ============ FULL-ART SUMMONING ALTAR STAGE ============ */
+.summon-room { display: flex; flex-direction: column; gap: 10px; }
+.summon-stage-wrap { display: flex; flex-direction: column; gap: 10px; }
+.summon-stage { position: relative; border-radius: 18px; overflow: hidden; border: 2px solid rgba(246, 231, 193, .75); box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(255, 212, 59, .22); background: #0d1224; }
+.summon-stage.vip { border-color: #ffd43b; box-shadow: 0 14px 40px rgba(0, 0, 0, .6), 0 0 28px rgba(255, 79, 139, .35); }
+.summon-art { width: 100%; max-height: 360px; object-fit: cover; display: block; }
+.summon-stage.vip .summon-art { filter: saturate(1.18) contrast(1.06); }
+.summon-vip-tag { position: absolute; top: 10px; left: 12px; background: linear-gradient(90deg, rgba(255,45,85,.88), rgba(255,146,43,.88)); color: #fff9db; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,243,191,.6); }
+.summon-pity-corner { position: absolute; left: 10px; bottom: 8px; font-size: 10.5px; font-weight: 800; color: rgba(255, 243, 191, .78); background: rgba(10, 14, 28, .48); padding: 2px 8px; border-radius: 999px; }
+.summon-rate-btn { position: absolute; top: 8px; right: 8px; background: rgba(12, 16, 30, .42); color: rgba(220, 230, 245, .58); border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 800; cursor: pointer; transition: opacity .15s, background .15s; }
+.summon-rate-btn:hover { color: #ffe066; background: rgba(12, 16, 30, .85); border-color: rgba(255, 212, 59, .5); }
+.summon-rate-pop { position: absolute; top: 32px; right: 8px; max-width: 280px; background: rgba(12, 16, 32, .92); border: 1px solid rgba(255, 212, 59, .45); border-radius: 12px; padding: 7px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; z-index: 5; backdrop-filter: blur(8px); }
+.summon-btn-bar { display: grid; grid-template-columns: 1.3fr 1.3fr 0.85fr 0.85fr; gap: 8px; }
+.summon-btn-bar.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 720px) {
+  .summon-art { max-height: 220px; }
+  .summon-btn-bar { grid-template-columns: 1fr 1fr; }
+}
+
 /* ============ GENSHIN WISH ROOM INTERIOR BOXES ============ */
 .wish-room { display: flex; flex-direction: column; gap: 10px; }
 .wish-banner-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
