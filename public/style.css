@@ -47,23 +47,27 @@ button { font-family: inherit; }
 .town-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .hub-spot {
   position: absolute; transform: translate(-50%, -50%);
-  width: 140px; height: 96px; background: transparent; border: none; cursor: pointer;
-  display: flex; align-items: flex-start; justify-content: center; padding-top: 2px;
-  transition: transform .15s;
+  width: 170px; height: 110px; background: transparent; border: none; cursor: pointer;
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 0;
+  transition: transform .15s; z-index: 3;
 }
-.hub-spot:hover { transform: translate(-50%, -56%) scale(1.08); }
+.hub-spot:hover { transform: translate(-50%, -56%) scale(1.08); z-index: 5; }
 .hub-tag {
-  white-space: nowrap; font-weight: 900; font-size: 14px; color: #fff8d6;
-  background: linear-gradient(180deg, rgba(96, 46, 12, 0.92), rgba(52, 22, 6, 0.95));
-  border: 2px solid #ffd43b; border-radius: 999px; padding: 4px 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 12px rgba(255, 212, 59, 0.35);
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
+  white-space: nowrap; font-weight: 900; color: #fff8d6;
+  background: linear-gradient(180deg, rgba(112, 52, 12, 0.94), rgba(56, 22, 6, 0.96));
+  border: 2.5px solid #ffd43b; border-radius: 14px; padding: 5px 13px;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.65), 0 0 14px rgba(255, 212, 59, 0.4);
   text-shadow: 0 2px 3px #000;
 }
+.hub-tag b { font-size: 16px; color: #fff4b8; letter-spacing: 0.3px; }
+.hub-tag small { font-size: 11px; color: #ffe8cc; font-weight: 800; opacity: 0.95; }
 .hub-spot.hot .hub-tag {
   background: linear-gradient(180deg, #ff7a18, #c92a2a);
-  border-color: #fff3bf; font-size: 15px;
+  border-color: #fff3bf;
   animation: hubPulse 1.6s ease-in-out infinite;
 }
+.hub-spot.hot .hub-tag b { font-size: 18px; color: #fff; }
 @keyframes hubPulse { 0%, 100% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 12px rgba(255,212,59,.5); } 50% { box-shadow: 0 4px 16px rgba(0,0,0,.6), 0 0 26px rgba(255,212,59,.95); } }
 
 .hub-hero-dock {
