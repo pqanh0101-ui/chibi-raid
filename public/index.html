@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -401,11 +401,11 @@
 </div>
 
 <!-- ============ OVERLAYS ============ -->
-<div id="gachaOverlay" class="overlay hidden">
-  <div class="gacha-result">
-    <h2 id="gachaTitle">Kết quả</h2>
-    <div id="gachaCards" class="gacha-cards"></div>
-    <button class="btn big" id="gachaClose">Tuyệt vời!</button>
+<div id="gachaOverlay" class="overlay hidden wish-overlay">
+  <button class="wish-close" id="gachaClose" title="Đóng">✕</button>
+  <div class="wish-stage">
+    <h2 id="gachaTitle" class="wish-title">🌟 Kết Quả Triệu Hồi</h2>
+    <div id="gachaCards" class="wish-row"></div>
   </div>
 </div>
 
@@ -428,7 +428,7 @@
 </div>
 
 <script src="js/art.js?v=46"></script>
-<script src="js/main.js?v=52"></script>
+<script src="js/main.js?v=53"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

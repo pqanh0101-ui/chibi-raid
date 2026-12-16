@@ -948,24 +948,41 @@ function showGacha(items) {
 function showHeroGacha(pulls) {
   const C = st.cfg, box = $('gachaCards');
   box.innerHTML = '';
-  $('gachaTitle').textContent = pulls.length > 1 ? '🌟 Kết quả Triệu Hồi x10' : '🌟 Kết quả Triệu Hồi Tướng';
-  pulls.forEach((pl, i) => {
+  $('gachaTitle').textContent = pulls.length > 1 ? '✦ KẾT QUẢ TRIỆU HỒI ×10 ✦' : '✦ KẾT QUẢ TRIỆU HỒI TƯỚNG ✦';
+  const MYTHICS = new Set(['h51', 'h52', 'h53', 'h54', 'h55', 'h56']);
+  // Sort highest rarity on the left -> lower rarity on the right (just like Genshin 10-pull!)
+  const ordered = [...pulls].sort((a, b) => C.heroes[b.id].rankIdx - C.heroes[a.id].rankIdx);
+  ordered.forEach((pl, i) => {
     const h = C.heroes[pl.id];
-    const d = document.createElement('div');
-    d.className = 'gcard r' + (h.rankIdx >= 6 ? 4 : h.rankIdx >= 5 ? 3 : 2);
-    d.style.setProperty('--rc', h.color);
-    const sub = pl.isNew ? '✨ MỚI!' : pl.dupGold ? `Trùng (+${pl.dupGold} vàng)` : `Nâng lên ★${pl.stars}!`;
-    d.innerHTML = `<div class="back">★</div><div class="front"><canvas width="144" height="144"></canvas><div class="rname">Hạng ${h.rank} · x${h.mult}</div><div class="iname">${h.name}</div><div class="istat">${C.characters[h.cls].name} · ${sub}</div></div>`;
-    const ctx = d.querySelector('canvas').getContext('2d');
-    ART.drawChibi(ctx, 72, 130, 1.65, { char: h.cls, heroId: h.id, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.35 });
-    box.appendChild(d);
-    setTimeout(() => d.classList.add('flip'), 300 + i * 170);
+    const tierCls = h.rankIdx >= 8 ? 't-mythic' : h.rankIdx >= 5 ? 't-gold' : h.rankIdx >= 3 ? 't-purple' : 't-blue';
+    const starCnt = h.rankIdx >= 8 ? 6 : h.rankIdx >= 5 ? 5 : h.rankIdx >= 3 ? 4 : 3;
+    const src = `assets/heroes/${MYTHICS.has(h.id) ? h.id : h.cls}.png`;
+    const slot = document.createElement('div');
+    slot.className = `wish-slot ${tierCls}`;
+    slot.style.animationDelay = `${i * 85}ms`;
+    const convTxt = pl.isNew ? '' : (pl.dupGold ? `+${fmt(pl.dupGold)}g` : `★${pl.stars} ↑`);
+    slot.innerHTML = `
+      <div class="wish-beam"></div>
+      ${pl.isNew ? '<span class="wish-new">New</span>' : ''}
+      <div class="wish-arch">
+        <div class="wish-inner">
+          <div class="wish-glint">✦</div>
+          <img class="wish-img" src="${src}" alt="${h.name}">
+          <div class="wish-meta">
+            <span class="wish-rank" style="background:${h.color}">${h.rank}</span>
+            <div class="wish-name" title="${h.name}">${h.name}</div>
+            <div class="wish-stars">${'★'.repeat(Math.min(5, starCnt))}</div>
+          </div>
+        </div>
+      </div>
+      ${convTxt ? `<div class="wish-conv">${convTxt}</div>` : ''}`;
+    box.appendChild(slot);
   });
   const best = Math.max(...pulls.map(pl => C.heroes[pl.id].rankIdx));
-  if (best >= 5) setTimeout(() => {
+  if (best >= 5) {
     const f = document.createElement('div'); f.className = 'flash'; f.style.background = C.heroRanks[best].color;
-    document.body.appendChild(f); setTimeout(() => f.remove(), 900);
-  }, 300 + pulls.length * 170);
+    document.body.appendChild(f); setTimeout(() => f.remove(), 750);
+  }
   $('gachaOverlay').classList.remove('hidden');
 }
 $('gachaClose').onclick = () => $('gachaOverlay').classList.add('hidden');
