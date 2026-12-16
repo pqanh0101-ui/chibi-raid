@@ -521,10 +521,11 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .ft-bottom-bar { display: flex; height: 4px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.1); }
 .ft-bottom-bar > div { height: 100%; transition: width .25s; }
 .ft-anvil-stage { position: relative; padding-top: 4px; }
-.ft-anvil-wrap { position: relative; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-.ft-weapon-slot { position: relative; z-index: 3; margin-bottom: -10px; transition: transform .12s; }
-.ft-weapon-slot canvas { width: 88px; height: 88px; border-radius: 14px; }
-.ft-room.rainbow .ft-weapon-slot canvas { box-shadow: 0 0 22px #00f5d4, 0 0 38px #ffe066; border: 2px solid #fff9db; }
+.ft-anvil-wrap { position: relative; height: 142px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.ft-weapon-slot { position: relative; z-index: 3; width: 100%; display: flex; align-items: center; justify-content: center; margin-bottom: -14px; transition: transform .12s; }
+.ft-item-img { max-width: 84%; max-height: 118px; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 10px 14px rgba(0,0,0,.8)); transition: transform .15s, filter .2s; }
+.ft-item-img.wide { width: 82%; max-height: 106px; }
+.ft-room.rainbow .ft-item-img { filter: drop-shadow(0 0 12px #00f5d4) drop-shadow(0 0 24px #ffe066) drop-shadow(0 0 36px #ff4f8b); transform: scale(1.04); }
 .ft-anvil-iron { width: 82%; height: 34px; background: linear-gradient(180deg, #3c3f46 0%, #1d1f24 45%, #111216 100%); border-top: 3px solid #6c727f; border-radius: 6px 22px 8px 8px; box-shadow: 0 8px 18px rgba(0,0,0,.75); position: relative; z-index: 2; }
 .ft-hammer { position: absolute; right: 8%; top: 10px; font-size: 46px; z-index: 4; transform: rotate(-22deg); transition: transform .1s; user-select: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.7)); }
 .ft-hammer.swing { transform: rotate(-76deg) translate(-18px, 24px) scale(1.1); }

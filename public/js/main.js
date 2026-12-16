@@ -621,14 +621,14 @@ function renderForge() {
     $('forgeOddsBar').innerHTML = cols.map(c => `<div style="width:${c.pct}%;background:${c.col}"></div>`).join('');
   }
 
-  // Board Header + Item on Anvil
-  const sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn'), cv = $('ftItemCv');
+  // Board Header + High-Detail 3D Gear Sprite on Anvil!
+  const sBtn = $('forgeStrikeBtn'), eBtn = $('forgeEquipBtn'), imgEl = $('ftItemImg');
   if (!it) {
     $('ftName').textContent = 'Chưa đặt trang bị';
     $('ftSub').textContent = 'Mua 1 Phôi (10,000 G) hoặc chọn đồ trong kho bên dưới để đặt lên Đe!';
     $('ftLv').textContent = '+0';
     $('ftTax').textContent = '—';
-    if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    if (imgEl) imgEl.classList.add('hidden');
     sBtn.disabled = true; sBtn.textContent = '🔨 ĐẬP BÚA';
     eBtn.disabled = true;
   } else {
@@ -640,7 +640,11 @@ function renderForge() {
     $('ftSub').innerHTML = `<b>${skinNames[skinTier]}</b> · ${itemStatText(it)}`;
     $('ftLv').textContent = `+${lv}`;
     $('ftTax').textContent = frenzy > 0 ? '0 G (🌈 MIỄN PHÍ)' : `${fmt(tax)} G`;
-    if (cv) ART.drawItemIcon(cv.getContext('2d'), it.slot, it.r, 128, 0.2, lv);
+    if (imgEl) {
+      imgEl.src = `assets/forge/${it.slot}_${skinTier}.png?v=55`;
+      imgEl.classList.remove('hidden');
+      imgEl.classList.toggle('wide', it.slot === 'weapon');
+    }
     sBtn.disabled = lv >= 30 || frenzy > 0;
     sBtn.textContent = lv >= 30 ? '🌟 ĐÃ TỐI ĐA +30 THẦN KHÍ!' : frenzy > 0 ? `🌈 TỰ ĐẬP KHÔNG VỠ (${frenzy}/7)...` : `🔨 ĐẬP BÚA (${fmt(tax)} G)`;
     const isEq = p.eq[it.slot] === it.uid;

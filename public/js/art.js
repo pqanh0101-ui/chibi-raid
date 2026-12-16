@@ -4,7 +4,7 @@
 const ART = {};
 
 // ---------------- Preloaded Transparent Anime Chibi PNG Sprites ----------------
-const HERO_SPR = {}, PET_SPR = {}, WEAP_SPR = {}, GEAR_SPR = {}, MOB_SPR = {};
+const HERO_SPR = {}, PET_SPR = {}, WEAP_SPR = {}, GEAR_SPR = {}, MOB_SPR = {}, FORGE_SPR = {};
 const ARENA_TILE = new Image();
 ARENA_TILE.src = 'assets/arena_tile.png';
 function _loadImg(map, key, src) {
@@ -18,8 +18,11 @@ function _loadImg(map, key, src) {
   .forEach(k => _loadImg(PET_SPR, k, `assets/pets/${k}.png`));
 ['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo']
   .forEach(k => _loadImg(WEAP_SPR, k, `assets/weapons/${k}.png`));
-['weapon', 'armor', 'helmet', 'boots', 'ring', 'amulet']
-  .forEach(k => _loadImg(GEAR_SPR, k, `assets/gear/${k}.png`));
+['weapon', 'armor', 'helmet', 'boots', 'ring', 'amulet'].forEach(k => {
+  _loadImg(GEAR_SPR, k, `assets/gear/${k}.png`);
+  FORGE_SPR[k] = [];
+  for (let i = 0; i < 6; i++) _loadImg(FORGE_SPR[k], i, `assets/forge/${k}_${i}.png`);
+});
 ART.gearReady = () => Object.values(GEAR_SPR).every(im => im.complete && im.naturalWidth);
 ['slime', 'goblin', 'bat', 'orc']
   .forEach((k, i) => _loadImg(MOB_SPR, i, `assets/mobs/${k}.png`));
@@ -1327,6 +1330,17 @@ ART.drawItemIcon = function (ctx, slot, rarity, size, t = 0, lv = 0) {
     ctx.save(); ctx.rotate(t); ctx.globalAlpha = tier >= 5 ? 0.45 : 0.3; ctx.fillStyle = tier >= 5 ? '#ffe066' : '#fff';
     for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -30); ctx.lineTo(4, -30); ctx.fill(); }
     ctx.restore();
+  }
+  const fim = FORGE_SPR[slot] && FORGE_SPR[slot][tier];
+  if (fim && fim.complete && fim.naturalWidth) {
+    ctx.save();
+    if (slot === 'weapon') ctx.rotate(-Math.PI / 4);
+    const sc = Math.min(54 / fim.naturalWidth, 54 / fim.naturalHeight);
+    const dw = fim.naturalWidth * sc, dh = fim.naturalHeight * sc;
+    ctx.drawImage(fim, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+    ctx.restore();
+    return;
   }
   if (slot === 'weapon') {
     drawWeaponSkinIcon(ctx, tier, c, t);
