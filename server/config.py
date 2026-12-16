@@ -357,12 +357,12 @@ PETS = {
 
 # ---------------- Permanent Talents (Bảng Thiên Phú Vĩnh Viễn) ----------------
 TALENTS = {
-    "atk":  dict(name="Chiến Lực",  icon="⚔️", max=10, base=400, step=350, val=5,  desc="+5% Sát thương vĩnh viễn / cấp"),
-    "hp":   dict(name="Sinh Mệnh",  icon="❤️", max=10, base=400, step=350, val=6,  desc="+6% Máu tối đa vĩnh viễn / cấp"),
-    "spd":  dict(name="Thần Tốc",   icon="👟", max=10, base=350, step=300, val=3,  desc="+3% Tốc chạy vĩnh viễn / cấp"),
-    "crit": dict(name="Sát Thủ",    icon="💥", max=10, base=450, step=400, val=2,  desc="+2% Chí mạng vĩnh viễn / cấp"),
-    "gold": dict(name="Tài Phú",    icon="💰", max=10, base=400, step=350, val=10, desc="+10% Vàng nhặt được vĩnh viễn / cấp"),
-    "xp":   dict(name="Học Giả",    icon="📘", max=10, base=450, step=400, val=8,  desc="+8% Kinh nghiệm trong trận / cấp"),
+    "atk":  dict(name="Chiến Lực",  icon="⚔️", max=10, base=8000,  step=6000, val=5,  desc="+5% Sát thương vĩnh viễn / cấp"),
+    "hp":   dict(name="Sinh Mệnh",  icon="❤️", max=10, base=8000,  step=6000, val=6,  desc="+6% Máu tối đa vĩnh viễn / cấp"),
+    "spd":  dict(name="Thần Tốc",   icon="👟", max=10, base=7000,  step=5500, val=3,  desc="+3% Tốc chạy vĩnh viễn / cấp"),
+    "crit": dict(name="Sát Thủ",    icon="💥", max=10, base=10000, step=7500, val=2,  desc="+2% Chí mạng vĩnh viễn / cấp"),
+    "gold": dict(name="Tài Phú",    icon="💰", max=10, base=9000,  step=6500, val=10, desc="+10% Vàng nhặt được vĩnh viễn / cấp"),
+    "xp":   dict(name="Học Giả",    icon="📘", max=10, base=9000,  step=6500, val=8,  desc="+8% Kinh nghiệm trong trận / cấp"),
 }
 
 # ---------------- Quests & Giftcodes ----------------
