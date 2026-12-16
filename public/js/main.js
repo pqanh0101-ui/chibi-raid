@@ -147,40 +147,37 @@ function renderLobby() {
   $('ticketTxt').textContent = p.tickets;
   $('bestTxt').textContent = fmt(p.best);
   $('nameTxt').textContent = p.name;
-  // character cards
+  // character cards (crisp anime chibi PNGs!)
   const grid = $('charGrid');
   if (!grid.children.length) {
     for (const key in C.characters) {
       const ch = C.characters[key];
       const d = document.createElement('div');
       d.className = 'char-card'; d.dataset.k = key;
-      d.innerHTML = `<canvas width="192" height="192"></canvas><b>${ch.name}</b><small>${ch.role}</small>`;
+      d.innerHTML = `<img class="hero-png" src="assets/heroes/${key}.png" alt="${ch.name}"><b>${ch.name}</b><small>${ch.role}</small>`;
       d.onclick = () => { send({ t: 'setchar', char: key, hair: st.hair }); localStorage.setItem('cr_char', key); };
       grid.appendChild(d);
     }
   }
   for (const d of grid.children) {
     d.classList.toggle('sel', !st.hero && d.dataset.k === st.char);
-    const ctx = d.querySelector('canvas').getContext('2d');
-    ctx.clearRect(0, 0, 192, 192);
-    ART.drawChibi(ctx, 96, 170, 2.3, { char: d.dataset.k, hair: (!st.hero && d.dataset.k === st.char) ? st.hair : null, t: 0.3, a: 0.4 });
   }
-  // 50 gacha heroes collection
+  // 56 gacha heroes collection
   const owned = p.heroes || {};
-  $('myHeroesTab').textContent = `🌟 Tướng Gacha (${Object.keys(owned).length}/50)`;
+  $('myHeroesTab').textContent = `🌟 Tướng Gacha (${Object.keys(owned).length}/${Object.keys(C.heroes).length})`;
   const hg = $('heroGrid');
   if (!hg.children.length) {
     const list = Object.values(C.heroes).sort((a, b) => b.rankIdx - a.rankIdx || a.id.localeCompare(b.id));
+    const MYTHICS = new Set(['h51', 'h52', 'h53', 'h54', 'h55', 'h56']);
     for (const h of list) {
       const d = document.createElement('div');
       d.className = 'char-card'; d.dataset.h = h.id;
-      d.innerHTML = `<span class="rank-badge" style="background:${h.color}">${h.rank}</span><span class="star-badge"></span><canvas width="192" height="192"></canvas><b>${h.name}</b><small>${C.characters[h.cls].name}</small>`;
+      const src = `assets/heroes/${MYTHICS.has(h.id) ? h.id : h.cls}.png`;
+      d.innerHTML = `<span class="rank-badge" style="background:${h.color}">${h.rank}</span><span class="star-badge"></span><img class="hero-png" src="${src}" alt="${h.name}"><b>${h.name}</b><small>${C.characters[h.cls].name}</small>`;
       d.onclick = () => {
         if (!(st.profile.heroes && st.profile.heroes[h.id])) return toast('Chưa sở hữu tướng này — hãy vào Triệu Hồi Tướng!');
         send({ t: 'setchar', hero: h.id, hair: null });
       };
-      const ctx = d.querySelector('canvas').getContext('2d');
-      ART.drawChibi(ctx, 96, 170, 2.3, { char: h.cls, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.4 });
       hg.appendChild(d);
     }
   }
@@ -274,9 +271,10 @@ function renderPetsAndTalents() {
   const owned = new Set(p.pets || []);
   $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
     const has = owned.has(id), eq = p.pet === id;
-    return `<div style="padding:8px;border-radius:12px;background:${eq ? '#fff3bf' : '#f8f9fa'};border:2px solid ${eq ? d.color : '#e9ecef'}">
-      <div style="font-weight:900;font-size:14px">${d.icon} ${d.name}</div>
-      <div class="muted small" style="margin:3px 0 6px">${d.desc}</div>
+    return `<div style="padding:8px;border-radius:14px;background:${eq ? 'linear-gradient(135deg,#fff9db,#ffe8cc)' : 'rgba(255,255,255,.92)'};border:2px solid ${eq ? d.color : '#e9ecef'};text-align:center">
+      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:68px;height:68px;object-fit:contain;margin:0 auto 2px;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18))">
+      <div style="font-weight:900;font-size:13px">${d.name}</div>
+      <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
       <button class="btn tiny ${eq ? 'alt' : 'gold'}" data-pet="${id}" style="width:100%">${eq ? '✓ Đang dùng (Cất)' : has ? 'Trang bị' : `Mua ${fmt(d.cost)}g`}</button>
     </div>`;
   }).join('');
@@ -505,7 +503,7 @@ function lobbyAnim(t) {
     ctx.clearRect(0, 0, c.width, c.height);
     const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
     const gh = st.hero ? st.cfg.heroes[st.hero] : null;
-    ART.drawChibi(ctx, 115, 184, 2.75, { char: st.char, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
+    ART.drawChibi(ctx, 115, 184, 2.45, { char: st.char, heroId: gh && gh.id, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
     const g = $('gachaArt'), gx = g.getContext('2d');
     const grd = gx.createLinearGradient(0, 0, g.width, g.height);
     grd.addColorStop(0, '#5f3dc4'); grd.addColorStop(0.5, '#d6336c'); grd.addColorStop(1, '#f59f00');
@@ -524,7 +522,7 @@ function lobbyAnim(t) {
     hgx.restore();
     ['h54', 'h56', 'h55'].forEach((hid, i) => {
       const hh = st.cfg.heroes[hid];
-      if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 114 : 108, i === 1 ? 1.5 : 1.25, { char: hh.cls, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
+      if (hh) ART.drawChibi(hgx, 175 + i * 76, i === 1 ? 114 : 108, i === 1 ? 1.4 : 1.15, { char: hh.cls, heroId: hh.id, style: hh.style, rankIdx: hh.rankIdx, t: t + i, a: 0.2, weapon: 4, armor: 4 });
     });
     updateMatchState();
   }
@@ -576,7 +574,7 @@ function showHeroGacha(pulls) {
     const sub = pl.isNew ? '✨ MỚI!' : pl.dupGold ? `Trùng (+${pl.dupGold} vàng)` : `Nâng lên ★${pl.stars}!`;
     d.innerHTML = `<div class="back">★</div><div class="front"><canvas width="144" height="144"></canvas><div class="rname">Hạng ${h.rank} · x${h.mult}</div><div class="iname">${h.name}</div><div class="istat">${C.characters[h.cls].name} · ${sub}</div></div>`;
     const ctx = d.querySelector('canvas').getContext('2d');
-    ART.drawChibi(ctx, 72, 130, 1.75, { char: h.cls, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.35 });
+    ART.drawChibi(ctx, 72, 130, 1.65, { char: h.cls, heroId: h.id, style: h.style, rankIdx: h.rankIdx, t: 0.3, a: 0.35 });
     box.appendChild(d);
     setTimeout(() => d.classList.add('flip'), 300 + i * 170);
   });
@@ -1063,13 +1061,9 @@ const G = (() => {
       ctx.save(); ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 3;
       ctx.fillStyle = 'rgba(255,236,153,.14)'; ctx.beginPath(); ctx.arc(d.x, d.y - 24, 34, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
     }
-    // floating Battle Pet companion
+    // floating Battle Pet companion (anime chibi PNG sprite!)
     if (p.pet && C.pets && C.pets[p.pet]) {
-      const pd = C.pets[p.pet], px = d.x - 36, py = d.y - 24 + Math.sin(now * 5 + p.i) * 5;
-      ctx.save(); ctx.fillStyle = 'rgba(20,14,34,.75)'; ctx.strokeStyle = pd.color; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(px, py, 14, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(pd.icon, px, py + 1); ctx.restore();
+      ART.drawPet(ctx, p.pet, d.x - 42, d.y - 16, now + p.i, 1.0);
     }
     // berserker rage aura
     if (p.f & 64) {
@@ -1102,7 +1096,7 @@ const G = (() => {
     };
     drawOrbs(false);
     ART.drawChibi(ctx, d.x, d.y, 1, {
-      char: p.c, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
+      char: p.c, heroId: p.hid, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: p.h, a: (p.f & 4) ? now * 14 : p.a, t: now + p.i, moving, atkT, weapon: p.w, armor: p.ar,
       hurt: p.f & 16, alpha: blink ? 0.45 : 1, seed: p.i,
     });
     drawOrbs(true);

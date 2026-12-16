@@ -3,6 +3,35 @@
 
 const ART = {};
 
+// ---------------- Preloaded Transparent Anime Chibi PNG Sprites ----------------
+const HERO_SPR = {}, PET_SPR = {}, WEAP_SPR = {};
+function _loadImg(map, key, src) {
+  const im = new Image();
+  im.src = src;
+  map[key] = im;
+}
+['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo',
+ 'h51', 'h52', 'h53', 'h54', 'h55', 'h56'].forEach(k => _loadImg(HERO_SPR, k, `assets/heroes/${k}.png`));
+['dog', 'icecat', 'firedrg', 'healbun', 'zapowl', 'voidfox', 'phoenix', 'unicorn']
+  .forEach(k => _loadImg(PET_SPR, k, `assets/pets/${k}.png`));
+['sword', 'knight', 'archer', 'mage', 'assassin', 'priest', 'gunner', 'berserker', 'cryo']
+  .forEach(k => _loadImg(WEAP_SPR, k, `assets/weapons/${k}.png`));
+
+ART.drawPet = function (ctx, petId, x, y, t, s = 1) {
+  const im = PET_SPR[petId];
+  const bob = Math.sin(t * 5) * 4.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ellipse(ctx, 0, 14, 15, 5, 'rgba(0,0,0,.22)');
+  if (im && im.complete && im.naturalWidth) {
+    ctx.drawImage(im, -22, -26 + bob, 44, 44);
+  } else {
+    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(0, -4 + bob, 12, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+};
+
 ART.CHAR_STYLE = {
   sword:    { outfit: '#3d7bff', outfit2: '#2a56c6', trim: '#ffd166', eye: '#2b59c3', hair: '#ff7a59' },
   knight:   { outfit: '#c9d2e3', outfit2: '#8f9bb3', trim: '#ffcf56', eye: '#3a3f58', hair: '#ffd166' },
@@ -265,6 +294,36 @@ ART.drawChibi = function (ctx, x, y, s, o) {
   }
   ellipse(ctx, 0, 1, 17, 6, 'rgba(0,0,0,.22)');
   ctx.translate(0, -bob);
+
+  // Use high-res transparent anime chibi PNG sprite if loaded!
+  const sprKey = (o.heroId && HERO_SPR[o.heroId]) ? o.heroId : o.char;
+  const spr = HERO_SPR[sprKey];
+  if (spr && spr.complete && spr.naturalWidth) {
+    const isMythic = o.heroId && HERO_SPR[o.heroId];
+    const sz = isMythic ? 84 : 74;
+    const tilt = o.moving ? Math.sin(t * 11) * 0.06 : Math.sin(t * 2.5) * 0.015;
+    const wim = WEAP_SPR[o.char];
+    ctx.save();
+    ctx.rotate(tilt);
+    ctx.scale(face, 1);
+    if (o.hurt) ctx.filter = 'brightness(1.7) saturate(1.8)';
+    ctx.drawImage(spr, -sz / 2, -sz + 8, sz, sz);
+    ctx.restore();
+    // Separate PNG weapon sprite swings/aims cleanly on attack!
+    if (wim && wim.complete && wim.naturalWidth && (o.atkT > 0 || o.showWeapon)) {
+      ctx.save();
+      ctx.translate(0, -22);
+      let a = o.a || 0;
+      if (o.atkT > 0 && (o.char === 'sword' || o.char === 'knight' || o.char === 'assassin' || o.char === 'berserker')) {
+        a += (o.atkT - 0.5) * 2.4 * face * -1;
+      }
+      ctx.rotate(a);
+      ctx.drawImage(wim, 8, -20, 40, 40);
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
 
   const drawW = () => {
     ctx.save();
