@@ -299,15 +299,15 @@ function renderLobby() {
     } else cell.innerHTML = `<div class="muted"><b>${sd.name}</b><br>Trống</div>`;
     eqBox.appendChild(cell);
   }
-  // hero gacha (E..UUUR only; equipment is now forged at Blacksmith!)
+  // hero gacha (E..UUUR sleek jewel chips!)
   const htot = C.heroRanks.reduce((a, b) => a + b.weight, 0);
   $('heroRates').innerHTML = C.heroRanks.map(r => {
     const pct = r.weight / htot * 100;
     const txt = pct < 0.001 ? pct.toFixed(4) : pct < 0.01 ? pct.toFixed(3) : pct < 1 ? parseFloat(pct.toFixed(3)) : parseFloat(pct.toFixed(1));
-    return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
+    return `<span class="wr-chip" style="border-color:${r.color}88"><span class="wr-dot" style="background:${r.color}"></span><span style="color:${r.color}">${r.rank}</span><span class="wr-pct">${txt}%</span></span>`;
   }).join('');
-  $('heroPityTxt').textContent = `Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
-  $('hg1c').textContent = `${C.heroCost1} vàng`; $('hg10c').textContent = `${C.heroCost10} vàng`;
+  $('heroPityTxt').textContent = `✦ Bảo hiểm: còn ${C.heroPity - (p.heroPity || 0)} lượt chắc chắn ra tướng hạng S trở lên`;
+  $('hg1c').textContent = `${fmt(C.heroCost1)} vàng`; $('hg10c').textContent = `${fmt(C.heroCost10)} vàng`;
   $('hg1').disabled = p.gold < C.heroCost1; $('hg10').disabled = p.gold < C.heroCost10;
   $('ht1').disabled = p.tickets < 1; $('ht10').disabled = p.tickets < 10;
   if (C.vipHeroWeights && $('vipHeroRates')) {
@@ -317,7 +317,7 @@ function renderLobby() {
       if (!w) return '';
       const pct = w / vtot * 100;
       const txt = pct < 1 ? parseFloat(pct.toFixed(2)) : parseFloat(pct.toFixed(1));
-      return `<div style="background:${r.color}">${r.rank}<br>${txt}%</div>`;
+      return `<span class="wr-chip" style="border-color:${r.color}99"><span class="wr-dot" style="background:${r.color}"></span><span style="color:${r.color}">${r.rank}</span><span class="wr-pct">${txt}%</span></span>`;
     }).join('');
     $('vhg1c').textContent = `${fmt(C.vipHeroCost1)} vàng`; $('vhg10c').textContent = `${fmt(C.vipHeroCost10)} vàng`;
     $('vhg1').disabled = p.gold < C.vipHeroCost1; $('vhg10').disabled = p.gold < C.vipHeroCost10;
@@ -897,6 +897,11 @@ document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-ctab]').forEach(x => x.classList.toggle('active', x === b));
   $('charGrid').classList.toggle('hidden', b.dataset.ctab !== 'base');
   $('heroGrid').classList.toggle('hidden', b.dataset.ctab !== 'gacha');
+});
+document.querySelectorAll('[data-wbanner]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-wbanner]').forEach(x => x.classList.toggle('active', x === b));
+  $('wishBannerStd').classList.toggle('hidden', b.dataset.wbanner !== 'std');
+  $('wishBannerVip').classList.toggle('hidden', b.dataset.wbanner !== 'vip');
 });
 
 // animated lobby canvases (only draw hidden modal canvases when #hubModal is open!)

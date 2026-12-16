@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -153,28 +153,62 @@
         <button class="tab" data-tab="lb">🏆 Top</button>
       </div>
       <div class="tab-body" id="tab-gacha">
-        <div id="gachaHero">
-          <div class="gacha-banner hero-banner">
-            <canvas id="heroGachaArt" width="360" height="120"></canvas>
-            <div class="banner-title">Triệu Hồi 56 Tướng (E → UUUR)</div>
+        <div id="gachaHero" class="wish-room">
+          <!-- Banner Switcher (Normal 56 Heroes vs VIP S->UUUR) -->
+          <div class="wish-banner-tabs">
+            <button class="wb-tab active" data-wbanner="std">
+              <img src="assets/heroes/h51.png" alt="Standard">
+              <div><b>🌟 Cầu Nguyện Anh Hùng</b><small>56 Tướng (E → UUUR)</small></div>
+            </button>
+            <button class="wb-tab vip" data-wbanner="vip">
+              <img src="assets/heroes/h56.png" alt="VIP">
+              <div><b>👑 Cầu Nguyện Thần Tướng</b><small>Chỉ ra S → UUUR</small></div>
+            </button>
           </div>
-          <div id="heroRates" class="rates rates8"></div>
-          <div class="pity muted" id="heroPityTxt"></div>
-          <div class="gacha-btns">
-            <button class="btn" id="hg1">Triệu hồi x1<small id="hg1c"></small></button>
-            <button class="btn gold" id="hg10">Triệu hồi x10<small id="hg10c"></small></button>
-            <button class="btn alt" id="ht1">Dùng vé x1<small>1 vé</small></button>
-            <button class="btn alt" id="ht10">Dùng vé x10<small>10 vé</small></button>
-          </div>
-          <div style="margin-top:10px;padding:10px;border-radius:14px;background:linear-gradient(135deg,#241038,#4c1d57);border:2px solid #ffd43b">
-            <div style="font-weight:900;color:#ffe066;margin-bottom:6px">👑 VÒNG QUAY THẦN TƯỚNG (CHỈ RA S → UUUR)</div>
-            <div id="vipHeroRates" class="rates" style="margin-bottom:8px"></div>
-            <div class="gacha-btns">
-              <button class="btn gold" id="vhg1">Quay Thần x1<small id="vhg1c">10,000 vàng</small></button>
-              <button class="btn" id="vhg10" style="background:linear-gradient(135deg,#ff2d55,#f59f00)">Quay Thần x10<small id="vhg10c">90,000 vàng</small></button>
+
+          <!-- Standard Banner Card (Genshin Ivory-Azure Showcase!) -->
+          <div id="wishBannerStd" class="wish-card-box">
+            <div class="wish-card-hero">
+              <div class="wish-card-info">
+                <span class="wish-tag">✦ Cầu Nguyện Nhân Vật</span>
+                <h3 class="wish-headline">Thánh Điện <span>Anh Hùng</span></h3>
+                <div class="wish-ribbon">✦ Quay ×10 chắc chắn nhận tướng <b>B+</b> · Bảo hiểm hạng <b>S+</b>!</div>
+                <div class="wish-pity-pill" id="heroPityTxt"></div>
+              </div>
+              <div class="wish-card-art">
+                <canvas id="heroGachaArt" width="360" height="170"></canvas>
+              </div>
+            </div>
+            <div id="heroRates" class="wish-rate-chips"></div>
+            <div class="wish-action-row">
+              <button class="wish-btn" id="hg1"><b>Cầu Nguyện ×1</b><small id="hg1c"></small></button>
+              <button class="wish-btn gold" id="hg10"><b>Cầu Nguyện ×10</b><small id="hg10c"></small></button>
+              <button class="wish-btn ticket" id="ht1"><b>🎫 Dùng Vé ×1</b><small>1 vé gacha</small></button>
+              <button class="wish-btn ticket" id="ht10"><b>🎫 Dùng Vé ×10</b><small>10 vé gacha</small></button>
             </div>
           </div>
-          <p class="muted small">56 tướng từ <b>E</b> đến <b style="color:#00f5d4">UR</b>, <b style="color:#ffe066">UUR</b> &amp; <b style="color:#ff2d55">UUUR</b> (tối đa x6.0, bộ chiêu độc quyền!). Quay trùng tăng <b>★ Sao</b> (+10%/sao, tối đa ★5). Quay x10 chắc chắn <b>B+</b>.</p>
+
+          <!-- VIP God Banner Card (Genshin Gold-Crimson Showcase!) -->
+          <div id="wishBannerVip" class="wish-card-box vip-box hidden">
+            <div class="wish-card-hero">
+              <div class="wish-card-info">
+                <span class="wish-tag vip">👑 Cầu Nguyện Giới Hạn</span>
+                <h3 class="wish-headline vip">Đỉnh Cao <span>Thần Tướng</span></h3>
+                <div class="wish-ribbon vip">✦ <b>100% chỉ ra tướng S → UUUR</b> (không có tướng thấp hơn)!</div>
+                <div class="wish-pity-pill">✦ Bộ kỹ năng độc quyền · Sức mạnh tối đa ×6.0 · Quay trùng tăng ★ Sao!</div>
+              </div>
+              <div class="wish-card-art vip-art">
+                <img src="assets/heroes/h54.png" class="vip-h side" alt="UUR">
+                <img src="assets/heroes/h56.png" class="vip-h mid" alt="UUUR">
+                <img src="assets/heroes/h55.png" class="vip-h side" alt="UUR">
+              </div>
+            </div>
+            <div id="vipHeroRates" class="wish-rate-chips"></div>
+            <div class="wish-action-row two">
+              <button class="wish-btn gold" id="vhg1"><b>👑 Quay Thần ×1</b><small id="vhg1c">10,000 vàng</small></button>
+              <button class="wish-btn mythic" id="vhg10"><b>👑 Quay Thần ×10</b><small id="vhg10c">90,000 vàng</small></button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="tab-body hidden" id="tab-inv">
@@ -444,7 +478,7 @@
 </div>
 
 <script src="js/art.js?v=55"></script>
-<script src="js/main.js?v=56"></script>
+<script src="js/main.js?v=57"></script>
 <script src="js/br.js?v=46"></script>
 <script src="js/slot.js?v=46"></script>
 </body>

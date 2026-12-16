@@ -568,22 +568,61 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
   border: 1.5px solid rgba(246, 231, 193, .42) !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 250, 235, .15) !important;
 }
-/* Genshin Wish Banner Ivory-Gold Polish inside Gacha Room */
-.hub-modal[data-room="gacha"] .gacha-banner {
-  border: 2px solid #f6e7c1 !important;
-  border-radius: 18px !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 24px rgba(116, 217, 247, .35) !important;
-}
-.hub-modal[data-room="gacha"] .gacha-btns .btn {
-  background: linear-gradient(180deg, #fffdf5, #f0e3c4) !important;
-  color: #3a3142 !important;
-  border: 2px solid #d9bf86 !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .35), inset 0 1px 0 #fff !important;
-}
-.hub-modal[data-room="gacha"] .gacha-btns .btn.gold {
-  background: linear-gradient(180deg, #fff8d6, #f5d076) !important;
-  color: #382506 !important;
-  border-color: #fff3bf !important;
+/* ============ GENSHIN WISH ROOM INTERIOR BOXES ============ */
+.wish-room { display: flex; flex-direction: column; gap: 10px; }
+.wish-banner-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wb-tab { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 14px; border: 1.5px solid rgba(246,231,193,.35); background: rgba(18,26,48,.68); color: #dce6f5; cursor: pointer; text-align: left; transition: all .15s; }
+.wb-tab img { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.1); padding: 2px; }
+.wb-tab b { display: block; font-size: 13px; color: #fff; }
+.wb-tab small { font-size: 10.5px; color: #b8c8e0; }
+.wb-tab.active { background: linear-gradient(135deg, rgba(255,250,235,.95), rgba(238,224,190,.92)); border-color: #fff9db; box-shadow: 0 4px 18px rgba(255,224,102,.35); }
+.wb-tab.active b { color: #2b2338; }
+.wb-tab.active small { color: #5c506b; font-weight: 800; }
+.wb-tab.vip.active { background: linear-gradient(135deg, rgba(255,240,180,.96), rgba(255,190,85,.92)); border-color: #fff9db; }
+
+.wish-card-box { background: linear-gradient(145deg, rgba(250,247,238,.94), rgba(224,234,248,.92)); border: 2px solid #f6e7c1; border-radius: 20px; padding: 14px 16px; color: #2c3448; box-shadow: 0 14px 40px rgba(8,14,32,.48), inset 0 1px 0 #fff; display: flex; flex-direction: column; gap: 11px; }
+.wish-card-box.vip-box { background: linear-gradient(145deg, rgba(36,18,54,.92), rgba(74,24,78,.92)); border-color: #ffd43b; color: #f8f0dc; }
+.wish-card-hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; align-items: center; }
+.wish-card-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+.wish-tag { background: #3b82f6; color: #fff; font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.4px; }
+.wish-tag.vip { background: linear-gradient(90deg, #ff2d55, #ff922b); }
+.wish-headline { margin: 0; font-size: 24px; font-weight: 900; color: #2a3346; line-height: 1.1; }
+.wish-headline span { color: #2563eb; }
+.wish-headline.vip { color: #fff9db; }
+.wish-headline.vip span { color: #ffd43b; }
+.wish-ribbon { width: 100%; background: linear-gradient(90deg, #4b8fe2, #6eb2f7); color: #fff; font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 8px; box-shadow: 0 3px 10px rgba(59,130,246,.28); }
+.wish-ribbon.vip { background: linear-gradient(90deg, rgba(255,45,85,.85), rgba(255,146,43,.85)); }
+.wish-pity-pill { font-size: 11.5px; font-weight: 800; color: #52607a; }
+.vip-box .wish-pity-pill { color: #ffe066; }
+.wish-card-art { position: relative; border-radius: 14px; overflow: hidden; border: 1.5px solid rgba(59,130,246,.35); background: radial-gradient(circle at 50% 45%, #3b5bdb, #1b1536); }
+.wish-card-art canvas { width: 100%; height: 148px; object-fit: cover; display: block; }
+.wish-card-art.vip-art { display: flex; align-items: flex-end; justify-content: center; height: 148px; background: radial-gradient(circle at 50% 40%, #7048e8, #240c36); border-color: rgba(255,212,59,.55); padding-bottom: 6px; }
+.vip-h { object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0,0,0,.6)); }
+.vip-h.mid { width: 112px; height: 132px; z-index: 2; }
+.vip-h.side { width: 82px; height: 98px; margin: 0 -14px; opacity: 0.92; }
+
+/* Sleek Jewel Rate Chips (replaces ugly flat solid neon grid!) */
+.wish-rate-chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; padding: 7px 8px; border-radius: 12px; background: rgba(18,24,42,.1); border: 1px solid rgba(42,51,70,.14); }
+.vip-box .wish-rate-chips { background: rgba(12,6,22,.48); border-color: rgba(255,212,59,.28); }
+.wr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(18,24,42,.86); border: 1px solid rgba(255,255,255,.16); font-size: 11px; font-weight: 900; color: #f1f5f9; }
+.wr-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.wr-pct { color: #cbd5e1; font-weight: 700; }
+
+/* Ornate Genshin Ivory Wish Buttons */
+.wish-action-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wish-action-row.two { grid-template-columns: 1fr 1fr; }
+.wish-btn { background: linear-gradient(180deg, #fffef9, #ede0c4); color: #3a3142; border: 2px solid #d5ba82; border-radius: 999px; padding: 9px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: inherit; box-shadow: 0 4px 12px rgba(0,0,0,.22), inset 0 1px 0 #fff; transition: transform .1s, filter .12s; }
+.wish-btn:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); }
+.wish-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.wish-btn b { font-size: 13px; font-weight: 900; }
+.wish-btn small { font-size: 10.5px; font-weight: 800; color: #6e5c3b; }
+.wish-btn.gold { background: linear-gradient(180deg, #fff9d6, #f5cd6a); border-color: #ffe899; color: #3d2605; }
+.wish-btn.ticket { background: linear-gradient(180deg, #eef6ff, #cfe4ff); border-color: #84b6f4; color: #1b355c; }
+.wish-btn.mythic { background: linear-gradient(135deg, #ff4f8b, #ff922b); border-color: #fff3bf; color: #fff; }
+.wish-btn.mythic small { color: #fff9db; }
+@media (max-width: 720px) {
+  .wish-card-hero { grid-template-columns: 1fr; }
+  .wish-action-row { grid-template-columns: 1fr 1fr; }
 }
 .forge-section-title { font-size: 12px; font-weight: 900; color: #ffe066; margin: 8px 0 5px; letter-spacing: 0.3px; }
 .forge-blanks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
