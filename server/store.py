@@ -798,7 +798,7 @@ class Store:
         return f"🎁 Nhận thưởng [{q['name']}]: +{q['gold']} vàng & +{q['tickets']} vé!", None
 
     def redeem_code(self, acc, code):
-        c = str(code or "").strip().upper()
+        c = " ".join(str(code or "").strip().upper().split())
         if c not in C.GIFTCODES:
             return None, "Mã quà tặng không đúng hoặc đã hết hạn."
         used = acc.setdefault("codes", [])
@@ -809,7 +809,8 @@ class Store:
         acc["gold"] += gold
         acc["tickets"] += tks
         self.mark()
-        return f"🎉 {desc} (+{gold} vàng & +{tks} vé)", None
+        reward_txt = f"+{gold:,} vàng" + (f" & +{tks} vé" if tks > 0 else "")
+        return f"🎉 {desc} ({reward_txt})", None
 
     @staticmethod
     def hero_mult(acc, hero_id):

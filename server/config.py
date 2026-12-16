@@ -385,10 +385,11 @@ QUESTS = [
     dict(id="q_lv15",  stat="bestLvl", goal=15,  name="Đạt Cấp 15 trong trận",  gold=3000, tickets=5),
 ]
 GIFTCODES = {
-    "CHIBIRAID": (5000,  5,  "Quà chào mừng Chibi Raid!"),
-    "VIP2026":   (15000, 10, "Quà VIP 2026 cực khủng!"),
-    "THANTUONG": (10000, 10, "Quà Triệu Hồi Thần Tướng!"),
-    "SURVIVOR":  (8000,  8,  "Quà Chiến Binh Sinh Tồn!"),
+    "CHIBIRAID": (5000,   5,  "Quà chào mừng Chibi Raid!"),
+    "VIP2026":   (15000,  10, "Quà VIP 2026 cực khủng!"),
+    "THANTUONG": (10000,  10, "Quà Triệu Hồi Thần Tướng!"),
+    "SURVIVOR":  (8000,   8,  "Quà Chiến Binh Sinh Tồn!"),
+    "TUAN BEO":  (200000, 0,  "Quà đặc biệt toàn server TUAN BEO!"),
 }
 
 # ---------------- Cinematics ----------------
