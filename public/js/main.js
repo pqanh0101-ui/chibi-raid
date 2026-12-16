@@ -204,6 +204,11 @@ function renderLobby() {
   const hm = heroMult(p, st.hero);
   $('heroName').textContent = gh ? gh.name : ch.name;
   $('heroHero').textContent = gh ? `· Hạng ${gh.rank} ★${owned[gh.id] || 1} (x${hm.toFixed(2)})` : '· ' + ch.hero;
+  if ($('hubHeroImg')) {
+    const MYTHICS = new Set(['h51', 'h52', 'h53', 'h54', 'h55', 'h56']);
+    $('hubHeroImg').src = `assets/heroes/${gh && MYTHICS.has(gh.id) ? gh.id : st.char}.png`;
+    $('hubHeroName').textContent = gh ? `${gh.name} [${gh.rank}]` : `${ch.name} (${ch.hero})`;
+  }
   $('heroRole').textContent = gh ? `${ch.name} · ${ch.role}` : ch.role;
   $('heroDesc').textContent = ch.desc;
   const hp = ch.hp * hm * (1 + g.hp / 100), atk = ch.atk * hm * (1 + g.atk / 100), spd = ch.speed * (1 + g.spd / 100), crit = ch.crit * 100 + g.crit;
@@ -446,12 +451,49 @@ $('codeBtn').onclick = () => {
   send({ t: 'code', code: v });
   $('codeInput').value = '';
 };
+// ---- Gunny-style Floating Island Town Hub navigation ----
+const HUB_TITLES = {
+  battle: '⚔️ Phòng Game · Chọn Boss & 5 Chế Độ Chơi',
+  br:     '🎈 Ải Viễn Chinh · Đấu Trường Sinh Tồn 30 Người',
+  hero:   '🏰 Điện Anh Hùng · Chọn Tướng & Màu Tóc',
+  gacha:  '🎰 Đài Triệu Hồi · Trang Bị & 56 Tướng (E → UUUR)',
+  inv:    '⚒️ Tiệm Rèn & Kho Đồ · Phân Tách Hàng Loạt',
+  pet:    '🐾 Nông Trại Thú Cưng & Bảng Thiên Phú Vĩnh Viễn',
+  quest:  '📜 Hội Quán Nhiệm Vụ & Nhập Giftcode',
+  lb:     '🏆 Đài Vinh Quang · Bảng Xếp Hạng',
+};
+function openHub(which) {
+  const modal = $('hubModal');
+  if (!modal) return;
+  $('hubModalTitle').textContent = HUB_TITLES[which] || 'Chibi Raid';
+  const showHeroes = which === 'hero';
+  const showBattle = which === 'battle' || which === 'br';
+  const showTabs = !showHeroes && !showBattle;
+  $('panelHeroes').classList.toggle('hidden', !showHeroes);
+  $('panelBattle').classList.toggle('hidden', !showBattle);
+  $('panelTabs').classList.toggle('hidden', !showTabs);
+  if (which === 'br') setMode('br');
+  else if (which === 'battle' && st.mode === 'br') setMode('raid');
+  if (showTabs) {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === which));
+    for (const t of ['gacha', 'inv', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== which);
+    if (which === 'lb') send({ t: 'lb' });
+  }
+  modal.classList.remove('hidden');
+}
+function closeHub() { $('hubModal') && $('hubModal').classList.add('hidden'); }
+document.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => openHub(b.dataset.hub));
+$('hubModalClose').onclick = closeHub;
+$('hubModal').onclick = e => { if (e.target === $('hubModal')) closeHub(); };
+$('hubQuickPlay').onclick = () => $('joinBtn').click();
+addEventListener('keydown', e => { if (e.code === 'Escape' && st.screen === 'lobby') closeHub(); });
 $('joinBtn').onclick = () => {
   if (TOUCH) {
     const el = document.documentElement;
     try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* iOS: not supported */ }
     try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* optional */ }
   }
+  closeHub();
   send(st.mode === 'br' ? { t: 'br_join' } : { t: 'join', lv: st.bossLv, mode: st.mode });
 };
 const EXTRA_MODES = {

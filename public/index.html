@@ -36,9 +36,45 @@
       <div class="pill name" id="nameTxt"></div>
     </div>
   </header>
-  <main class="lobby-grid">
+  <div class="town-stage">
+    <button class="hub-spot" data-hub="gacha" style="left:30%;top:23%"><span class="hub-tag">🎰 Đài Triệu Hồi</span></button>
+    <button class="hub-spot hot" data-hub="battle" style="left:56%;top:22%"><span class="hub-tag">⚔️ Phòng Game · Đấu Trường</span></button>
+    <button class="hub-spot" data-hub="inv" style="left:78%;top:28%"><span class="hub-tag">⚒️ Tiệm Rèn &amp; Kho Đồ</span></button>
+    <button class="hub-spot" data-hub="hero" style="left:20%;top:48%"><span class="hub-tag">🏰 Điện Anh Hùng</span></button>
+    <button class="hub-spot" data-hub="pet" style="left:76%;top:50%"><span class="hub-tag">🐾 Nông Trại Pet &amp; Phú</span></button>
+    <button class="hub-spot" data-hub="quest" style="left:38%;top:69%"><span class="hub-tag">📜 Hội Quán · Giftcode</span></button>
+    <button class="hub-spot" data-hub="lb" style="left:63%;top:72%"><span class="hub-tag">🏆 Đài Xếp Hạng</span></button>
+    <button class="hub-spot" data-hub="br" style="left:87%;top:80%"><span class="hub-tag">🎈 Ải Viễn Chinh · Sinh Tồn</span></button>
+
+    <div class="hub-hero-dock">
+      <img id="hubHeroImg" src="assets/heroes/sword.png" alt="Hero">
+      <div class="hub-hero-meta">
+        <b id="hubHeroName">Kiếm Sĩ</b>
+        <div id="hubMatchHint" class="small muted">Sẵn sàng vào trận!</div>
+        <button class="btn tiny gold" id="hubQuickPlay">⚔️ VÀO TRẬN NGAY</button>
+      </div>
+    </div>
+
+    <div class="hub-dock">
+      <button class="dock-btn" data-hub="hero" title="Điện Anh Hùng"><span>🏰</span><small>Tướng</small></button>
+      <button class="dock-btn" data-hub="gacha" title="Đài Triệu Hồi"><span>🎰</span><small>Gacha</small></button>
+      <button class="dock-btn" data-hub="inv" title="Tiệm Rèn & Kho Đồ"><span>⚒️</span><small>Kho đồ</small></button>
+      <button class="dock-btn" data-hub="pet" title="Nông Trại Pet & Thiên Phú"><span>🐾</span><small>Pet/Phú</small></button>
+      <button class="dock-btn" data-hub="quest" title="Nhiệm vụ & Giftcode"><span>📜</span><small>Nhiệm vụ</small></button>
+      <button class="dock-btn" data-hub="lb" title="Bảng Xếp Hạng"><span>🏆</span><small>Xếp hạng</small></button>
+      <button class="dock-btn primary" data-hub="battle" title="Đấu Trường"><span>⚔️</span><small>Đấu</small></button>
+    </div>
+  </div>
+
+  <div id="hubModal" class="hub-modal hidden">
+    <div class="hub-modal-box">
+      <div class="hub-modal-head">
+        <h2 id="hubModalTitle">⚔️ Đấu Trường</h2>
+        <button id="hubModalClose" class="btn tiny">✕ Đóng</button>
+      </div>
+      <main class="lobby-grid hub-modal-body">
     <!-- characters -->
-    <section class="panel">
+    <section class="panel" id="panelHeroes">
       <div class="subtabs">
         <button class="subtab active" data-ctab="base">Cơ bản (9)</button>
         <button class="subtab" data-ctab="gacha" id="myHeroesTab">🌟 Tướng Gacha (0/50)</button>
@@ -57,7 +93,7 @@
       </div>
     </section>
     <!-- hero -->
-    <section class="panel hero-panel">
+    <section class="panel hero-panel" id="panelBattle">
       <canvas id="heroCanvas" width="230" height="200"></canvas>
       <div class="hero-info">
         <div class="hero-name"><span id="heroName"></span> <small id="heroHero"></small></div>
@@ -91,7 +127,7 @@
       </div>
     </section>
     <!-- tabs -->
-    <section class="panel">
+    <section class="panel" id="panelTabs">
       <div class="tabs" style="flex-wrap:wrap;gap:4px">
         <button class="tab active" data-tab="gacha">🎰 Gacha</button>
         <button class="tab" data-tab="inv">🎒 Kho</button>
@@ -194,6 +230,8 @@
       </div>
     </section>
   </main>
+    </div>
+  </div>
 </div>
 
 <!-- ============ GAME ============ -->
