@@ -379,19 +379,20 @@ class Store:
     @staticmethod
     def forge_odds(lv):
         """Return (great, success, keep, damage, shatter) percentages summing to 100.
-        Lower level = higher success, 0% shatter; higher level = lower success, higher shatter & damage!"""
+        Shatter rate: min 0% (+0..+4) -> max 30% (+29), non-linear curve."""
         lv = max(0, min(29, int(lv)))
-        if lv <= 2:
-            return dict(great=20, success=60, keep=15, damage=5, shatter=0)
-        t = (lv - 2) / 27.0  # 0.0 at lv3 -> 1.0 at lv29
-        great = max(4, round(17 - 13 * t))
-        success = max(12, round(54 - 42 * t))
-        shatter = min(48, round(4 + 44 * t))
-        damage = min(26, round(10 + 16 * t))
-        keep = max(4, 100 - (great + success + shatter + damage))
-        # Adjust success slightly so exact sum == 100
+        if lv <= 4:
+            shatter = 0
+        else:
+            u = (lv - 4) / 25.0
+            shatter = min(30, max(1, round(30 * (u ** 1.35))))
+        t = lv / 29.0
+        great = max(5, round(20 - 15 * t))
+        damage = min(26, round(5 + 21 * (t ** 1.1)))
+        keep = max(8, round(15 - 5 * t))
+        success = max(14, 100 - (great + keep + damage + shatter))
         diff = 100 - (great + success + keep + damage + shatter)
-        success += diff
+        keep += diff
         return dict(great=great, success=success, keep=keep, damage=damage, shatter=shatter)
 
     def buy_blank(self, acc, slot):

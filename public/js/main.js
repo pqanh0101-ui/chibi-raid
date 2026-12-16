@@ -485,14 +485,13 @@ function renderInventory() {
 let frenzyTimer = null;
 function calcForgeOdds(lv) {
   lv = Math.max(0, Math.min(29, lv | 0));
-  if (lv <= 2) return { great: 20, success: 60, keep: 15, damage: 5, shatter: 0 };
-  const t = (lv - 2) / 27;
-  const great = Math.max(4, Math.round(17 - 13 * t));
-  let success = Math.max(12, Math.round(54 - 42 * t));
-  const shatter = Math.min(48, Math.round(4 + 44 * t));
-  const damage = Math.min(26, Math.round(10 + 16 * t));
-  const keep = Math.max(4, 100 - (great + success + shatter + damage));
-  success += 100 - (great + success + keep + damage + shatter);
+  const shatter = lv <= 4 ? 0 : Math.min(30, Math.max(1, Math.round(30 * Math.pow((lv - 4) / 25, 1.35))));
+  const t = lv / 29;
+  const great = Math.max(5, Math.round(20 - 15 * t));
+  const damage = Math.min(26, Math.round(5 + 21 * Math.pow(t, 1.1)));
+  let keep = Math.max(8, Math.round(15 - 5 * t));
+  const success = Math.max(14, 100 - (great + keep + damage + shatter));
+  keep += 100 - (great + success + keep + damage + shatter);
   return { great, success, keep, damage, shatter };
 }
 
