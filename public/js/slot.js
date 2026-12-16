@@ -6,27 +6,27 @@ window.SLOT = (() => {
 
   // 6 Slot Symbols (5 summonable Chibi classes + Gold Chest)
   const SYMS = [
-    { id: 'sword',    icon: '⚔️', name: 'Kiếm Sĩ',  col: '#4fa8ff', char: 'sword',    hair: '#ff7a59', atk: 30, aspd: 1.15, range: 155, aoe: 62,  crit: 0.15,
+    { id: 'sword',    icon: '⚔️', name: 'Kiếm Sĩ',  col: '#4fa8ff', char: 'sword',    hair: '#ff7a59', hp: 280, atk: 30, aspd: 1.15, range: 155, aoe: 62,  crit: 0.15,
       promos: [
         { id: 'blade_saint', name: '🌟 Kiếm Thánh', desc: 'Chém phóng 3 luồng kiếm khí tầm xa +40% ATK' },
-        { id: 'iron_guard',  name: '🛡️ Thiết Vệ',   desc: 'Sóng xung kích làm choáng quái +60% diện rộng' },
+        { id: 'iron_guard',  name: '🛡️ Thiết Vệ',   desc: '+80% Máu, phản choáng & sóng xung kích diện rộng' },
       ] },
-    { id: 'archer',   icon: '🏹', name: 'Cung Thủ', col: '#51cf66', char: 'archer',   hair: '#8ce99a', atk: 24, aspd: 1.55, range: 295, aoe: 0,   crit: 0.22,
+    { id: 'archer',   icon: '🏹', name: 'Cung Thủ', col: '#51cf66', char: 'archer',   hair: '#8ce99a', hp: 165, atk: 24, aspd: 1.55, range: 295, aoe: 0,   crit: 0.22,
       promos: [
         { id: 'crossbow',  name: '🎯 Nỏ Thần',   desc: 'Tên xuyên thủng toàn bộ hàng quái +45% ATK' },
         { id: 'patroller', name: '🌪️ Thợ Săn',   desc: 'Bắn cùng lúc 3 mũi tên +35% Tốc Đánh' },
       ] },
-    { id: 'mage',     icon: '🔮', name: 'Pháp Sư',  col: '#b46bff', char: 'mage',     hair: '#b388ff', atk: 38, aspd: 0.85, range: 255, aoe: 88,  crit: 0.12,
+    { id: 'mage',     icon: '🔮', name: 'Pháp Sư',  col: '#b46bff', char: 'mage',     hair: '#b388ff', hp: 160, atk: 38, aspd: 0.85, range: 255, aoe: 88,  crit: 0.12,
       promos: [
         { id: 'pyrolord', name: '☄️ Hỏa Hoàng', desc: 'Gọi thiên thạch nổ siêu rộng +55% ATK' },
-        { id: 'healer',   name: '✨ Tư Tế',     desc: 'Buff +30% ATK & Tốc Đánh cho đồng đội gần bên & hồi +1 ♥ mỗi đợt' },
+        { id: 'healer',   name: '✨ Tư Tế',     desc: 'Hồi máu liên tục cho tướng đồng minh, buff +30% ATK & hồi +1 ♥/đợt' },
       ] },
-    { id: 'assassin', icon: '🗡️', name: 'Sát Thủ',  col: '#ff4f8b', char: 'assassin', hair: '#495057', atk: 28, aspd: 1.85, range: 145, aoe: 0,   crit: 0.42,
+    { id: 'assassin', icon: '🗡️', name: 'Sát Thủ',  col: '#ff4f8b', char: 'assassin', hair: '#495057', hp: 205, atk: 28, aspd: 1.85, range: 145, aoe: 0,   crit: 0.42,
       promos: [
         { id: 'phantom', name: '⚡ Bóng Ma',  desc: 'Liên trảm chớp giật 3 mục tiêu +50% Chí Mạng' },
         { id: 'venom',   name: '☠️ Độc Sát',  desc: 'Đòn đánh nổ mây độc gây sát thương theo giây' },
       ] },
-    { id: 'cryo',     icon: '❄️', name: 'Băng Sư',  col: '#3bc9db', char: 'cryo',     hair: '#a5d8ff', atk: 22, aspd: 1.05, range: 240, aoe: 74,  crit: 0.14,
+    { id: 'cryo',     icon: '❄️', name: 'Băng Sư',  col: '#3bc9db', char: 'cryo',     hair: '#a5d8ff', hp: 175, atk: 22, aspd: 1.05, range: 240, aoe: 74,  crit: 0.14,
       promos: [
         { id: 'blizzard',  name: '🌨️ Bão Tuyết',  desc: 'Đóng băng làm chậm 65% trên vùng cực rộng' },
         { id: 'icelance',  name: '💎 Thương Băng', desc: 'Bắn thương băng vỡ giáp (+35% sát thương nhận vào)' },
@@ -117,19 +117,21 @@ window.SLOT = (() => {
     const lvMul = 1 + (u.lv - 1) * 0.36;
     const promoAtk = u.promo === 'blade_saint' ? 1.4 : u.promo === 'crossbow' ? 1.45 : u.promo === 'pyrolord' ? 1.55 : 1;
     const promoAspd = u.promo === 'patroller' ? 1.35 : 1;
+    const promoHp = u.promo === 'iron_guard' ? 1.8 : 1;
     // Check nearby Healer/Tư Tế buff
     let healerBuff = 0;
     for (const other of st.units) {
-      if (other.id !== u.id && other.promo === 'healer' && Math.abs(other.col - u.col) <= 1 && Math.abs(other.row - u.row) <= 1) {
+      if (other.id !== u.id && other.hp > 0 && other.promo === 'healer' && Math.abs(other.col - u.col) <= 1 && Math.abs(other.row - u.row) <= 1) {
         healerBuff = 0.30; break;
       }
     }
+    const mhp = Math.round((base.hp || 180) * (1 + (u.lv - 1) * 0.32) * promoHp * (1 + syn.allBonus * 0.5));
     const atk = Math.round(base.atk * lvMul * promoAtk * (1 + syn.allBonus + healerBuff) * (base.aoe > 0 ? (1 + syn.aoeBonus) : 1));
     const aspd = base.aspd * (1 + (u.lv - 1) * 0.10) * promoAspd * (1 + syn.aspdBonus + syn.allBonus * 0.5 + healerBuff);
     const crit = Math.min(0.95, base.crit + syn.critBonus + (u.promo === 'phantom' ? 0.35 : 0));
     const range = base.range + (u.promo === 'blade_saint' ? 110 : 0);
     const aoe = base.aoe * (u.promo === 'iron_guard' ? 1.6 : u.promo === 'blizzard' ? 1.5 : u.promo === 'pyrolord' ? 1.45 : 1);
-    return { atk, aspd, crit, range, aoe };
+    return { mhp, atk, aspd, crit, range, aoe };
   }
 
   function findFreeTile() {
@@ -150,7 +152,8 @@ window.SLOT = (() => {
     }
     const tile = findFreeTile();
     if (!tile) return null;
-    const u = { id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, lv: 1, xp: 0, locked: false, promo: null, cd: 0, atkAnim: 0, a: 0 };
+    const baseHp = SYM_MAP[clsId].hp || 180;
+    const u = { id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, lv: 1, xp: 0, hp: baseHp, mhp: baseHp, hitT: 0, healCd: 0, locked: false, promo: null, cd: 0, atkAnim: 0, a: 0 };
     st.units.push(u);
     const pt = cellCenter(u.col, u.row);
     st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y - 12, r: 52, col: SYM_MAP[clsId].col, t: 0, T: 0.45 });
@@ -162,6 +165,9 @@ window.SLOT = (() => {
   function levelUpUnit(u, gainLv = 1) {
     const oldLv = u.lv;
     u.lv += gainLv;
+    const us = unitStats(u, getSynergies());
+    u.mhp = us.mhp;
+    u.hp = u.mhp; // full heal on level up!
     const pt = cellCenter(u.col, u.row);
     st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y - 14, r: 64, col: '#ffd43b', t: 0, T: 0.5 });
     st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 52, txt: `⬆ LV.${u.lv}!`, col: '#ffd43b', t: 0, T: 1.1 });
@@ -335,8 +341,9 @@ window.SLOT = (() => {
     const baseHp = (52 + w * 26 + w * w * 5.2);
     const hp = Math.round(item.isBoss ? baseHp * 11.5 : item.elite ? baseHp * 2.4 : baseHp);
     const spd = item.isBoss ? 34 : item.kind === 2 ? 78 : item.kind === 1 ? 64 : 52;
+    const dmg = Math.round(item.isBoss ? (28 + w * 6) : item.elite ? (16 + w * 3) : (9 + w * 2));
     st.mobs.push({
-      id: st.nextMid++, kind: item.kind, x: AW + 36, y, hp, mhp: hp, spd,
+      id: st.nextMid++, kind: item.kind, x: AW + 36, y, hp, mhp: hp, spd, dmg, atkCd: 0,
       r: item.isBoss ? 44 : item.elite ? 24 : 18,
       isBoss: item.isBoss, bossKey: item.bossKey, elite: item.elite,
       slowT: 0, vulnT: 0, poisonT: 0, poisonDps: 0, stunT: 0, hitT: 0,
@@ -376,13 +383,32 @@ window.SLOT = (() => {
       }
     }
 
-    // Units attack
+    // Units attack & Healer support
     const syn = getSynergies();
     for (const u of st.units) {
+      const us = unitStats(u, syn);
+      u.mhp = us.mhp;
+      if (u.hp > u.mhp) u.hp = u.mhp;
+      if (u.hitT > 0) u.hitT -= sdt;
+      if (u.hp <= 0) continue; // KO'd until wave ends!
       u.cd = Math.max(0, u.cd - sdt);
       u.atkAnim = Math.max(0, u.atkAnim - sdt * 4);
+      // Healer Lv5 actively heals injured allies every 1.4s!
+      if (u.promo === 'healer') {
+        u.healCd = (u.healCd || 0) - sdt;
+        if (u.healCd <= 0) {
+          const hurt = st.units.filter(a => a.hp > 0 && a.hp < a.mhp).sort((a, b) => a.hp / a.mhp - b.hp / b.mhp)[0];
+          if (hurt) {
+            u.healCd = 1.4;
+            const healAmt = Math.round(hurt.mhp * 0.22 + u.lv * 10);
+            hurt.hp = Math.min(hurt.mhp, hurt.hp + healAmt);
+            const hpPt = cellCenter(hurt.col, hurt.row);
+            st.vfx.push({ kind: 'ring', x: hpPt.x, y: hpPt.y - 12, r: 42, col: '#51cf66', t: 0, T: 0.35 });
+            st.vfx.push({ kind: 'txt', x: hpPt.x, y: hpPt.y - 40, txt: `+${healAmt} ♥`, col: '#51cf66', t: 0, T: 0.8 });
+          }
+        }
+      }
       if (u.cd > 0 || st.mobs.length === 0) continue;
-      const us = unitStats(u, syn);
       const pt = cellCenter(u.col, u.row);
       // Target mob closest to castle (smallest x) within range
       let target = null, bestX = 1e9;
@@ -505,7 +531,38 @@ window.SLOT = (() => {
         continue;
       }
       const spdMul = m.stunT > 0 ? 0.1 : m.slowT > 0 ? 0.48 : 1;
-      m.x -= m.spd * spdMul * sdt;
+      // Check if a live placed unit is blocking/in melee reach of this mob!
+      let targetU = null, bestD = m.r + 42;
+      for (const u of st.units) {
+        if (u.hp <= 0) continue;
+        const pt = cellCenter(u.col, u.row);
+        const dist = Math.hypot(pt.x - m.x, pt.y - m.y);
+        if (dist <= bestD) { bestD = dist; targetU = u; }
+      }
+      if (targetU) {
+        // Stop and attack the placed unit!
+        m.atkCd = Math.max(0, (m.atkCd || 0) - sdt);
+        if (m.atkCd <= 0 && m.stunT <= 0) {
+          m.atkCd = m.isBoss ? 1.15 : 0.95;
+          const pt = cellCenter(targetU.col, targetU.row);
+          targetU.hp = Math.max(0, targetU.hp - m.dmg);
+          targetU.hitT = 0.16;
+          st.vfx.push({ kind: 'beam', x: m.x, y: m.y - 14, x2: pt.x, y2: pt.y - 14, col: m.isBoss ? '#ff2d55' : '#ff8787', t: 0, T: 0.16 });
+          st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 36, txt: `-${m.dmg}`, col: '#ff6b6b', t: 0, T: 0.65 });
+          // Iron Guard thorns stun!
+          if (targetU.promo === 'iron_guard' && !m.isBoss) {
+            m.stunT = Math.max(m.stunT, 0.45);
+            hitMob(m, Math.round(m.dmg * 0.8), false, '#4fa8ff');
+          }
+          if (targetU.hp <= 0) {
+            st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y - 12, r: 48, col: '#ff4d6d', t: 0, T: 0.4 });
+            st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 46, txt: '💀 GỤC!', col: '#ff4d6d', t: 0, T: 1.0 });
+          }
+          if (st.selId === targetU.id) renderUI();
+        }
+      } else {
+        m.x -= m.spd * spdMul * sdt;
+      }
       // Reached Castle Wall (x <= 72)
       if (m.x <= 72) {
         st.mobs.splice(i, 1);
@@ -526,6 +583,9 @@ window.SLOT = (() => {
     // Wave clear check
     if (st.inWave && st.spawnQ.length === 0 && st.mobs.length === 0) {
       st.inWave = false;
+      // Revive & full-heal all units for the next wave!
+      const synNow = getSynergies();
+      for (const u of st.units) { u.mhp = unitStats(u, synNow).mhp; u.hp = u.mhp; u.hitT = 0; }
       const bonus = 18 + st.wave * 4 + (isJudgmentWave(st.wave) ? 45 : 0);
       st.gold += bonus;
       if (isJudgmentWave(st.wave)) st.freeSpins += 1;
@@ -644,20 +704,32 @@ window.SLOT = (() => {
       ctx.restore();
     }
 
-    // Draw Units
+    // Draw Units (with HP bar & KO state!)
     for (const u of st.units) {
       const pt = cellCenter(u.col, u.row);
       const sym = SYM_MAP[u.cls];
+      const ko = u.hp <= 0;
       // Pedestal ring
-      ctx.fillStyle = u.promo ? 'rgba(255,212,59,.26)' : 'rgba(116,217,247,.16)';
+      ctx.fillStyle = ko ? 'rgba(255,77,109,.18)' : u.promo ? 'rgba(255,212,59,.26)' : 'rgba(116,217,247,.16)';
       ctx.beginPath(); ctx.ellipse(pt.x, pt.y + 8, 28, 11, 0, 0, 7); ctx.fill();
-      if (u.promo) {
+      if (u.promo && !ko) {
         ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2; ctx.stroke();
       }
       ART.drawChibi(ctx, pt.x, pt.y + 6, 0.92, {
-        char: sym.char, hair: sym.hair, a: u.a, t: now + u.id, atkT: u.atkAnim,
-        weapon: Math.min(4, Math.floor((u.lv - 1) / 2)), armor: u.promo ? 4 : Math.min(3, Math.floor(u.lv / 2)), seed: u.id,
+        char: sym.char, hair: sym.hair, a: u.a, t: ko ? 0 : now + u.id, atkT: ko ? 0 : u.atkAnim,
+        weapon: Math.min(4, Math.floor((u.lv - 1) / 2)), armor: u.promo ? 4 : Math.min(3, Math.floor(u.lv / 2)),
+        hurt: u.hitT > 0 ? 1 : 0, alpha: ko ? 0.35 : 1, seed: u.id,
       });
+      // Unit HP bar
+      const bw = 46, by = pt.y - 54;
+      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(pt.x - bw / 2, by, bw, 6);
+      const hpRatio = Math.max(0, u.hp / Math.max(1, u.mhp));
+      ctx.fillStyle = hpRatio > 0.4 ? '#51cf66' : hpRatio > 0.2 ? '#ffd43b' : '#ff4d6d';
+      ctx.fillRect(pt.x - bw / 2, by, bw * hpRatio, 6);
+      if (ko) {
+        ctx.fillStyle = '#ff6b6b'; ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('💀 GỤC', pt.x, pt.y - 20);
+      }
       // Lv badge + Lock icon
       ctx.fillStyle = u.promo ? '#ffd43b' : '#1a1f36';
       ART.rr(ctx, pt.x - 24, pt.y + 13, 48, 17, 7); ctx.fill();
@@ -813,7 +885,7 @@ window.SLOT = (() => {
       const unlockCount = st.units.filter(x => x.id !== u.id && !x.locked).length;
       box.innerHTML = `
         <div class="su-head"><b>${sym.icon} ${sym.name}</b> <span class="su-lv">Lv.${u.lv}</span> ${promoObj ? `<span class="su-pr">${promoObj.name}</span>` : `<span class="muted small">(Lv.5 Chuyển Chức)</span>`}</div>
-        <div class="su-stats">⚔️ ${us.atk} · ⚡ ${us.aspd.toFixed(2)}/s · 🎯 ${Math.round(us.crit * 100)}%</div>
+        <div class="su-stats">❤️ ${Math.ceil(u.hp)}/${us.mhp} · ⚔️ ${us.atk} · ⚡ ${us.aspd.toFixed(2)}/s · 🎯 ${Math.round(us.crit * 100)}%</div>
         <div class="su-btns">
           <button class="btn tiny ${u.locked ? 'gold' : 'alt'}" id="suLock">${u.locked ? '🔒 Đã Khóa' : '🔓 Khóa Carry'}</button>
           <button class="btn tiny" id="suAbsorb">⚡ Hấp Thụ (${sameCount})</button>

@@ -469,6 +469,12 @@ const HUB_TITLES = {
   lb:     '🏆 Đài Vinh Quang · Bảng Xếp Hạng',
 };
 function openHub(which) {
+  if (which === 'slotbound') {
+    closeHub();
+    showScreen('slot');
+    window.SLOT && window.SLOT.start({ send, toast, onExit: () => showScreen('lobby') });
+    return;
+  }
   const modal = $('hubModal');
   if (!modal) return;
   $('hubModalTitle').textContent = HUB_TITLES[which] || 'Chibi Raid';
