@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -274,8 +274,11 @@
       </div>
       <div class="slot-machine">
         <div id="slotGrid" class="slot-grid"></div>
-        <button id="slotSpinBtn" class="btn gold slot-spin">🎰 QUAY MÁY 3×3</button>
-        <div class="slot-hint">Trúng 3 ô ngang / dọc / chéo để triệu hồi tướng · Giá quay tăng dần trong đợt &amp; reset mỗi đợt mới!</div>
+        <div class="slot-act-row">
+          <button id="slotSpinBtn" class="btn gold slot-spin">🎰 QUAY MÁY 3×3</button>
+          <button id="slotBreakBtn" class="btn tiny alt slot-break" title="Phá 1 ô để biểu tượng phía trên tụt xuống (1 lần mỗi đợt)">🔨 Phá Ô (1)</button>
+        </div>
+        <div class="slot-hint">Trúng 3 ô ngang / dọc / chéo để triệu hồi · Mỗi đợt được <b>🔨 Phá 1 ô</b> để tụt icon tạo hàng 3!</div>
       </div>
       <div id="slotSynergies" class="slot-syns"></div>
       <div id="slotUnitPanel" class="slot-unit-panel"></div>
@@ -376,6 +379,6 @@
 <script src="js/art.js?v=36"></script>
 <script src="js/main.js?v=36"></script>
 <script src="js/br.js?v=36"></script>
-<script src="js/slot.js?v=37"></script>
+<script src="js/slot.js?v=38"></script>
 </body>
 </html>

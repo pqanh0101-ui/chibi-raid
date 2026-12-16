@@ -98,6 +98,9 @@ window.SLOT = (() => {
       spinning: false,
       spinTimer: 0,
       winLines: [],
+      breaksLeft: 1,
+      breakMode: false,
+      dropCells: new Set(),
       units: [],        // { id, cls, col, row, lv, xp, locked, promo, cd, atkAnim, a }
       nextUid: 1,
       selId: null,
@@ -220,7 +223,65 @@ window.SLOT = (() => {
     st.spinning = true;
     st.spinTimer = 0.52;
     st.winLines = [];
+    st.breakMode = false;
+    st.dropCells = new Set();
     renderUI();
+  }
+
+  function toggleBreakMode() {
+    if (!active || st.ended || st.spinning) return;
+    if (st.breaksLeft <= 0) {
+      toastFn && toastFn('Bạn đã dùng lượt 🔨 Phá Ô ở đợt này rồi! Qua đợt mới sẽ hồi lại 1 lượt.');
+      return;
+    }
+    if (st.units.length >= UNIT_CAP) {
+      toastFn && toastFn(`🔒 Đội hình đầy (${UNIT_CAP}/${UNIT_CAP})! Hấp Thụ hoặc Bán tướng trước.`);
+      return;
+    }
+    st.breakMode = !st.breakMode;
+    if (st.breakMode) toastFn && toastFn('🔨 Chọn 1 ô trên máy 3×3 để phá — các biểu tượng phía trên sẽ tụt xuống!');
+    renderUI();
+  }
+
+  function breakCell(idx) {
+    if (!active || st.ended || st.spinning || !st.breakMode || st.breaksLeft <= 0) return;
+    const pool = ['sword', 'archer', 'mage', 'assassin', 'cryo', 'gold'];
+    const col = idx % 3, row = Math.floor(idx / 3);
+    const affected = new Set();
+    // Shift icons above (col, row) downward by 1, and drop a new random icon at the top!
+    for (let r = row; r > 0; r--) {
+      st.grid[r * 3 + col] = st.grid[(r - 1) * 3 + col];
+      affected.add(r * 3 + col);
+    }
+    st.grid[col] = pool[Math.floor(Math.random() * pool.length)];
+    affected.add(col);
+    st.breaksLeft = 0;
+    st.breakMode = false;
+    st.dropCells = affected;
+
+    // Check 8 paylines after gravity drop!
+    const wins = [];
+    for (let i = 0; i < PAYLINES.length; i++) {
+      const [a, b, c] = PAYLINES[i];
+      if (st.grid[a] === st.grid[b] && st.grid[b] === st.grid[c]) wins.push({ idx: i, cells: [a, b, c], sym: st.grid[a] });
+    }
+    st.winLines = wins;
+    if (wins.length === 0) {
+      toastFn && toastFn('🔨 Đã phá ô & tụt biểu tượng xuống (chưa thẳng hàng 3).');
+    } else {
+      for (const w of wins) {
+        if (w.sym === 'gold') {
+          st.gold += 35; st.freeSpins += 1;
+          toastFn && toastFn('🔨💰 PHÁ Ô TRÚNG KHO BÁU: +35 vàng & +1 quay miễn phí!');
+        } else {
+          const u = spawnUnit(w.sym);
+          if (u) toastFn && toastFn(`🔨✨ PHÁ Ô TẠO HÀNG 3 — Triệu hồi thêm ${SYM_MAP[w.sym].name}!`);
+          else st.gold += 15;
+        }
+      }
+    }
+    renderUI();
+    setTimeout(() => { if (st) { st.dropCells = new Set(); } }, 320);
   }
 
   function finishSpin() {
@@ -626,6 +687,8 @@ window.SLOT = (() => {
         return;
       }
       st.wave++;
+      st.breaksLeft = 1;
+      st.breakMode = false;
       renderUI();
     }
 
@@ -886,9 +949,12 @@ window.SLOT = (() => {
     for (let i = 0; i < 9; i++) {
       const sym = SYM_MAP[st.grid[i]];
       const cell = document.createElement('div');
-      cell.className = 'slot-cell' + (st.spinning ? ' spin' : '') + (winSet.has(i) ? ' win' : '');
+      const isBrk = st.breakMode && st.breaksLeft > 0 && !st.spinning;
+      const isDrop = st.dropCells && st.dropCells.has(i);
+      cell.className = 'slot-cell' + (st.spinning ? ' spin' : '') + (winSet.has(i) ? ' win' : '') + (isBrk ? ' breakable' : '') + (isDrop ? ' drop' : '');
       cell.style.borderColor = winSet.has(i) ? '#ffd43b' : sym.col + '88';
       cell.innerHTML = `<span class="sc-ic">${sym.icon}</span><span class="sc-nm">${sym.name}</span>`;
+      if (isBrk) cell.onclick = () => breakCell(i);
       gridEl.appendChild(cell);
     }
   }
@@ -913,7 +979,13 @@ window.SLOT = (() => {
       spinBtn.classList.add('warn');
     } else {
       spinBtn.classList.remove('warn');
-      spinBtn.textContent = cost === 0 ? `🎰 QUAY MIỄN PHÍ (${st.freeSpins})` : `🎰 QUAY MÁY 3×3 (${cost} vàng)`;
+      spinBtn.textContent = cost === 0 ? `🎰 QUAY MIỄN PHÍ (${st.freeSpins})` : `🎰 QUAY (${cost}g)`;
+    }
+    const brkBtn = $('slotBreakBtn');
+    if (brkBtn) {
+      brkBtn.disabled = st.breaksLeft <= 0 || st.spinning;
+      brkBtn.classList.toggle('armed', st.breakMode);
+      brkBtn.textContent = st.breakMode ? '✕ Hủy Phá' : `🔨 Phá Ô (${st.breaksLeft})`;
     }
     $('slotStartWaveBtn').disabled = st.inWave;
     $('slotStartWaveBtn').textContent = st.inWave ? `⚔ Đang Đợt ${st.wave}...` : (isJudgmentWave(st.wave) ? `⚠️ BẮT ĐẦU PHÁN QUYẾT ${st.wave}` : `▶ Bắt Đầu Đợt ${st.wave}`);
@@ -1041,6 +1113,7 @@ window.SLOT = (() => {
     cv.addEventListener('pointerup', onPointerUp);
     cv.addEventListener('pointercancel', () => { drag = null; });
     $('slotSpinBtn').onclick = doSpin;
+    $('slotBreakBtn').onclick = toggleBreakMode;
     $('slotStartWaveBtn').onclick = startWave;
     $('slotSpeedBtn').onclick = () => { st.speed = st.speed === 1 ? 2 : 1; renderUI(); };
     $('slotAutoBtn').onclick = () => { st.autoWave = !st.autoWave; renderUI(); };

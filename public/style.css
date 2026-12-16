@@ -406,6 +406,14 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .slot-cell { background: rgba(12,16,30,.92); border: 2px solid rgba(255,255,255,.2); border-radius: 10px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform .12s, background .15s; }
 .slot-cell.spin { transform: scale(0.92); opacity: 0.78; }
 .slot-cell.win { background: rgba(255,212,59,.26); transform: scale(1.05); }
+.slot-cell.breakable { cursor: crosshair; border-color: #ff6b6b !important; background: rgba(255,77,109,.16); animation: brkPulse .7s infinite alternate; }
+.slot-cell.breakable:hover { transform: scale(1.08); background: rgba(255,77,109,.32); }
+.slot-cell.drop { animation: slotDrop .26s ease-out; }
+@keyframes brkPulse { from { box-shadow: 0 0 0 0 rgba(255,107,107,.35); } to { box-shadow: 0 0 0 3px rgba(255,107,107,.55); } }
+@keyframes slotDrop { from { transform: translateY(-22px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+.slot-act-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.slot-break { padding: 6px 9px; font-weight: 900; white-space: nowrap; }
+.slot-break.armed { background: #e03131; color: #fff; border-color: #ff8787; }
 .sc-ic { font-size: 22px; line-height: 1.1; }
 .sc-nm { font-size: 10px; font-weight: 800; color: #e9ecef; margin-top: 2px; }
 .slot-spin { width: 100%; font-size: 14px; padding: 9px; font-weight: 900; }
