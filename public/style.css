@@ -467,6 +467,10 @@ kbd { background: rgba(211, 188, 142, 0.2); color: #f6e7c1; border: 1px solid rg
 .pm-card small { font-size: 10px; color: #b8c2d8; }
 .pm-foot { display: flex; justify-content: center; }
 .pm-foot .btn.huge { min-width: 280px; font-size: 18px; padding: 11px 22px; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin: 6px 0 4px; }
+.auth-tab { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.16); border-radius: 12px; padding: 8px; font-weight: 900; font-size: 14px; color: #ced4da; cursor: pointer; transition: all .15s; }
+.auth-tab.active { background: linear-gradient(135deg, #ffd43b, #ff922b); border-color: #fff3bf; color: #1b1228; }
+.login-box input { margin-top: 6px; }
 @media (max-width: 720px) {
   .pm-body { grid-template-columns: 180px 1fr; gap: 8px; }
   .pm-img { width: 76px; height: 76px; }

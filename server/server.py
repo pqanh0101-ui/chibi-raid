@@ -115,9 +115,10 @@ def send_profile(c):
 def handle(c, msg):
     t = msg.get("t")
     if t == "login":
-        acc, tok = store.login(msg.get("name"), msg.get("token"))
+        acc, tok = store.login(msg.get("name"), msg.get("token"), msg.get("password"), msg.get("action") or "auto")
         if acc is None:
-            c.send(dict(t="err", msg=tok, login=1))
+            if tok:
+                c.send(dict(t="err", msg=tok, login=1))
             return
         for o in list(clients.values()):
             if o.acc is acc and o is not c:   # same account opened again (refresh / new tab): kick the old one

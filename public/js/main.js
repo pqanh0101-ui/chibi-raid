@@ -21,8 +21,8 @@ function connect() {
     st.connected = true;
     $('connState').textContent = 'Đã kết nối server ✓';
     const last = localStorage.getItem('cr_name');
-    if (BOT) doLogin(BOT);
-    else if (last && !st.noAuto && (st.screen !== 'login' || tokens()[last.toLowerCase()])) doLogin(last);  // remembered player: skip the login card
+    if (BOT) doLogin(BOT, 'bot1234', 'register');
+    else if (last && !st.noAuto && (st.screen !== 'login' || tokens()[last.toLowerCase()])) doLogin(last, '', 'auto');  // remembered player: auto-reconnect with token
   };
   ws.onclose = () => {
     st.connected = false;
@@ -35,10 +35,10 @@ function connect() {
 function send(o) { if (st.ws && st.ws.readyState === 1) st.ws.send(JSON.stringify(o)); }
 
 function tokens() { try { return JSON.parse(localStorage.getItem('cr_tokens') || '{}'); } catch { return {}; } }
-function doLogin(name) {
+function doLogin(name, password = '', action = 'auto') {
   name = (name || '').trim();
   const tk = tokens()[name.toLowerCase()];
-  send({ t: 'login', name, token: tk, char: Q.get('char') || st.char, hair: st.hair });
+  send({ t: 'login', name, token: tk, password, action, char: Q.get('char') || st.char, hair: st.hair });
 }
 
 function onMsg(m) {
@@ -93,14 +93,40 @@ function toast(msg) {
 
 // ======================================================================= login
 $('nameInput').value = localStorage.getItem('cr_name') || '';
+let authMode = 'login';
+document.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => {
+  authMode = b.dataset.auth;
+  document.querySelectorAll('[data-auth]').forEach(x => x.classList.toggle('active', x === b));
+  $('pass2Input').classList.toggle('hidden', authMode !== 'register');
+  $('loginBtn').textContent = authMode === 'register' ? '✨ TẠO TÀI KHOẢN & VÀO GAME' : '🔑 ĐĂNG NHẬP';
+  $('loginErr').textContent = '';
+});
 $('loginBtn').onclick = () => {
   const n = $('nameInput').value.trim();
-  if (n.length < 2) { $('loginErr').textContent = 'Tên phải có ít nhất 2 ký tự.'; return; }
+  const pw = $('passInput').value;
+  const pw2 = $('pass2Input').value;
+  if (n.length < 2) { $('loginErr').textContent = 'Tên tài khoản phải có ít nhất 2 ký tự.'; return; }
+  if (pw.length < 4) { $('loginErr').textContent = 'Mật khẩu phải có ít nhất 4 ký tự.'; return; }
+  if (authMode === 'register' && pw !== pw2) { $('loginErr').textContent = 'Mật khẩu nhập lại không khớp!'; return; }
   $('loginErr').textContent = '';
+  st.noAuto = false;
   st.pendingName = n;
-  doLogin(n);
+  doLogin(n, pw, authMode);
 };
-$('nameInput').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+$('nameInput').onkeydown = e => { if (e.key === 'Enter') $('passInput').focus(); };
+$('passInput').onkeydown = e => { if (e.key === 'Enter') (authMode === 'register' ? $('pass2Input').focus() : $('loginBtn').click()); };
+$('pass2Input').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
+if ($('logoutBtn')) $('logoutBtn').onclick = () => {
+  const cur = (st.profile && st.profile.name) || localStorage.getItem('cr_name') || '';
+  const tk = tokens();
+  if (cur) delete tk[cur.toLowerCase()];
+  localStorage.setItem('cr_tokens', JSON.stringify(tk));
+  localStorage.removeItem('cr_name');
+  st.profile = null; st.noAuto = true;
+  $('passInput').value = ''; $('pass2Input').value = '';
+  showScreen('login');
+  toast('Đã đăng xuất! Bạn có thể đăng nhập tài khoản khác.');
+};
 
 function drawLoginArt(t) {
   const c = $('loginArt'), ctx = c.getContext('2d');

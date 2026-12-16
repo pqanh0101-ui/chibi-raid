@@ -1,4 +1,6 @@
 """Persistent accounts, gacha and leaderboard, stored as JSON in ../data/."""
+import hashlib
+import hmac
 import json
 import os
 import random
@@ -95,23 +97,61 @@ class Store:
             self.dirty = False
 
     # ---------- accounts ----------
-    def login(self, name, token):
-        """Returns (account, token) or (None, error message)."""
+    @staticmethod
+    def _hash_pw(password, salt):
+        return hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 100000).hex()
+
+    def login(self, name, token=None, password=None, action="auto"):
+        """Returns (account, token) or (None, error message).
+        action: 'register' | 'login' | 'auto' (session token reconnect)."""
         name = " ".join(str(name or "").split())[:16]
         if len(name) < 2:
-            return None, "Tên phải có ít nhất 2 ký tự."
+            return None, "Tên tài khoản phải có ít nhất 2 ký tự."
         key = name.lower()
         acc = self.accounts.get(key)
-        if acc is None:
-            acc = dict(name=name, token=secrets.token_hex(12), gold=C.START_GOLD, tickets=C.START_TICKETS,
+        pw = str(password or "")
+
+        if action == "register":
+            if len(pw) < 4:
+                return None, "Mật khẩu phải có ít nhất 4 ký tự."
+            if acc is not None:
+                return None, "Tên tài khoản đã tồn tại! Hãy chuyển sang tab Đăng Nhập."
+            salt = secrets.token_hex(8)
+            acc = dict(name=name, token=secrets.token_hex(12), pwSalt=salt, pwHash=self._hash_pw(pw, salt),
+                       gold=C.START_GOLD, tickets=C.START_TICKETS,
                        inv=[], eq={k: None for k in C.GEAR_SLOTS}, pity=0, heroPity=0, heroes={},
                        best=0, matches=0, nextUid=1, unlock=10)
             self._apply_gifts(acc)
             self.accounts[key] = acc
             self.mark()
-        elif acc["token"] != token:
-            return None, "Tên này đã có người dùng trên server. Hãy chọn tên khác."
-        elif self._apply_gifts(acc):
+            return acc, acc["token"]
+
+        if action == "login":
+            if len(pw) < 4:
+                return None, "Vui lòng nhập mật khẩu (tối thiểu 4 ký tự)."
+            if acc is None:
+                return None, "Tài khoản không tồn tại! Hãy chuyển sang tab Đăng Ký để tạo mới."
+            if not acc.get("pwHash"):
+                # Legacy account (created before password system): claim & set password seamlessly!
+                salt = secrets.token_hex(8)
+                acc["pwSalt"] = salt
+                acc["pwHash"] = self._hash_pw(pw, salt)
+                self._apply_gifts(acc)
+                self.mark()
+                return acc, acc["token"]
+            expect = self._hash_pw(pw, acc.get("pwSalt", ""))
+            if not hmac.compare_digest(expect, acc["pwHash"]):
+                return None, "Sai mật khẩu! Vui lòng kiểm tra lại."
+            if self._apply_gifts(acc):
+                self.mark()
+            return acc, acc["token"]
+
+        # action == "auto" (saved session token reconnect or bot)
+        if acc is None:
+            return None, ""
+        if acc["token"] != token:
+            return None, ""
+        if self._apply_gifts(acc):
             self.mark()
         return acc, acc["token"]
 

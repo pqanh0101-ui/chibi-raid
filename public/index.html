@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 <!-- ============ LOGIN ============ -->
@@ -16,9 +16,15 @@
   <div class="login-box">
     <canvas id="loginArt" width="520" height="150"></canvas>
     <h1 class="logo">CHIBI <span>RAID</span></h1>
-    <p class="tag">Cùng đồng đội săn quái · Hạ boss · Quay gacha · Đua top!</p>
-    <input id="nameInput" maxlength="16" placeholder="Nhập tên của bạn" autocomplete="off">
-    <button id="loginBtn" class="btn big">VÀO GAME</button>
+    <p class="tag">Cùng đồng đội săn quái · Hạ boss · Quay gacha · Slotbound!</p>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-auth="login">🔑 Đăng Nhập</button>
+      <button class="auth-tab" data-auth="register">✨ Đăng Ký</button>
+    </div>
+    <input id="nameInput" maxlength="16" placeholder="Tên tài khoản (2-16 ký tự)" autocomplete="username">
+    <input id="passInput" type="password" maxlength="32" placeholder="Mật khẩu (tối thiểu 4 ký tự)" autocomplete="current-password">
+    <input id="pass2Input" type="password" maxlength="32" placeholder="Nhập lại mật khẩu" autocomplete="new-password" class="hidden">
+    <button id="loginBtn" class="btn big">🔑 ĐĂNG NHẬP</button>
     <div id="loginErr" class="err"></div>
     <div id="connState" class="muted">Đang kết nối server…</div>
   </div>
@@ -34,6 +40,7 @@
       <div class="pill" title="Điểm cao nhất">🏆 <b id="bestTxt">0</b></div>
       <div class="pill muted" id="onlineTxt">0 online</div>
       <div class="pill name" id="nameTxt"></div>
+      <button class="btn tiny alt" id="logoutBtn" title="Đăng xuất đổi tài khoản">🚪 Thoát</button>
     </div>
   </header>
   <div class="town-stage">
@@ -376,9 +383,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=36"></script>
-<script src="js/main.js?v=36"></script>
-<script src="js/br.js?v=36"></script>
-<script src="js/slot.js?v=38"></script>
+<script src="js/art.js?v=39"></script>
+<script src="js/main.js?v=39"></script>
+<script src="js/br.js?v=39"></script>
+<script src="js/slot.js?v=39"></script>
 </body>
 </html>
