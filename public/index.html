@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#ff5fa2">
 <link rel="manifest" href="manifest.json">
 <title>Chibi Raid</title>
-<link rel="stylesheet" href="style.css?v=72">
+<link rel="stylesheet" href="style.css?v=78">
 </head>
 <body class="on-login">
 <!-- ============ LOGIN ============ -->
@@ -357,13 +357,20 @@
         </div>
       </div>
       <div class="tab-body hidden" id="tab-pet">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <h3 style="margin:0">🐾 Thú Cưng (Rơi 1★–5★ từ Phó Bản)</h3>
+        <div class="pet-head-bar">
+          <div class="subtabs" style="margin:0">
+            <button class="subtab active" data-pettab="pets">🐾 Thú Cưng (<span id="petOwnedCount">0</span>)</button>
+            <button class="subtab" data-pettab="talents">🌳 Thiên Phú</button>
+          </div>
           <span class="pill" style="font-size:12px;padding:3px 10px">💎 <b id="petCrystalTxt">0</b></span>
         </div>
-        <div id="petGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px"></div>
-        <h3>🌳 Thiên Phú Vĩnh Viễn (Tăng chỉ số mãi mãi)</h3>
-        <div id="talentGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px"></div>
+        <div id="petTabPets">
+          <div id="petGrid" class="pet-grid"></div>
+        </div>
+        <div id="petTabTalents" class="hidden">
+          <h3 style="margin:4px 0 8px">🌳 Thiên Phú Vĩnh Viễn (Tăng chỉ số mãi mãi)</h3>
+          <div id="talentGrid" class="pet-grid"></div>
+        </div>
       </div>
       <div class="tab-body hidden" id="tab-quest">
         <h3>🎁 Nhập Mã Quà Tặng (Giftcode)</h3>
@@ -551,9 +558,9 @@
   <span>Chibi Raid chỉ chơi ở màn hình ngang.<br>Tắt khóa xoay màn hình nếu đang bật.</span>
 </div>
 
-<script src="js/art.js?v=72"></script>
-<script src="js/main.js?v=73"></script>
+<script src="js/art.js?v=77"></script>
+<script src="js/main.js?v=78"></script>
 <script src="js/br.js?v=46"></script>
-<script src="js/slot.js?v=76"></script>
+<script src="js/slot.js?v=77"></script>
 </body>
 </html>

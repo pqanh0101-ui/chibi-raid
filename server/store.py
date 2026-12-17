@@ -493,6 +493,10 @@ class Store:
                 s["gold"] += round(25 * sm)
             elif pet["kind"] == "homing":
                 s["crit"] += round(12 * sm)
+            elif pet["kind"] == "jackpot":
+                s["atk"] += round(25 * sm)
+                s["hp"] += round(20 * sm)
+                s["gold"] += round(35 * sm)
             elif pet["kind"] == "laser":
                 s["atk"] += round(15 * sm)
                 s["hp"] += round(15 * sm)
@@ -676,7 +680,7 @@ class Store:
                 return None, f"Cần {cost:,} vàng để mua 🥚 Trứng Pet Bí Ẩn!"
             acc["gold"] -= cost
             stars = random.choices([1, 2, 3, 4, 5], weights=[34, 30, 20, 11, 5])[0]
-            pid = random.choice(list(C.PETS.keys()))
+            pid = random.choice([k for k, v in C.PETS.items() if not v.get("exclusive")])
             pd = C.PETS[pid]
             pets = acc.setdefault("pets", [])
             pstars = acc.setdefault("petStars", {k: 1 for k in pets})
@@ -748,7 +752,7 @@ class Store:
             return None
         star_weights = [48, 30, 14, 6, 2] if tier == "normal" else ([25, 32, 25, 13, 5] if tier == "hard" else [10, 20, 30, 25, 15])
         stars = random.choices([1, 2, 3, 4, 5], weights=star_weights)[0]
-        pid = random.choice(list(C.PETS.keys()))
+        pid = random.choice([k for k, v in C.PETS.items() if not v.get("exclusive")])
         pd = C.PETS[pid]
         pets = acc.setdefault("pets", [])
         pstars = acc.setdefault("petStars", {k: 1 for k in pets})

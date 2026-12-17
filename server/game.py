@@ -1089,6 +1089,19 @@ class Game:
                             if not m.dead and math.hypot(m.x - tgt.x, m.y - tgt.y) < 190:
                                 self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
                         self.fx.append(dict(k="nova", x=int(tgt.x), y=int(tgt.y), r=190))
+                    elif pk == "jackpot":
+                        # Exclusive Slotbound Champion Pet: Golden Jackpot Laser + 3 Homing Star Orbs + 3% Heal!
+                        amt = min(p.mhp - p.hp, p.mhp * 0.03)
+                        p.hp += amt
+                        x2, y2 = px + math.cos(a) * 560, py + math.sin(a) * 560
+                        for m in self.mobs:
+                            if not m.dead and seg_dist(m.x, m.y, px, py, x2, y2) < 34 + m.r:
+                                self.hurt_mob(m, p.atk * pd["atk"], p, crit=True)
+                        self.fx.append(dict(k="laser", x1=int(px), y1=int(py), x2=int(x2), y2=int(y2), w=28, col="#ffd43b"))
+                        for j in (-1, 0, 1):
+                            aa = a + j * 0.28
+                            self.proj.append(dict(id=self.new_id(), k="orb", x=px, y=py, vx=math.cos(aa) * 640, vy=math.sin(aa) * 640,
+                                                  life=1.1, r=10, dmg=p.atk * pd["atk"] * 0.55, owner=p, pierce=0, hit=set(), splash=48, homing=True, a=aa))
                     elif pk == "laser":
                         x2, y2 = px + math.cos(a) * 520, py + math.sin(a) * 520
                         for m in self.mobs:

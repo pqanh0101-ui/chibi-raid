@@ -849,7 +849,8 @@ window.SLOT = (() => {
     }
     const ov = $('slotEndOverlay');
     $('slotEndTitle').textContent = title;
-    $('slotEndDesc').innerHTML = `Độ khó: <b>${D.name}</b> · Đạt tới: <b>Đợt ${st.wave}/${MAX_WAVES}</b> · Đội hình: <b>${st.units.length} tướng</b><br><span style="color:#ffd43b;font-weight:900">Phần thưởng tài khoản: +${estGold.toLocaleString()} vàng` + (estTk ? ` · +${estTk} vé gacha` : '') + `</span>`;
+    $('slotEndDesc').innerHTML = `Độ khó: <b>${D.name}</b> · Đạt tới: <b>Đợt ${st.wave}/${MAX_WAVES}</b> · Đội hình: <b>${st.units.length} tướng</b><br><span style="color:#ffd43b;font-weight:900">Phần thưởng tài khoản: +${estGold.toLocaleString()} vàng` + (estTk ? ` · +${estTk} vé gacha` : '') + `</span>`
+      + (won ? `<div style="margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(255,212,59,.18);border:1.5px solid #ffd43b;color:#fff3bf;font-weight:900">👑 PHẦN THƯỞNG PHÁ ĐẢO ĐỘC QUYỀN:<br>Pet 5★ Thần Tài Hoàng Kim (hoặc +15 💎 Tinh Thể Pet)!</div>` : '');
     const nxtBtn = $('slotNextDiffBtn');
     if (won && D.next) {
       nxtBtn.classList.remove('hidden');

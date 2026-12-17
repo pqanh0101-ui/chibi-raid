@@ -319,12 +319,25 @@ def handle(c, msg):
         dname = "Địa Ngục" if diff == "hell" else ("Khó" if diff == "hard" else "Thường")
         gold = min(5000, int((wv * 100 + (200 if won else 0)) * dmul))
         tk = min(10, int((wv // 5 + (1 if won else 0)) * (2 if diff == "hell" else 1)))
-        if gold > 0:
+        pet_msg = ""
+        if won and wv >= 20:
+            pets = c.acc.setdefault("pets", [])
+            pstars = c.acc.setdefault("petStars", {k: 1 for k in pets})
+            if "slotking" not in pets:
+                pets.append("slotking")
+                pstars["slotking"] = 5
+                c.acc["pet"] = "slotking"
+                pet_msg = " · 👑 NHẬN PET ĐỘC QUYỀN 5★: THẦN TÀI HOÀNG KIM!"
+            else:
+                pstars["slotking"] = 5
+                c.acc["petCrystal"] = c.acc.get("petCrystal", 0) + 15
+                pet_msg = " · 👑 Đã có Thần Tài Hoàng Kim → +15 💎 Tinh Thể Pet!"
+        if gold > 0 or pet_msg:
             c.acc["gold"] += gold
             c.acc["tickets"] += tk
             store.mark()
             send_profile(c)
-            c.send(dict(t="toast", msg=f"🎰 Slotbound [{dname}] Đợt {wv}: +{gold:,} vàng" + (f" · +{tk} vé gacha!" if tk else "!")))
+            c.send(dict(t="toast", msg=f"🎰 Slotbound [{dname}] Đợt {wv}: +{gold:,} vàng" + (f" · +{tk} vé gacha" if tk else "") + pet_msg))
 
 
 def leave_match(c):

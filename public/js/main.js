@@ -340,28 +340,41 @@ function renderPetsAndTalents() {
   const crystals = p.petCrystal || 0;
   if ($('petCrystalTxt')) $('petCrystalTxt').textContent = fmt(crystals);
   if ($('shopCrystalTxt')) $('shopCrystalTxt').textContent = fmt(crystals);
+  if ($('petOwnedCount')) $('petOwnedCount').textContent = `${owned.size}/${Object.keys(C.pets).length}`;
   const starMul = [1.0, 1.35, 1.75, 2.25, 3.0];
-  $('petGrid').innerHTML = Object.entries(C.pets).map(([id, d]) => {
+  // Sort: equipped first -> owned next -> exclusive -> unowned
+  const petEntries = Object.entries(C.pets).sort(([idA, dA], [idB, dB]) => {
+    const scoreA = (p.pet === idA ? 100 : 0) + (owned.has(idA) ? 50 : 0) + (dA.exclusive ? 10 : 0);
+    const scoreB = (p.pet === idB ? 100 : 0) + (owned.has(idB) ? 50 : 0) + (dB.exclusive ? 10 : 0);
+    return scoreB - scoreA;
+  });
+  $('petGrid').innerHTML = petEntries.map(([id, d]) => {
     const has = owned.has(id), eq = p.pet === id;
     const stLv = pstars[id] || (has ? 1 : 0);
     const enh = penh[id] || 0, eCost = 3 + enh * 2;
     const totMul = has ? starMul[Math.min(4, stLv - 1)] * (1 + 0.12 * enh) : 1;
+    const lockTxt = d.exclusive ? '👑 Phá Đảo Slotbound' : '🔒 Phó Bản / Trứng';
     const starsHtml = has
       ? `<span style="color:#ffd43b;font-weight:900">${'★'.repeat(stLv)}${'☆'.repeat(5 - stLv)}</span> <b style="color:#ff922b">+${enh}</b> <small style="color:#00f5d4">(x${totMul.toFixed(2)})</small>`
-      : '<span class="muted small">🔒 Rơi 1★–5★ từ Phó Bản</span>';
-    return `<div style="padding:8px;border-radius:14px;background:${eq ? 'rgba(211,188,142,.26)' : 'rgba(14,18,32,.65)'};border:1.5px solid ${eq ? '#f6e7c1' : 'rgba(211,188,142,.28)'};text-align:center">
-      <img src="assets/pets/${id}.png" alt="${d.name}" style="width:64px;height:64px;object-fit:contain;margin:0 auto 2px;display:block;filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.5)'}">
-      <div style="font-weight:900;font-size:13px;color:#f6e7c1">${d.name}</div>
-      <div style="margin:2px 0">${starsHtml}</div>
-      <div class="muted small" style="margin:2px 0 6px">${d.desc}</div>
+      : `<span class="muted small">${lockTxt}</span>`;
+    return `<div class="pet-card${eq ? ' eq' : ''}${d.exclusive ? ' excl' : ''}">
+      <img src="assets/pets/${id}.png?v=77" alt="${d.name}" style="filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.55)'}">
+      <div style="font-weight:900;font-size:13px;color:${d.exclusive ? '#ffe066' : '#f6e7c1'}">${d.icon || ''} ${d.name}</div>
+      <div style="margin:1px 0">${starsHtml}</div>
+      <div class="muted small" style="margin:1px 0 4px;line-height:1.25">${d.desc}</div>
       <div style="display:flex;gap:4px">
-        <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="flex:1">${eq ? '✓ Cất' : has ? 'Mặc' : '🔒 Phó Bản'}</button>
+        <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="flex:1">${eq ? '❌ Tháo' : has ? '✅ Trang bị' : (d.exclusive ? '👑 Slotbound' : '🔒 Khóa')}</button>
         ${has ? `<button class="btn tiny" data-enhpet="${id}" ${enh >= 20 || crystals < eCost ? 'disabled' : ''} style="flex:1">${enh >= 20 ? 'MAX' : `💎 +1 (${eCost})`}</button>` : ''}
       </div>
     </div>`;
   }).join('');
   $('petGrid').querySelectorAll('[data-pet]').forEach(b => b.onclick = () => send({ t: 'pet', id: b.dataset.pet }));
   $('petGrid').querySelectorAll('[data-enhpet]').forEach(b => b.onclick = () => send({ t: 'enhance_pet', id: b.dataset.enhpet }));
+  document.querySelectorAll('[data-pettab]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-pettab]').forEach(x => x.classList.toggle('active', x === b));
+    if ($('petTabPets')) $('petTabPets').classList.toggle('hidden', b.dataset.pettab !== 'pets');
+    if ($('petTabTalents')) $('petTabTalents').classList.toggle('hidden', b.dataset.pettab !== 'talents');
+  });
 
   // Render Shop (Genshin Sidebar + Rarity Card Grid!)
   if ($('shopGrid')) {

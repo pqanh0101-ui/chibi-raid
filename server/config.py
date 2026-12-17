@@ -363,6 +363,8 @@ PETS = {
     "abysskrak":   dict(name="Bạch Tuộc Vực Sâu", icon="🐙", color="#845ef7", cost=14000, atk=2.3,  cd=1.8, kind="homing",desc="Phóng cầu hư không tầm nhiệt & +15% chí mạng!"),
     "celestlion":  dict(name="Sư Tử Hoàng Kim",   icon="🦁", color="#ffd43b", cost=22000, atk=2.8,  cd=1.7, kind="laser", desc="Gầm tia ánh sáng hoàng kim xuyên thấu & +12% Công!"),
     "stardragon":  dict(name="Long Thần Tinh Tú", icon="🐉", color="#00f5d4", cost=38000, atk=3.4,  cd=1.6, kind="nova",  desc="Tinh vân bùng nổ diện rộng + +18% Công & +15% Máu!"),
+    "slotking":    dict(name="Thần Tài Hoàng Kim",icon="👑", color="#ffd43b", cost=0,     atk=4.6,  cd=1.45, kind="jackpot", exclusive="slotbound",
+                        desc="[ĐỘC QUYỀN PHÁ ĐẢO SLOTBOUND] Bắn tia Jackpot Hoàng Kim + 3 cầu sao tầm nhiệt + hồi 3% máu + +35% Vàng, +25% Công & +20% Máu!"),
 }
 
 # ---------------- Permanent Talents (Bảng Thiên Phú Vĩnh Viễn) ----------------
