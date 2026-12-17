@@ -42,10 +42,10 @@ window.SLOT = (() => {
     [0, 4, 8], [2, 4, 6],            // 2 diagonals
   ];
 
-  // Grid geometry inside logical 960x540 arena canvas
-  const AW = 960, AH = 540;
-  const COLS = 6, ROWS = 4;
-  const GRID_X = 115, GRID_Y = 92, CELL_W = 104, CELL_H = 98;
+  // Wide 2-side battlefield inside logical 1280x560 arena canvas (Left: Hero Grid | Center: Clash Zone | Right: Monster Territory!)
+  const AW = 1280, AH = 560;
+  const COLS = 4, ROWS = 4;
+  const GRID_X = 96, GRID_Y = 78, CELL_W = 104, CELL_H = 104;
   const UNIT_CAP = 6;
   const MAX_WAVES = 20;
   const BOSS_KEYS = ['pumpkin', 'slime', 'lava', 'demon', 'dragon', 'thunder', 'void', 'seraph', 'cosmos'];
@@ -208,8 +208,8 @@ window.SLOT = (() => {
   }
 
   function findFreeTile() {
-    // Prefer middle-front columns (cols 2..4) first for tactical feel
-    const colOrder = [3, 2, 4, 1, 5, 0];
+    // Prefer front columns (cols 3, 2, 1, 0) closest to the center clash zone
+    const colOrder = [3, 2, 1, 0];
     for (const c of colOrder) {
       for (let r = 0; r < ROWS; r++) {
         if (!st.units.some(u => u.col === c && u.row === r)) return { col: c, row: r };
@@ -518,8 +518,9 @@ window.SLOT = (() => {
     const hp = Math.round(item.isBoss ? baseHp * 11.5 : item.elite ? baseHp * 2.4 : baseHp);
     const spd = Math.round((item.isBoss ? 34 : item.kind === 2 ? 78 : item.kind === 1 ? 64 : 52) * D.spdMul);
     const dmg = Math.round((item.isBoss ? (28 + w * 6) : item.elite ? (16 + w * 3) : (9 + w * 2)) * D.dmgMul);
+    const spawnX = AW - 170 + Math.random() * 110; // Spawn visibly inside the right-side Monster Camp!
     st.mobs.push({
-      id: st.nextMid++, kind: item.kind, x: AW + 36, y, hp, mhp: hp, spd, dmg, atkCd: 0,
+      id: st.nextMid++, kind: item.kind, x: spawnX, y, hp, mhp: hp, spd, dmg, atkCd: 0,
       r: item.isBoss ? 44 : item.elite ? 24 : 18,
       isBoss: item.isBoss, bossKey: item.bossKey, elite: item.elite,
       slowT: 0, vulnT: 0, poisonT: 0, poisonDps: 0, stunT: 0, hitT: 0,
@@ -741,9 +742,9 @@ window.SLOT = (() => {
         continue;
       }
       const spdMul = m.stunT > 0 ? 0.1 : m.slowT > 0 ? 0.48 : 1;
-      // Check if a live unit is in melee reach, or charge toward nearby defending heroes!
+      // Check if a live unit is in melee reach, or charge toward nearby defending heroes across the wide map!
       let targetU = null, bestD = m.r + 40;
-      let chaseU = null, chaseD = 260;
+      let chaseU = null, chaseD = 520;
       for (const u of st.units) {
         if (u.hp <= 0) continue;
         const pt = unitPos(u);
@@ -908,9 +909,25 @@ window.SLOT = (() => {
     ctx.fillText('THÀNH', 34, AH / 2 - 6);
     ctx.fillStyle = '#ff6b6b'; ctx.fillText(`♥ ${st.hearts}`, 34, AH / 2 + 14);
 
-    // Spawn portal on right
-    ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.34)' : D.portal;
-    ctx.beginPath(); ctx.ellipse(AW - 22, AH / 2, 26, 170, 0, 0, 7); ctx.fill();
+    // Center Clash Zone + Right-Side Enemy Monster Territory
+    ctx.fillStyle = 'rgba(255, 212, 59, 0.045)';
+    ctx.fillRect(520, 42, 300, AH - 84);
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.25)';
+    ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(670, 52); ctx.lineTo(670, AH - 52); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255, 232, 160, 0.55)'; ctx.font = '900 12px Nunito, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('⚔️ VÙNG GIAO TRANH', 670, 62);
+
+    // Right-Side Monster Camp & Spawn Portal
+    ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.18)' : 'rgba(138,77,255,.10)';
+    ctx.fillRect(AW - 260, 42, 244, AH - 84);
+    ctx.strokeStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.5)' : 'rgba(255,107,129,.35)';
+    ctx.lineWidth = 2; ctx.strokeRect(AW - 260, 42, 244, AH - 84);
+    ctx.fillStyle = 'rgba(255, 168, 168, 0.78)'; ctx.font = '900 13px Nunito, sans-serif';
+    ctx.fillText('👹 PHE QUÁI VẬT', AW - 138, 62);
+    ctx.fillStyle = isJudgmentWave(st.wave) ? 'rgba(255,45,85,.38)' : D.portal;
+    ctx.beginPath(); ctx.ellipse(AW - 26, AH / 2, 24, 175, 0, 0, 7); ctx.fill();
 
     // 6x4 Tactical Grid (highlight selected tile & drag-drop target tile!)
     const selU = st.units.find(x => x.id === st.selId);

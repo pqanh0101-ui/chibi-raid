@@ -86,9 +86,7 @@ function onMsg(m) {
     case 'gacha_hero': showHeroGacha(m.pulls); break;
     case 'blank_ok':
       st.forgeUid = m.item.uid;
-      // Animate heavy hammer smash + flying molten sparks + anvil shake!
-  spawnForgeImpact(res);
-  renderForge();
+      renderForge();
       toast(`⚒️ Đã mua ${m.item.name} — đặt lên Đe Rèn sẵn sàng!`);
       break;
     case 'forge_res':
@@ -357,13 +355,13 @@ function renderPetsAndTalents() {
     const starsHtml = has
       ? `<span style="color:#ffd43b;font-weight:900">${'★'.repeat(stLv)}${'☆'.repeat(5 - stLv)}</span> <b style="color:#ff922b">+${enh}</b> <small style="color:#00f5d4">(x${totMul.toFixed(2)})</small>`
       : `<span class="muted small">${lockTxt}</span>`;
-    return `<div class="pet-card${eq ? ' eq' : ''}${d.exclusive ? ' excl' : ''}">
-      <img src="assets/pets/${id}.png?v=77" alt="${d.name}" style="filter:${has ? 'drop-shadow(0 4px 8px rgba(0,0,0,.5))' : 'grayscale(0.95) opacity(0.55)'}">
-      <div style="font-weight:900;font-size:13px;color:${d.exclusive ? '#ffe066' : '#f6e7c1'}">${d.icon || ''} ${d.name}</div>
+    return `<div class="pet-card${eq ? ' eq' : ''}${has ? ' owned' : ' locked'}${d.exclusive ? ' excl' : ''}">
+      <img src="assets/pets/${id}.png?v=77" alt="${d.name}" style="filter:${has ? 'drop-shadow(0 4px 10px rgba(0,0,0,.55))' : 'grayscale(1) brightness(0.7) opacity(0.55)'}">
+      <div style="font-weight:900;font-size:13px;color:${has ? (d.exclusive ? '#ffe066' : '#f6e7c1') : '#8c92a4'}">${d.icon || ''} ${d.name}</div>
       <div style="margin:1px 0">${starsHtml}</div>
       <div class="muted small" style="margin:1px 0 4px;line-height:1.25">${d.desc}</div>
       <div style="display:flex;gap:4px">
-        <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="flex:1">${eq ? '❌ Tháo' : has ? '✅ Trang bị' : (d.exclusive ? '👑 Slotbound' : '🔒 Khóa')}</button>
+        <button class="btn tiny ${eq ? 'alt' : has ? 'gold' : ''}" data-pet="${id}" ${has ? '' : 'disabled'} style="flex:1">${eq ? '❌ Tháo' : has ? '✅ Trang bị' : (d.exclusive ? '👑 Slotbound' : '🔒 Chưa có')}</button>
         ${has ? `<button class="btn tiny" data-enhpet="${id}" ${enh >= 20 || crystals < eCost ? 'disabled' : ''} style="flex:1">${enh >= 20 ? 'MAX' : `💎 +1 (${eCost})`}</button>` : ''}
       </div>
     </div>`;
@@ -532,8 +530,6 @@ function renderInventory() {
   const it = p.inv.find(i => i.uid === st.selItem);
   const det = $('invDetail');
   updateSalvageBtn();
-  // Animate heavy hammer smash + flying molten sparks + anvil shake!
-  spawnForgeImpact(res);
   renderForge();
   if (!it) { det.innerHTML = 'Chọn một món đồ để xem chi tiết.'; return; }
   const isEq = eq.has(it.uid);
@@ -545,9 +541,7 @@ function renderInventory() {
   $('toForgeBtn').onclick = () => {
     st.forgeUid = it.uid;
     document.querySelector('[data-invtab="forge"]').click();
-    // Animate heavy hammer smash + flying molten sparks + anvil shake!
-  spawnForgeImpact(res);
-  renderForge();
+    renderForge();
   };
   if (!isEq) $('salBtn').onclick = () => { send({ t: 'salvage', uids: [it.uid] }); st.selItem = null; };
   updateSalvageBtn();
@@ -903,6 +897,8 @@ function openHub(which) {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === which));
     for (const t of ['gacha', 'inv', 'shop', 'pet', 'quest', 'lb']) $('tab-' + t).classList.toggle('hidden', t !== which);
     if (which === 'lb') send({ t: 'lb' });
+    if (which === 'pet' || which === 'shop') renderPetsAndTalents();
+    if (which === 'inv') renderInventory();
   }
   modal.classList.remove('hidden');
 }
