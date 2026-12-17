@@ -138,9 +138,27 @@ window.SLOT = (() => {
     if (st && st.inWave && typeof u.cx === 'number' && typeof u.cy === 'number') return { x: u.cx, y: u.cy };
     return cellCenter(u.col, u.row);
   }
+  // Unit rarity on summon: Common (98.9% -> 1 stat slot), Rare (1% -> 2 stat slots), Mythic (0.1% -> 3 stat slots)
+  const RARITY_CFG = {
+    common: { name: 'Thường',    maxSlots: 1, col: '#ced4da', tag: '⚪ Thường' },
+    rare:   { name: 'Hiếm',      maxSlots: 2, col: '#cc5de8', tag: '★ HIẾM' },
+    mythic: { name: 'Siêu Hiếm', maxSlots: 3, col: '#00f5d4', tag: '👑 SIÊU HIẾM' },
+  };
+  function rollUnitRarity() {
+    const r = Math.random();
+    if (r < 0.001) return 'mythic'; // 0.1%
+    if (r < 0.011) return 'rare';   // 1.0%
+    return 'common';                // 98.9%
+  }
   function grantAbsorbBonus(target, food) {
     const ab = ABSORB_BONUS[food.cls];
-    if (!ab) return '';
+    if (!ab) return { opened: false, txt: '' };
+    if (!target.absSlots) target.absSlots = [];
+    const maxS = target.maxSlots || 1;
+    // If all absorb stat slots are already filled -> only XP/Level increases, no new stat slot!
+    if (target.absSlots.length >= maxS) {
+      return { opened: false, txt: 'Đã đầy ô chỉ số — chỉ tăng XP/Cấp' };
+    }
     if (!target.abs) target.abs = { hpPct: 0, atkPct: 0, aspdPct: 0, crit: 0, range: 0, aoe: 0 };
     const mul = 1 + (food.lv - 1) * 0.45;
     target.abs.hpPct += ab.hpPct * mul;
@@ -149,7 +167,8 @@ window.SLOT = (() => {
     target.abs.crit += ab.crit * mul;
     target.abs.range += Math.round(ab.range * mul);
     target.abs.aoe += Math.round(ab.aoe * mul);
-    return `${SYM_MAP[food.cls].icon} ${ab.txt}`;
+    target.absSlots.push({ cls: food.cls, icon: SYM_MAP[food.cls].icon, name: SYM_MAP[food.cls].name, txt: ab.txt });
+    return { opened: true, txt: `${SYM_MAP[food.cls].icon} ${ab.txt}` };
   }
 
   function getSynergies() {
@@ -207,11 +226,21 @@ window.SLOT = (() => {
     const tile = findFreeTile();
     if (!tile) return null;
     const baseHp = SYM_MAP[clsId].hp || 180;
-    const u = { id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, lv: 1, xp: 0, hp: baseHp, mhp: baseHp, hitT: 0, healCd: 0, locked: false, promo: null, cd: 0, atkAnim: 0, a: 0 };
+    const rarity = rollUnitRarity();
+    const rcfg = RARITY_CFG[rarity];
+    const u = {
+      id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, lv: 1, xp: 0, hp: baseHp, mhp: baseHp,
+      hitT: 0, healCd: 0, locked: false, promo: null, cd: 0, atkAnim: 0, a: 0,
+      rarity, maxSlots: rcfg.maxSlots, absSlots: [],
+    };
     st.units.push(u);
     const pt = cellCenter(u.col, u.row);
-    st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y - 12, r: 52, col: SYM_MAP[clsId].col, t: 0, T: 0.45 });
-    st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 44, txt: `+ ${SYM_MAP[clsId].name}!`, col: '#ffe066', t: 0, T: 1.0 });
+    st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y - 12, r: rarity === 'mythic' ? 88 : (rarity === 'rare' ? 68 : 52), col: rarity === 'common' ? SYM_MAP[clsId].col : rcfg.col, t: 0, T: 0.5 });
+    const spawnTxt = rarity === 'mythic' ? `👑 SIÊU HIẾM ${SYM_MAP[clsId].name}!` : (rarity === 'rare' ? `★ HIẾM ${SYM_MAP[clsId].name}!` : `+ ${SYM_MAP[clsId].name}!`);
+    st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 44, txt: spawnTxt, col: rarity === 'common' ? '#ffe066' : rcfg.col, t: 0, T: 1.1 });
+    if (rarity !== 'common') {
+      toastFn && toastFn(`🎉 TRIỆU HỒI TƯỚNG ${rcfg.name.toUpperCase()} (${rcfg.maxSlots} ô chỉ số): ${SYM_MAP[clsId].icon} ${SYM_MAP[clsId].name}!`);
+    }
     if (!st.selId) st.selId = u.id;
     return u;
   }
@@ -360,22 +389,38 @@ window.SLOT = (() => {
     renderUI();
   }
 
-  function absorbOne() {
+  function absorbSpecific(carry, food) {
+    if (!carry || !food || carry.id === food.id || food.locked) return;
+    const p1 = unitPos(food), p2 = unitPos(carry);
+    st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: SYM_MAP[food.cls].col, t: 0, T: 0.38 });
+    const res = grantAbsorbBonus(carry, food);
+    const gain = food.cls === carry.cls ? food.lv : Math.max(1, Math.ceil(food.lv * 0.7));
+    st.units = st.units.filter(x => x.id !== food.id);
+    st.pickAbsorbFor = null;
+    levelUpUnit(carry, gain);
+    if (res.opened) {
+      toastFn && toastFn(`✨ Mở khóa ô chỉ số [${res.txt}] & +${gain} Cấp cho ${SYM_MAP[carry.cls].name}!`);
+    } else {
+      toastFn && toastFn(`⚡ Hấp thụ ${SYM_MAP[food.cls].name}: +${gain} Cấp (${res.txt})!`);
+    }
+    renderUI();
+  }
+
+  function togglePickAbsorb() {
     const u = st.units.find(x => x.id === st.selId);
     if (!u) return;
-    const food = st.units.find(x => x.id !== u.id && !x.locked && x.cls === u.cls)
-      || st.units.find(x => x.id !== u.id && !x.locked);
-    if (!food) {
-      toastFn && toastFn('Cần ít nhất 1 tướng phụ (chưa 🔒 khóa) để hấp thụ!');
+    if (st.pickAbsorbFor === u.id) {
+      st.pickAbsorbFor = null;
+      renderUI();
       return;
     }
-    const p1 = cellCenter(food.col, food.row), p2 = cellCenter(u.col, u.row);
-    st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: SYM_MAP[food.cls].col, t: 0, T: 0.35 });
-    const bonusTxt = grantAbsorbBonus(u, food);
-    const gain = food.cls === u.cls ? food.lv : Math.max(1, Math.ceil(food.lv * 0.7));
-    st.units = st.units.filter(x => x.id !== food.id);
-    levelUpUnit(u, gain);
-    toastFn && toastFn(`✨ Hấp thụ ${SYM_MAP[food.cls].name}: +${gain} Cấp & ${bonusTxt}!`);
+    const hasFood = st.units.some(x => x.id !== u.id && !x.locked);
+    if (!hasFood) {
+      toastFn && toastFn('Không có tướng phụ nào chưa 🔒 khóa trên sân để chọn hấp thụ!');
+      return;
+    }
+    st.pickAbsorbFor = u.id;
+    toastFn && toastFn(`🎯 Bấm vào 1 tướng phụ trên sân để ${SYM_MAP[u.cls].name} hấp thụ!`);
     renderUI();
   }
 
@@ -387,19 +432,20 @@ window.SLOT = (() => {
       toastFn && toastFn('Không có tướng phụ nào chưa khóa để hấp thụ! (Bấm 🔒 để khóa tướng Chủ Lực trước)');
       return;
     }
-    const p2 = cellCenter(u.col, u.row);
-    let totalGain = 0;
+    const p2 = unitPos(u);
+    let totalGain = 0, openedCnt = 0;
     const gotTags = [];
     for (const f of foods) {
-      const p1 = cellCenter(f.col, f.row);
+      const p1 = unitPos(f);
       st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: SYM_MAP[f.cls].col, t: 0, T: 0.4 });
       totalGain += (f.cls === u.cls ? f.lv : Math.max(1, Math.ceil(f.lv * 0.7)));
       gotTags.push(SYM_MAP[f.cls].icon);
-      grantAbsorbBonus(u, f);
+      if (grantAbsorbBonus(u, f).opened) openedCnt++;
     }
     st.units = st.units.filter(x => x.id === u.id || x.locked);
+    st.pickAbsorbFor = null;
     levelUpUnit(u, totalGain);
-    toastFn && toastFn(`🔥 ${SYM_MAP[u.cls].name} hấp thụ ${gotTags.join('')} (+${totalGain} Cấp + chỉ số hệ riêng)!`);
+    toastFn && toastFn(`🔥 ${SYM_MAP[u.cls].name} hấp thụ ${gotTags.join('')} (+${totalGain} Cấp${openedCnt ? `, mở +${openedCnt} ô chỉ số` : ', chỉ tăng XP/Cấp'})!`);
     renderUI();
   }
 
@@ -893,11 +939,17 @@ window.SLOT = (() => {
       const pt = unitPos(u);
       const sym = SYM_MAP[u.cls];
       const ko = u.hp <= 0;
-      // Pedestal ring
-      ctx.fillStyle = ko ? 'rgba(255,77,109,.18)' : u.promo ? 'rgba(255,212,59,.26)' : 'rgba(116,217,247,.16)';
+      // Pedestal ring + rarity glow + absorb-target highlight!
+      const rcfg = RARITY_CFG[u.rarity || 'common'];
+      const isPickTarget = st.pickAbsorbFor && st.pickAbsorbFor !== u.id && !u.locked;
+      ctx.fillStyle = ko ? 'rgba(255,77,109,.18)' : (u.rarity === 'mythic' ? 'rgba(0,245,212,.32)' : u.rarity === 'rare' ? 'rgba(204,93,232,.3)' : u.promo ? 'rgba(255,212,59,.26)' : 'rgba(116,217,247,.16)');
       ctx.beginPath(); ctx.ellipse(pt.x, pt.y + 8, 28, 11, 0, 0, 7); ctx.fill();
-      if (u.promo && !ko) {
-        ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2; ctx.stroke();
+      if ((u.promo || u.rarity !== 'common') && !ko) {
+        ctx.strokeStyle = u.rarity !== 'common' ? rcfg.col : '#ffd43b'; ctx.lineWidth = u.rarity === 'mythic' ? 3 : 2; ctx.stroke();
+      }
+      if (isPickTarget) {
+        ctx.strokeStyle = '#ff922b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 10, 34 + Math.sin(now * 10) * 3, 0, 7); ctx.stroke();
       }
       ART.drawChibi(ctx, pt.x, pt.y + 6, 0.92, {
         char: sym.char, hair: sym.hair, a: u.a, t: ko ? 0 : now + u.id, atkT: ko ? 0 : u.atkAnim, moving: !ko && u.moving,
@@ -1090,19 +1142,28 @@ window.SLOT = (() => {
     } else {
       const sym = SYM_MAP[u.cls], us = unitStats(u, syn);
       const promoObj = u.promo ? sym.promos.find(p => p.id === u.promo) : null;
-      const sameCount = st.units.filter(x => x.id !== u.id && !x.locked && x.cls === u.cls).length;
       const unlockCount = st.units.filter(x => x.id !== u.id && !x.locked).length;
+      const rcfg = RARITY_CFG[u.rarity || 'common'];
+      const maxS = u.maxSlots || 1, curS = u.absSlots || [];
+      const picking = st.pickAbsorbFor === u.id;
+      const slotPills = Array.from({ length: maxS }, (_, idx) => {
+        const sl = curS[idx];
+        return sl
+          ? `<span style="display:inline-block;padding:2px 6px;border-radius:6px;background:rgba(255,212,59,.16);border:1px solid #ffd43b;color:#ffe066;font-size:10px;font-weight:800;margin:2px 3px 0 0">${sl.icon} ${sl.txt}</span>`
+          : `<span style="display:inline-block;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.3);color:#adb5bd;font-size:10px;font-weight:700;margin:2px 3px 0 0">➕ Ô trống</span>`;
+      }).join('');
       box.innerHTML = `
-        <div class="su-head"><b>${sym.icon} ${sym.name}</b> <span class="su-lv">Lv.${u.lv}</span> ${promoObj ? `<span class="su-pr">${promoObj.name}</span>` : `<span class="muted small">(Lv.5 Chuyển Chức)</span>`}</div>
+        <div class="su-head"><b>${sym.icon} ${sym.name}</b> <span class="su-lv">Lv.${u.lv}</span> <span style="font-size:10px;font-weight:900;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid ${rcfg.col};color:${rcfg.col}">${rcfg.tag} (${curS.length}/${maxS} ô)</span> ${promoObj ? `<span class="su-pr">${promoObj.name}</span>` : ''}</div>
         <div class="su-stats">❤️ ${Math.ceil(u.hp)}/${us.mhp} · ⚔️ ${us.atk} · ⚡ ${us.aspd.toFixed(2)}/s · 🎯 ${Math.round(us.crit * 100)}%</div>
+        <div style="margin-bottom:6px">${slotPills}</div>
         <div class="su-btns">
           <button class="btn tiny ${u.locked ? 'gold' : 'alt'}" id="suLock">${u.locked ? '🔒 Đã Khóa' : '🔓 Khóa Carry'}</button>
-          <button class="btn tiny" id="suAbsorb">⚡ Hấp Thụ (${sameCount})</button>
-          <button class="btn tiny gold" id="suAbsorbAll">🔥 Nuôi Carry (${unlockCount})</button>
+          <button class="btn tiny ${picking ? 'gold' : ''}" id="suAbsorb">${picking ? '✕ Hủy Chọn' : `🎯 Hấp Thụ 1 (${unlockCount})`}</button>
+          <button class="btn tiny gold" id="suAbsorbAll">🔥 Hấp Thụ Hết (${unlockCount})</button>
           <button class="btn tiny alt" id="suSell">💰 Bán (+${8 + u.lv * 6}g)</button>
         </div>`;
       $('suLock').onclick = toggleLock;
-      $('suAbsorb').onclick = absorbOne;
+      $('suAbsorb').onclick = togglePickAbsorb;
       $('suAbsorbAll').onclick = absorbAllUnlocked;
       $('suSell').onclick = sellSelected;
     }
@@ -1124,6 +1185,16 @@ window.SLOT = (() => {
     const { mx, my, col, row, inGrid } = canvasCoords(e);
     if (!inGrid) return;
     const clicked = st.units.find(u => u.col === col && u.row === row);
+    if (st.pickAbsorbFor) {
+      const carry = st.units.find(u => u.id === st.pickAbsorbFor);
+      if (clicked && carry && clicked.id !== carry.id && !clicked.locked) {
+        absorbSpecific(carry, clicked);
+        return;
+      }
+      st.pickAbsorbFor = null;
+      renderUI();
+      if (!clicked) return;
+    }
     if (clicked) {
       st.selId = clicked.id;
       drag = { uid: clicked.id, x: mx, y: my, startX: mx, startY: my, moved: false, hoverCol: col, hoverRow: row };
