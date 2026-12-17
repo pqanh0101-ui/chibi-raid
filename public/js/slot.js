@@ -46,9 +46,17 @@ window.SLOT = (() => {
   const AW = 960, AH = 540;
   const COLS = 6, ROWS = 4;
   const GRID_X = 115, GRID_Y = 92, CELL_W = 104, CELL_H = 98;
-  const UNIT_CAP = 10;
+  const UNIT_CAP = 6;
   const MAX_WAVES = 20;
-  const BOSS_KEYS = ['pumpkin', 'slime', 'golem', 'demon'];
+  const BOSS_KEYS = ['pumpkin', 'slime', 'lava', 'demon', 'dragon', 'thunder', 'void', 'seraph', 'cosmos'];
+  // Absorbing different hero classes grants distinct permanent stat bonuses to the Carry!
+  const ABSORB_BONUS = {
+    sword:    { hpPct: 0.22, atkPct: 0.12, aspdPct: 0,    crit: 0,    range: 0,  aoe: 0,  txt: '+22% Máu, +12% Công' },
+    archer:   { hpPct: 0,    atkPct: 0,    aspdPct: 0.20, crit: 0,    range: 28, aoe: 0,  txt: '+20% Tốc Đánh, +28 Tầm' },
+    mage:     { hpPct: 0,    atkPct: 0.25, aspdPct: 0,    crit: 0,    range: 0,  aoe: 18, txt: '+25% Công, +18 AoE' },
+    assassin: { hpPct: 0,    atkPct: 0,    aspdPct: 0.15, crit: 0.14, range: 0,  aoe: 0,  txt: '+14% Chí Mạng, +15% Tốc Đánh' },
+    cryo:     { hpPct: 0.16, atkPct: 0.12, aspdPct: 0,    crit: 0,    range: 18, aoe: 0,  txt: '+16% Máu, +12% Công, +18 Tầm' },
+  };
   const DIFFS = {
     normal: {
       id: 'normal', name: '🟢 Ải Thường', short: 'Thường',
@@ -126,6 +134,23 @@ window.SLOT = (() => {
   function cellCenter(col, row) {
     return { x: GRID_X + col * CELL_W + CELL_W / 2, y: GRID_Y + row * CELL_H + CELL_H / 2 + 12 };
   }
+  function unitPos(u) {
+    if (st && st.inWave && typeof u.cx === 'number' && typeof u.cy === 'number') return { x: u.cx, y: u.cy };
+    return cellCenter(u.col, u.row);
+  }
+  function grantAbsorbBonus(target, food) {
+    const ab = ABSORB_BONUS[food.cls];
+    if (!ab) return '';
+    if (!target.abs) target.abs = { hpPct: 0, atkPct: 0, aspdPct: 0, crit: 0, range: 0, aoe: 0 };
+    const mul = 1 + (food.lv - 1) * 0.45;
+    target.abs.hpPct += ab.hpPct * mul;
+    target.abs.atkPct += ab.atkPct * mul;
+    target.abs.aspdPct += ab.aspdPct * mul;
+    target.abs.crit += ab.crit * mul;
+    target.abs.range += Math.round(ab.range * mul);
+    target.abs.aoe += Math.round(ab.aoe * mul);
+    return `${SYM_MAP[food.cls].icon} ${ab.txt}`;
+  }
 
   function getSynergies() {
     const counts = { sword: 0, archer: 0, mage: 0, assassin: 0, cryo: 0 };
@@ -153,12 +178,13 @@ window.SLOT = (() => {
         healerBuff = 0.30; break;
       }
     }
-    const mhp = Math.round((base.hp || 180) * (1 + (u.lv - 1) * 0.32) * promoHp * (1 + syn.allBonus * 0.5));
-    const atk = Math.round(base.atk * lvMul * promoAtk * (1 + syn.allBonus + healerBuff) * (base.aoe > 0 ? (1 + syn.aoeBonus) : 1));
-    const aspd = base.aspd * (1 + (u.lv - 1) * 0.10) * promoAspd * (1 + syn.aspdBonus + syn.allBonus * 0.5 + healerBuff);
-    const crit = Math.min(0.95, base.crit + syn.critBonus + (u.promo === 'phantom' ? 0.35 : 0));
-    const range = base.range + (u.promo === 'blade_saint' ? 110 : 0);
-    const aoe = base.aoe * (u.promo === 'iron_guard' ? 1.6 : u.promo === 'blizzard' ? 1.5 : u.promo === 'pyrolord' ? 1.45 : 1);
+    const abs = u.abs || { hpPct: 0, atkPct: 0, aspdPct: 0, crit: 0, range: 0, aoe: 0 };
+    const mhp = Math.round((base.hp || 180) * (1 + (u.lv - 1) * 0.32) * promoHp * (1 + syn.allBonus * 0.5 + abs.hpPct));
+    const atk = Math.round(base.atk * lvMul * promoAtk * (1 + syn.allBonus + healerBuff + abs.atkPct) * (base.aoe > 0 ? (1 + syn.aoeBonus) : 1));
+    const aspd = base.aspd * (1 + (u.lv - 1) * 0.10) * promoAspd * (1 + syn.aspdBonus + syn.allBonus * 0.5 + healerBuff + abs.aspdPct);
+    const crit = Math.min(0.95, base.crit + syn.critBonus + (u.promo === 'phantom' ? 0.35 : 0) + abs.crit);
+    const range = base.range + (u.promo === 'blade_saint' ? 110 : 0) + abs.range;
+    const aoe = (base.aoe + abs.aoe) * (u.promo === 'iron_guard' ? 1.6 : u.promo === 'blizzard' ? 1.5 : u.promo === 'pyrolord' ? 1.45 : 1);
     return { mhp, atk, aspd, crit, range, aoe };
   }
 
@@ -337,15 +363,19 @@ window.SLOT = (() => {
   function absorbOne() {
     const u = st.units.find(x => x.id === st.selId);
     if (!u) return;
-    const food = st.units.find(x => x.id !== u.id && !x.locked && x.cls === u.cls);
+    const food = st.units.find(x => x.id !== u.id && !x.locked && x.cls === u.cls)
+      || st.units.find(x => x.id !== u.id && !x.locked);
     if (!food) {
-      toastFn && toastFn(`Cần 1 ${SYM_MAP[u.cls].name} khác (chưa khóa) để hấp thụ!`);
+      toastFn && toastFn('Cần ít nhất 1 tướng phụ (chưa 🔒 khóa) để hấp thụ!');
       return;
     }
     const p1 = cellCenter(food.col, food.row), p2 = cellCenter(u.col, u.row);
-    st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: '#ffd43b', t: 0, T: 0.35 });
+    st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: SYM_MAP[food.cls].col, t: 0, T: 0.35 });
+    const bonusTxt = grantAbsorbBonus(u, food);
+    const gain = food.cls === u.cls ? food.lv : Math.max(1, Math.ceil(food.lv * 0.7));
     st.units = st.units.filter(x => x.id !== food.id);
-    levelUpUnit(u, food.lv);
+    levelUpUnit(u, gain);
+    toastFn && toastFn(`✨ Hấp thụ ${SYM_MAP[food.cls].name}: +${gain} Cấp & ${bonusTxt}!`);
     renderUI();
   }
 
@@ -359,14 +389,17 @@ window.SLOT = (() => {
     }
     const p2 = cellCenter(u.col, u.row);
     let totalGain = 0;
+    const gotTags = [];
     for (const f of foods) {
       const p1 = cellCenter(f.col, f.row);
       st.vfx.push({ kind: 'beam', x: p1.x, y: p1.y - 16, x2: p2.x, y2: p2.y - 16, col: SYM_MAP[f.cls].col, t: 0, T: 0.4 });
       totalGain += (f.cls === u.cls ? f.lv : Math.max(1, Math.ceil(f.lv * 0.7)));
+      gotTags.push(SYM_MAP[f.cls].icon);
+      grantAbsorbBonus(u, f);
     }
     st.units = st.units.filter(x => x.id === u.id || x.locked);
     levelUpUnit(u, totalGain);
-    toastFn && toastFn(`🔥 ${SYM_MAP[u.cls].name} đã hấp thụ ${foods.length} tướng (+${totalGain} Cấp)!`);
+    toastFn && toastFn(`🔥 ${SYM_MAP[u.cls].name} hấp thụ ${gotTags.join('')} (+${totalGain} Cấp + chỉ số hệ riêng)!`);
     renderUI();
   }
 
@@ -395,6 +428,10 @@ window.SLOT = (() => {
     st.spinCountWave = 0; // Reset spin inflation each wave!
     st.spawnQ = [];
     st.spawnT = 0;
+    for (const u of st.units) {
+      const home = cellCenter(u.col, u.row);
+      u.cx = home.x; u.cy = home.y; u.moving = false;
+    }
 
     // Healer promotion passive: +1 heart on wave start
     if (st.units.some(u => u.promo === 'healer') && st.hearts < st.maxHearts) {
@@ -493,22 +530,55 @@ window.SLOT = (() => {
             u.healCd = 1.4;
             const healAmt = Math.round(hurt.mhp * 0.22 + u.lv * 10);
             hurt.hp = Math.min(hurt.mhp, hurt.hp + healAmt);
-            const hpPt = cellCenter(hurt.col, hurt.row);
+            const hpPt = unitPos(hurt);
             st.vfx.push({ kind: 'ring', x: hpPt.x, y: hpPt.y - 12, r: 42, col: '#51cf66', t: 0, T: 0.35 });
             st.vfx.push({ kind: 'txt', x: hpPt.x, y: hpPt.y - 40, txt: `+${healAmt} ♥`, col: '#51cf66', t: 0, T: 0.8 });
           }
         }
       }
-      if (u.cd > 0 || st.mobs.length === 0) continue;
-      const pt = cellCenter(u.col, u.row);
-      // Target mob closest to castle (smallest x) within range
-      let target = null, bestX = 1e9;
+      if (st.mobs.length === 0) { u.moving = false; continue; }
+      const pt = unitPos(u);
+      // Dynamic Auto-Battler AI: Both sides charge forward & clash in combat!
+      let nearM = null, nearD = 1e9;
       for (const m of st.mobs) {
-        if (Math.hypot(m.x - pt.x, m.y - pt.y) <= us.range + m.r && m.x < bestX) {
-          bestX = m.x; target = m;
+        const d = Math.hypot(m.x - pt.x, m.y - pt.y);
+        if (d < nearD) { nearD = d; nearM = m; }
+      }
+      u.moving = false;
+      if (nearM) {
+        const isMelee = u.cls === 'sword' || u.cls === 'assassin';
+        const engageR = isMelee ? (nearM.r + 36) : Math.max(125, us.range * 0.82);
+        const moveSpd = u.cls === 'assassin' ? 175 : (u.cls === 'sword' ? 140 : 108);
+        u.a = Math.atan2(nearM.y - pt.y, nearM.x - pt.x);
+        if (nearD > engageR) {
+          const dx = (nearM.x - pt.x) / (nearD || 1), dy = (nearM.y - pt.y) / (nearD || 1);
+          u.cx = Math.max(92, Math.min(AW - 38, pt.x + dx * moveSpd * sdt));
+          u.cy = Math.max(74, Math.min(AH - 38, pt.y + dy * moveSpd * sdt));
+          u.moving = true;
+        }
+        // Soft separation so allied heroes fan out cleanly
+        for (const o of st.units) {
+          if (o === u || o.hp <= 0) continue;
+          const opt = unitPos(o);
+          const sdx = u.cx - opt.x, sdy = u.cy - opt.y, sd = Math.hypot(sdx, sdy);
+          if (sd > 0.1 && sd < 38) {
+            const push = (38 - sd) * 2.2 * sdt;
+            u.cx = Math.max(92, Math.min(AW - 38, u.cx + (sdx / sd) * push));
+            u.cy = Math.max(74, Math.min(AH - 38, u.cy + (sdy / sd) * push));
+          }
+        }
+      }
+      if (u.cd > 0) continue;
+      const cpt = unitPos(u);
+      let target = null, bestD2 = 1e9;
+      for (const m of st.mobs) {
+        const dm = Math.hypot(m.x - cpt.x, m.y - cpt.y);
+        if (dm <= us.range + m.r && dm < bestD2) {
+          bestD2 = dm; target = m;
         }
       }
       if (!target) continue;
+      pt.x = cpt.x; pt.y = cpt.y;
       u.cd = 1 / us.aspd;
       u.atkAnim = 1;
       u.a = Math.atan2(target.y - pt.y, target.x - pt.x);
@@ -622,25 +692,25 @@ window.SLOT = (() => {
         continue;
       }
       const spdMul = m.stunT > 0 ? 0.1 : m.slowT > 0 ? 0.48 : 1;
-      // Check if a live placed unit is blocking/in melee reach of this mob!
-      let targetU = null, bestD = m.r + 42;
+      // Check if a live unit is in melee reach, or charge toward nearby defending heroes!
+      let targetU = null, bestD = m.r + 40;
+      let chaseU = null, chaseD = 260;
       for (const u of st.units) {
         if (u.hp <= 0) continue;
-        const pt = cellCenter(u.col, u.row);
+        const pt = unitPos(u);
         const dist = Math.hypot(pt.x - m.x, pt.y - m.y);
         if (dist <= bestD) { bestD = dist; targetU = u; }
+        if (dist < chaseD) { chaseD = dist; chaseU = u; }
       }
       if (targetU) {
-        // Stop and attack the placed unit!
         m.atkCd = Math.max(0, (m.atkCd || 0) - sdt);
         if (m.atkCd <= 0 && m.stunT <= 0) {
           m.atkCd = m.isBoss ? 1.15 : 0.95;
-          const pt = cellCenter(targetU.col, targetU.row);
+          const pt = unitPos(targetU);
           targetU.hp = Math.max(0, targetU.hp - m.dmg);
           targetU.hitT = 0.16;
           st.vfx.push({ kind: 'beam', x: m.x, y: m.y - 14, x2: pt.x, y2: pt.y - 14, col: m.isBoss ? '#ff2d55' : '#ff8787', t: 0, T: 0.16 });
           st.vfx.push({ kind: 'txt', x: pt.x, y: pt.y - 36, txt: `-${m.dmg}`, col: '#ff6b6b', t: 0, T: 0.65 });
-          // Iron Guard thorns stun!
           if (targetU.promo === 'iron_guard' && !m.isBoss) {
             m.stunT = Math.max(m.stunT, 0.45);
             hitMob(m, Math.round(m.dmg * 0.8), false, '#4fa8ff');
@@ -651,6 +721,11 @@ window.SLOT = (() => {
           }
           if (st.selId === targetU.id) renderUI();
         }
+      } else if (chaseU) {
+        const cpt = unitPos(chaseU);
+        const dx = cpt.x - m.x, dy = cpt.y - m.y, dl = Math.hypot(dx, dy) || 1;
+        m.x += (dx / dl) * m.spd * spdMul * sdt;
+        m.y += (dy / dl) * m.spd * spdMul * sdt;
       } else {
         m.x -= m.spd * spdMul * sdt;
       }
@@ -676,7 +751,11 @@ window.SLOT = (() => {
       st.inWave = false;
       // Revive & full-heal all units for the next wave!
       const synNow = getSynergies();
-      for (const u of st.units) { u.mhp = unitStats(u, synNow).mhp; u.hp = u.mhp; u.hitT = 0; }
+      for (const u of st.units) {
+        const home = cellCenter(u.col, u.row);
+        u.cx = home.x; u.cy = home.y; u.moving = false;
+        u.mhp = unitStats(u, synNow).mhp; u.hp = u.mhp; u.hitT = 0;
+      }
       const bonus = Math.round(20 + st.wave * 1.5 + (isJudgmentWave(st.wave) ? 20 : 0));
       st.gold += bonus;
       if (isJudgmentWave(st.wave)) st.freeSpins += 1;
@@ -809,9 +888,9 @@ window.SLOT = (() => {
       ctx.restore();
     }
 
-    // Draw Units (with HP bar & KO state!)
+    // Draw Units (live combat position during wave, grid home during prep!)
     for (const u of st.units) {
-      const pt = cellCenter(u.col, u.row);
+      const pt = unitPos(u);
       const sym = SYM_MAP[u.cls];
       const ko = u.hp <= 0;
       // Pedestal ring
@@ -821,7 +900,7 @@ window.SLOT = (() => {
         ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2; ctx.stroke();
       }
       ART.drawChibi(ctx, pt.x, pt.y + 6, 0.92, {
-        char: sym.char, hair: sym.hair, a: u.a, t: ko ? 0 : now + u.id, atkT: ko ? 0 : u.atkAnim,
+        char: sym.char, hair: sym.hair, a: u.a, t: ko ? 0 : now + u.id, atkT: ko ? 0 : u.atkAnim, moving: !ko && u.moving,
         weapon: Math.min(4, Math.floor((u.lv - 1) / 2)), armor: u.promo ? 4 : Math.min(3, Math.floor(u.lv / 2)),
         hurt: u.hitT > 0 ? 1 : 0, alpha: ko ? 0.35 : 1, seed: u.id,
       });
