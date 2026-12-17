@@ -228,8 +228,10 @@ window.SLOT = (() => {
     const baseHp = SYM_MAP[clsId].hp || 180;
     const rarity = rollUnitRarity();
     const rcfg = RARITY_CFG[rarity];
+    const homePt = cellCenter(tile.col, tile.row);
     const u = {
-      id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, lv: 1, xp: 0, hp: baseHp, mhp: baseHp,
+      id: st.nextUid++, cls: clsId, col: tile.col, row: tile.row, cx: homePt.x, cy: homePt.y, moving: false,
+      lv: 1, xp: 0, hp: baseHp, mhp: baseHp,
       hitT: 0, healCd: 0, locked: false, promo: null, cd: 0, atkAnim: 0, a: 0,
       rarity, maxSlots: rcfg.maxSlots, absSlots: [],
     };
@@ -584,22 +586,23 @@ window.SLOT = (() => {
       }
       if (st.mobs.length === 0) { u.moving = false; continue; }
       const pt = unitPos(u);
-      // Dynamic Auto-Battler AI: Both sides charge forward & clash in combat!
+      if (typeof u.cx !== 'number' || Number.isNaN(u.cx)) { u.cx = pt.x; u.cy = pt.y; }
+      // Dynamic Auto-Battler AI: Out-of-range heroes actively march/charge toward enemies!
       let nearM = null, nearD = 1e9;
       for (const m of st.mobs) {
-        const d = Math.hypot(m.x - pt.x, m.y - pt.y);
+        const d = Math.hypot(m.x - u.cx, m.y - u.cy);
         if (d < nearD) { nearD = d; nearM = m; }
       }
       u.moving = false;
       if (nearM) {
         const isMelee = u.cls === 'sword' || u.cls === 'assassin';
-        const engageR = isMelee ? (nearM.r + 36) : Math.max(125, us.range * 0.82);
-        const moveSpd = u.cls === 'assassin' ? 175 : (u.cls === 'sword' ? 140 : 108);
-        u.a = Math.atan2(nearM.y - pt.y, nearM.x - pt.x);
+        const engageR = isMelee ? (nearM.r + 34) : Math.max(120, us.range * 0.78);
+        const moveSpd = u.cls === 'assassin' ? 200 : (u.cls === 'sword' ? 165 : 135);
+        u.a = Math.atan2(nearM.y - u.cy, nearM.x - u.cx);
         if (nearD > engageR) {
-          const dx = (nearM.x - pt.x) / (nearD || 1), dy = (nearM.y - pt.y) / (nearD || 1);
-          u.cx = Math.max(92, Math.min(AW - 38, pt.x + dx * moveSpd * sdt));
-          u.cy = Math.max(74, Math.min(AH - 38, pt.y + dy * moveSpd * sdt));
+          const dx = (nearM.x - u.cx) / (nearD || 1), dy = (nearM.y - u.cy) / (nearD || 1);
+          u.cx = Math.max(92, Math.min(AW - 38, u.cx + dx * moveSpd * sdt));
+          u.cy = Math.max(74, Math.min(AH - 38, u.cy + dy * moveSpd * sdt));
           u.moving = true;
         }
         // Soft separation so allied heroes fan out cleanly
@@ -1183,8 +1186,9 @@ window.SLOT = (() => {
   function onPointerDown(e) {
     if (!active || st.ended || st.promoQueue.length > 0) return;
     const { mx, my, col, row, inGrid } = canvasCoords(e);
-    if (!inGrid) return;
-    const clicked = st.units.find(u => u.col === col && u.row === row);
+    const clicked = st.inWave
+      ? st.units.find(u => Math.hypot(unitPos(u).x - mx, unitPos(u).y - my) <= 34)
+      : (inGrid ? st.units.find(u => u.col === col && u.row === row) : null);
     if (st.pickAbsorbFor) {
       const carry = st.units.find(u => u.id === st.pickAbsorbFor);
       if (clicked && carry && clicked.id !== carry.id && !clicked.locked) {
@@ -1197,15 +1201,22 @@ window.SLOT = (() => {
     }
     if (clicked) {
       st.selId = clicked.id;
-      drag = { uid: clicked.id, x: mx, y: my, startX: mx, startY: my, moved: false, hoverCol: col, hoverRow: row };
-      if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      if (!st.inWave) {
+        drag = { uid: clicked.id, x: mx, y: my, startX: mx, startY: my, moved: false, hoverCol: col, hoverRow: row };
+        if (cv.setPointerCapture) try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      }
       renderUI();
-    } else {
+    } else if (inGrid) {
+      if (st.inWave) {
+        toastFn && toastFn('⚔️ Đang giao tranh — tướng đang tự động di chuyển chiến đấu!');
+        return;
+      }
       // Tap empty tile -> immediately move currently selected unit there!
       const sel = st.units.find(u => u.id === st.selId);
       if (sel) {
         sel.col = col; sel.row = row;
         const pt = cellCenter(col, row);
+        sel.cx = pt.x; sel.cy = pt.y;
         st.vfx.push({ kind: 'ring', x: pt.x, y: pt.y, r: 34, col: '#00f5d4', t: 0, T: 0.22 });
         renderUI();
       }
@@ -1213,7 +1224,7 @@ window.SLOT = (() => {
   }
 
   function onPointerMove(e) {
-    if (!drag) return;
+    if (!drag || st.inWave) return;
     const { mx, my, col, row, inGrid } = canvasCoords(e);
     drag.x = mx; drag.y = my;
     if (Math.hypot(mx - drag.startX, my - drag.startY) > 10) drag.moved = true;
@@ -1224,7 +1235,7 @@ window.SLOT = (() => {
   function onPointerUp(e) {
     if (!drag) return;
     const d = drag; drag = null;
-    if (!d.moved) return;
+    if (!d.moved || st.inWave) return;
     const { col, row, inGrid } = canvasCoords(e);
     if (!inGrid) return;
     const u = st.units.find(x => x.id === d.uid);
