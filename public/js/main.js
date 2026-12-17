@@ -1065,26 +1065,20 @@ document.querySelectorAll('[data-wbanner]').forEach(b => b.onclick = () => {
 if ($('stdRateToggle')) $('stdRateToggle').onclick = () => $('heroRates').classList.toggle('hidden');
 if ($('vipRateToggle')) $('vipRateToggle').onclick = () => $('vipHeroRates').classList.toggle('hidden');
 
-// animated lobby canvases (only draw hidden modal canvases when #hubModal is open!)
+// animated lobby canvases (only draw when visible + throttle DOM updates to 2 Hz!)
+let lastMatchUiT = 0;
 function lobbyAnim(t) {
   if (st.screen === 'login') drawLoginArt(t);
-  if (st.screen === 'lobby' && st.cfg) {
+  else if (st.screen === 'lobby' && st.cfg) {
     const modalOpen = !$('hubModal').classList.contains('hidden');
-    if (modalOpen) {
+    if (modalOpen && $('panelBattle') && !$('panelBattle').classList.contains('hidden')) {
       const c = $('heroCanvas'), ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
       const swing = (t % 2.4) < 0.25 ? (t % 2.4) / 0.25 : 0;
       const gh = st.hero ? st.cfg.heroes[st.hero] : null;
       ART.drawChibi(ctx, 115, 184, 2.45, { char: st.char, heroId: gh && gh.id, style: gh && gh.style, rankIdx: gh ? gh.rankIdx : 0, hair: st.hair, t, a: 0.35, atkT: swing, weapon: eqRarity('weapon'), armor: eqRarity('armor') });
-      const hg = $('heroGachaArt');
-      if (hg) {
-        const hgx = hg.getContext('2d');
-        const hgrd = hgx.createLinearGradient(0, 0, hg.width, hg.height);
-        hgrd.addColorStop(0, '#1a1426'); hgrd.addColorStop(0.5, '#7048e8'); hgrd.addColorStop(1, '#ff4f8b');
-        hgx.fillStyle = hgrd; hgx.fillRect(0, 0, hg.width, hg.height);
-      }
     }
-    updateMatchState();
+    if (t - lastMatchUiT > 0.5) { lastMatchUiT = t; updateMatchState(); }
   }
   requestAnimationFrame(ts => lobbyAnim(ts / 1000));
 }
@@ -1396,9 +1390,9 @@ const G = (() => {
     if (st.screen !== 'game') return;
     if (e.repeat) { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true;
-    if (['KeyQ', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) dashSeq++;
-    if (['KeyE'].includes(e.code)) skSeq++;
-    if (['KeyR'].includes(e.code)) sk2Seq++;
+    if (['KeyQ', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) { dashSeq++; sendInput(); }
+    if (['KeyE'].includes(e.code)) { skSeq++; sendInput(); }
+    if (['KeyR'].includes(e.code)) { sk2Seq++; sendInput(); }
     if (e.code === 'KeyT') { autoFire = !autoFire; toast(autoFire ? '⚡ Tự động bắn: BẬT' : '🎯 Tự động bắn: TẮT'); }
     if (e.code === 'KeyP') { lowFx = !lowFx; window._CR_LOWFX = lowFx; localStorage.setItem('cr_lowfx', lowFx ? '1' : '0'); resize(); toast(lowFx ? '⚡ Chế độ Siêu Mượt: BẬT (60 FPS)' : '✨ Chế độ Đồ Họa Cao: BẬT'); }
     const pk = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
@@ -1501,6 +1495,7 @@ const G = (() => {
     return best;
   }
 
+  let localMx = 0, localMy = 0;
   function sendInput() {
     if (st.screen !== 'game' || !S) return;
     const p = me(); if (!p) return;
@@ -1511,13 +1506,15 @@ const G = (() => {
       if (L > 8) { mx = dx / L; my = dy / L; }
     }
     if (k('up')) my -= 1; if (k('down')) my += 1; if (k('left')) mx -= 1; if (k('right')) mx += 1;
+    localMx = mx; localMy = my;
     const d = disp.get('p' + p.i) || p;
     if (BOT && p.up && Math.random() < 0.05) pickUp(Math.floor(Math.random() * 3));
     if (BOT) {
-      bot.t -= 0.033;
+      bot.t -= 0.05;
       if (bot.t <= 0) { bot.t = 0.6 + Math.random(); const a = Math.random() * 6.28; bot.mx = Math.cos(a); bot.my = Math.sin(a); if (Math.random() < 0.4) dashSeq++; if (Math.random() < 0.5) skSeq++; if (Math.random() < 0.45) sk2Seq++; }
       mx = bot.mx; my = bot.my; fire = true;
       if (d.x < 300) mx = 1; if (d.x > 2100) mx = -1; if (d.y < 300) my = 1; if (d.y > 1300) my = -1;
+      localMx = mx; localMy = my;
     }
     const useMouse = !BOT && performance.now() - mouse.moved < 2500;
     if (useMouse) {
@@ -1531,7 +1528,7 @@ const G = (() => {
     if (!BOT && autoFire && nearestMob(d.x, d.y, 720)) fire = true;
     send({ t: 'in', mx, my, a: +aim.toFixed(3), ax: aimPt.x | 0, ay: aimPt.y | 0, f: fire ? 1 : 0, ds: dashSeq, ss: skSeq, s2: sk2Seq });
   }
-  setInterval(sendInput, 33);
+  setInterval(sendInput, 50);
 
   // ---------------------------------------------------------------- smoothing helpers
   function smooth(key, x, y, k, dt) {
@@ -1868,7 +1865,23 @@ const G = (() => {
     if (!bg) bg = ART.makeBackground(st.cfg.arena[0], st.cfg.arena[1]);
     const [AW, AH] = st.cfg.arena;
     const p0 = me();
-    const pd = p0 ? smooth('p' + p0.i, p0.x, p0.y, 22, dt) : null;
+    // Instant client-side movement prediction + smooth server reconciliation (0ms movement feel!)
+    let pd = null;
+    if (p0) {
+      pd = disp.get('p' + p0.i);
+      if (!pd) { pd = { x: p0.x, y: p0.y, px: p0.x, py: p0.y, seen: now }; disp.set('p' + p0.i, pd); }
+      pd.px = pd.x; pd.py = pd.y;
+      if (!p0.d && S.ph === 'playing' && !S.cn && (localMx || localMy)) {
+        const L = Math.hypot(localMx, localMy) || 1;
+        const predSpd = 270;
+        pd.x = Math.max(24, Math.min(AW - 24, pd.x + (localMx / L) * predSpd * dt));
+        pd.y = Math.max(24, Math.min(AH - 24, pd.y + (localMy / L) * predSpd * dt));
+      }
+      const errD = Math.hypot(p0.x - pd.x, p0.y - pd.y);
+      if (errD > 200 || (p0.f & 1)) { pd.x = p0.x; pd.y = p0.y; }
+      else { const rf = 1 - Math.exp(-dt * (localMx || localMy ? 9 : 18)); pd.x += (p0.x - pd.x) * rf; pd.y += (p0.y - pd.y) * rf; }
+      pd.seen = now;
+    }
     // ---- cinematic camera: boss intro / boss down / match start
     if (S.ph === 'playing' && lastPhase !== 'playing') startCineAt = t;
     lastPhase = S.ph;
@@ -2400,16 +2413,25 @@ const G = (() => {
       ctx.beginPath(); ctx.arc(0, 0, r + k * 20, 0, 7); ctx.stroke();
     }
 
-    // 2. Glossy orb body
+    // 2. Glossy orb body (zero per-frame gradient allocation in lowFx!)
     ctx.globalAlpha = 1;
-    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-    if (onCd) {
-      g.addColorStop(0, '#3a324d'); g.addColorStop(1, '#14111f');
+    if (lowFx) {
+      ctx.fillStyle = onCd ? '#221c33' : col;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+      if (!onCd) {
+        ctx.fillStyle = 'rgba(255,255,255,.26)';
+        ctx.beginPath(); ctx.arc(-r * 0.24, -r * 0.26, r * 0.42, 0, 7); ctx.fill();
+      }
     } else {
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.28, col); g.addColorStop(1, '#1c1530');
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
+      if (onCd) {
+        g.addColorStop(0, '#3a324d'); g.addColorStop(1, '#14111f');
+      } else {
+        g.addColorStop(0, '#ffffff'); g.addColorStop(0.28, col); g.addColorStop(1, '#1c1530');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
 
     // 3. Vector emblem inside orb
     ctx.save();
