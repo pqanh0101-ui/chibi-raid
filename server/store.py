@@ -148,7 +148,10 @@ class Store:
         cloud_acc, cloud_lb = (pg_acc, pg_lb) if pg_acc is not None else _gist_load()
         local_acc = _load(ACC_FILE, {})
         local_lb = _load(LB_FILE, {"allTime": [], "lastMatch": []})
-        self.accounts = cloud_acc if isinstance(cloud_acc, dict) and len(cloud_acc) >= len(local_acc) else local_acc
+        if isinstance(pg_acc, dict):
+            self.accounts = pg_acc
+        else:
+            self.accounts = cloud_acc if isinstance(cloud_acc, dict) and len(cloud_acc) >= len(local_acc) else local_acc
         self.lb = cloud_lb if isinstance(cloud_lb, dict) and cloud_lb.get("allTime") else local_lb
         self.dirty = False
         self._last_cloud_sync = 0.0
